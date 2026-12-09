@@ -10,6 +10,10 @@ import useScanner from '../hooks/useScanner';
 const OPT_NAME = { main: 'Món chính', banh: 'Bánh mì' };
 const NEXT = { null: 'main', main: 'banh', banh: null };
 const BRUSH_NAME = { main: 'Món chính', banh: 'Bánh mì', clear: 'Xóa' };
+/* sắp xếp A–Z theo tên (chữ cuối, kiểu danh sách Việt Nam), trùng tên thì theo họ tên đầy đủ, rồi MSNV */
+const given = (n) => n.trim().split(/\s+/).pop();
+const byName = (a, b) => given(a.name).localeCompare(given(b.name), 'vi') || a.name.localeCompare(b.name, 'vi') || a.code.localeCompare(b.code);
+const sortTeam = (list) => [...list].sort(byName);
 
 /**
  * Màn chính của quản lý (đăng ký nhanh):
@@ -51,7 +55,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
 
   useEffect(() => {
     api.getMenuDays().then(setMenuDays);
-    api.getTeam(user.code).then(setTeam).catch((e) => toast(e.message, 'bad'));
+    api.getTeam(user.code).then((t) => setTeam(sortTeam(t))).catch((e) => toast(e.message, 'bad'));
   }, [user.code, toast]);
   /* không tự focus ô MSNV (tablet sẽ bật bàn phím ảo che màn hình); máy quét vẫn thêm được nhân viên nhờ nghe phím nền */
   const addRef = useRef(null);
@@ -105,12 +109,16 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
     if (!changes.length) return;
     const prev = teamRef.current;
     const inv = changes.map((c) => ({ code: c.code, i: c.i, choice: prev.find((m) => m.code === c.code)?.days[c.i]?.choice ?? null }));
-    const entry = { inv, label: okMsg || `${changes.length} ô` };
+    /* thao tác 1 ô: tự ghi rõ ai · ngày nào · món gì */
+    const one = changes.length === 1 && prev.find((m) => m.code === changes[0].code);
+    const auto = one ? (() => { const d = fromKey(menuDays[changes[0].i].date); return `${one.name} · ${WD[d.getDay()]} ${ddmm(d)}: ${changes[0].choice ? OPT_NAME[changes[0].choice] : 'bỏ chọn'}`; })() : `Đã đổi ${changes.length} ô`;
+    const label = okMsg || auto;
+    const entry = { inv, label };
     if (!isUndo) setHist((h) => [...h.slice(-29), entry]);
     const map = new Map(changes.map((c) => [c.code + '|' + c.i, c.choice]));
     setTeam((t) => t.map((m) => ({ ...m, days: m.days.map((x, i) => (map.has(m.code + '|' + i) ? { ...x, choice: map.get(m.code + '|' + i) } : x)) })));
     api.saveRegistrations(user.code, changes.map((c) => ({ code: c.code, date: menuDays[c.i].date, choice: c.choice })))
-      .then((r) => { if (r.savedAt) setLast(r.savedAt); if (okMsg) toast(okMsg); })
+      .then((r) => { if (r.savedAt) setLast(r.savedAt); toast(label, isUndo ? 'undo' : changes.some((c) => c.choice) ? 'ok' : 'clr'); })
       .catch((e) => { setTeam(prev); if (!isUndo) setHist((h) => h.filter((x) => x !== entry)); toast(e.message, 'bad'); });
   };
   /* hoàn tác thao tác gần nhất */
@@ -201,7 +209,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
     if (team.some((m) => m.code === c)) { setFresh(c); return setFb({ tone: 'warn', text: `${c} đã có trong danh sách` }); }
     try {
       const m = await api.findEmployee(c);
-      const list = [m, ...teamRef.current];
+      const list = sortTeam([m, ...teamRef.current]);
       setTeam(list);
       setFresh(c);
       setFb({ tone: 'ok', text: `Đã thêm ${m.name}` });
