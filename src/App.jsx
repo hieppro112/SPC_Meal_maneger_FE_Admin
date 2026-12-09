@@ -1,29 +1,40 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from './api';
 import ScanHome from './screens/ScanHome';
 import TeamScreen from './screens/TeamScreen';
 import Modal from './components/Modal';
 import { Icon, I } from './components/Icon';
 import APPLOGO from './assets/app-logo.png';
+import { keep2 } from './utils/text';
 
 /**
  * BẢN QUẢN LÝ: đăng ký suất ăn tăng ca cho nhân viên của mình.
  *  home → quét thẻ quản lý (chỉ mã 2111 · Band 4)
  *  team → vào thẳng danh sách nhân viên: chọn ngày, chọn Món chính / Bánh mì cho từng người hoặc cả nhóm
  */
+const TOAST_ICON = { ok: I.check, bad: I.alert, undo: I.undo, clr: I.x };
+/* 1 toast: tự mất sau 3 giây (lỗi 4,5 giây), chạm để tắt ngay */
+function Toast({ t, onDone }) {
+  useEffect(() => {
+    const h = setTimeout(() => onDone(t.id), t.tone === 'bad' ? 4500 : 3000);
+    return () => clearTimeout(h);
+  }, [t.id, t.tone, onDone]);
+  return <button className={'toast2 ' + (t.tone || '')} onClick={() => onDone(t.id)}>
+    <span className="ti"><Icon d={TOAST_ICON[t.tone] || I.check} size={14} w={3} /></span>
+    <span className="tm">{keep2(t.msg)}</span>
+  </button>;
+}
+
 export default function App() {
   const [screen, setScreen] = useState('home');
   const [user, setUser] = useState(null);
   const [modal, setModal] = useState(null);
-  const [tst, setTst] = useState(null);
+  const [tsts, setTsts] = useState([]);              // toast góc trên phải: tối đa 3, tự mất
   const [slot, setSlot] = useState(null);
 
-  const toast = useCallback((msg, tone) => setTst({ msg, tone, id: Date.now() }), []);
-  useEffect(() => {
-    if (!tst) return;
-    const t = setTimeout(() => setTst(null), 2600);
-    return () => clearTimeout(t);
-  }, [tst]);
+  const seq = useRef(0);
+  const toast = useCallback((msg, tone) => setTsts((l) => [...l, { msg, tone, id: ++seq.current }].slice(-3)), []);
+  const dropToast = useCallback((id) => setTsts((l) => l.filter((x) => x.id !== id)), []);
 
   const closeModal = useCallback(() => setModal(null), []);
   const login = useCallback((emp) => { setUser(emp); setScreen('team'); }, []);
@@ -47,6 +58,8 @@ export default function App() {
     </div></main>
 
     {modal && <Modal modal={modal} onClose={closeModal} />}
-    {tst && <div key={tst.id} className={'toast ' + (tst.tone || '')} role="status">{tst.msg}</div>}
+    <div className="toasts" role="status" aria-live="polite">
+      {tsts.map((t) => <Toast key={t.id} t={t} onDone={dropToast} />)}
+    </div>
   </>;
 }

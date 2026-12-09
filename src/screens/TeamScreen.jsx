@@ -6,29 +6,28 @@ import { Icon, I } from '../components/Icon';
 import { BANH } from '../data/mockData';
 import { WD, ddmm, dayLabel, fromKey } from '../utils/date';
 import useScanner from '../hooks/useScanner';
+import { keep2 } from '../utils/text';
 
 const OPT_NAME = { main: 'Món chính', banh: 'Bánh mì' };
 const NEXT = { null: 'main', main: 'banh', banh: null };
-const MENU_W_KEY = 'otmeal-admin-menu-w', MENU_W_MIN = 200, MENU_W_MAX = 520, MENU_W_DEF = 300, MAIN_MIN = 520;
-const saveMenuW = (w) => { try { localStorage.setItem(MENU_W_KEY, String(w)); } catch { /* không lưu được thì thôi */ } };   // bấm ô (không cầm cọ): trống → Chính → Bánh → trống
 const BRUSH_NAME = { main: 'Món chính', banh: 'Bánh mì', clear: 'Xóa' };
+/* sắp xếp: theo Ca A–Z (Ca A, Ca B, Ca HC), cùng ca thì theo tên (chữ cuối, kiểu danh sách Việt Nam), rồi họ tên đầy đủ, rồi MSNV */
+const given = (n) => n.trim().split(/\s+/).pop();
+const byName = (a, b) => a.shift.name.localeCompare(b.shift.name, 'vi', { numeric: true }) || given(a.name).localeCompare(given(b.name), 'vi') || a.name.localeCompare(b.name, 'vi') || a.code.localeCompare(b.code);
+const sortTeam = (list) => [...list].sort(byName);
 
 /**
  * Màn chính của quản lý (đăng ký nhanh):
  *  - Phạm vi: không chọn ngày (mặc định) = MỌI NGÀY LÀM; bấm 1 ngày = chỉ ngày đó; bấm lại ngày đó = bỏ chọn
  *  - Nút Chính/Bánh trên tiêu đề = cả nhóm, trên mỗi dòng = 1 người, đều theo phạm vi; tiêu đề sáng nhấp nháy khi còn suất trống
  *  - Cọ tô (tùy chọn): chọn Chính / Bánh / Xóa rồi bấm hoặc kéo qua các ô; bấm lại cọ đang chọn = về chuột thường
- *  - Bên phải: thực đơn 14 ngày + số suất từng ngày, bấm để xem ngày đó
+ *  - Tiêu đề từng ngày: ảnh + tên món chính, số suất Chính/Bánh, số suất trống; bấm để chọn ngày đó
  *  - Lưu ngay mỗi lần bấm; danh sách nhân viên giữ lại cho lần sau
  */
 export default function TeamScreen({ user, slot, onExit, ask, toast }) {
   const [menuDays, setMenuDays] = useState(null);
   const [team, setTeam] = useState(null);
   const [sel, setSel] = useState(null);             // ngày đang chọn (0..13) · null = mọi ngày làm
-  const [menuW, setMenuW] = useState(() => {        // độ rộng cột thực đơn (kéo thanh chia để đổi), nhớ trên máy này
-    try { const v = +localStorage.getItem(MENU_W_KEY); return v >= MENU_W_MIN && v <= MENU_W_MAX ? v : MENU_W_DEF; } catch { return MENU_W_DEF; }
-  });
-  const layRef = useRef(null);
   const [code, setCode] = useState('');
   const [fb, setFb] = useState(null);
   const [fresh, setFresh] = useState(null);
@@ -57,7 +56,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
 
   useEffect(() => {
     api.getMenuDays().then(setMenuDays);
-    api.getTeam(user.code).then(setTeam).catch((e) => toast(e.message, 'bad'));
+    api.getTeam(user.code).then((t) => setTeam(sortTeam(t))).catch((e) => toast(e.message, 'bad'));
   }, [user.code, toast]);
   /* không tự focus ô MSNV (tablet sẽ bật bàn phím ảo che màn hình); máy quét vẫn thêm được nhân viên nhờ nghe phím nền */
   const addRef = useRef(null);
@@ -111,12 +110,16 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
     if (!changes.length) return;
     const prev = teamRef.current;
     const inv = changes.map((c) => ({ code: c.code, i: c.i, choice: prev.find((m) => m.code === c.code)?.days[c.i]?.choice ?? null }));
-    const entry = { inv, label: okMsg || `${changes.length} ô` };
+    /* thao tác 1 ô: tự ghi rõ ai · ngày nào · món gì */
+    const one = changes.length === 1 && prev.find((m) => m.code === changes[0].code);
+    const auto = one ? (() => { const d = fromKey(menuDays[changes[0].i].date); return `${one.name} · ${WD[d.getDay()]} ${ddmm(d)}: ${changes[0].choice ? OPT_NAME[changes[0].choice] : 'bỏ chọn'}`; })() : `Đã đổi ${changes.length} ô`;
+    const label = okMsg || auto;
+    const entry = { inv, label };
     if (!isUndo) setHist((h) => [...h.slice(-29), entry]);
     const map = new Map(changes.map((c) => [c.code + '|' + c.i, c.choice]));
     setTeam((t) => t.map((m) => ({ ...m, days: m.days.map((x, i) => (map.has(m.code + '|' + i) ? { ...x, choice: map.get(m.code + '|' + i) } : x)) })));
     api.saveRegistrations(user.code, changes.map((c) => ({ code: c.code, date: menuDays[c.i].date, choice: c.choice })))
-      .then((r) => { if (r.savedAt) setLast(r.savedAt); if (okMsg) toast(okMsg); })
+      .then((r) => { if (r.savedAt) setLast(r.savedAt); toast(label, isUndo ? 'undo' : changes.some((c) => c.choice) ? 'ok' : 'clr'); })
       .catch((e) => { setTeam(prev); if (!isUndo) setHist((h) => h.filter((x) => x !== entry)); toast(e.message, 'bad'); });
   };
   /* hoàn tác thao tác gần nhất */
@@ -155,29 +158,6 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
     const skip = off ? ` · bỏ qua ${off} ô nghỉ` : '';
     if (!changes.length) return toast(`Không có ô nào cần đổi${skip}`);
     commit(changes, `${choice ? 'Tô ' + OPT_NAME[choice] : 'Đã xóa'} ${changes.length} ô${skip}`);
-  };
-  /* kéo thanh chia: thực đơn rộng/hẹp trong [MENU_W_MIN, MENU_W_MAX], bảng luôn còn ≥ MAIN_MIN */
-  const clampW = (w) => {
-    const total = layRef.current?.clientWidth || 1280;
-    return Math.round(Math.max(MENU_W_MIN, Math.min(MENU_W_MAX, total - MAIN_MIN, w)));
-  };
-  const startResize = (e) => {
-    if (e.button > 0) return;
-    e.preventDefault();
-    const x0 = e.clientX, w0 = menuW;
-    let w = w0;
-    document.body.classList.add('resizing');
-    const move = (ev) => { w = clampW(w0 - (ev.clientX - x0)); setMenuW(w); };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-      document.body.classList.remove('resizing');
-      saveMenuW(w);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
   };
   /* nhấn ô: có cọ thì bắt đầu tô/kéo, không có cọ thì chọn/bỏ chọn ngày đó */
   const startDrag = (e, r, i) => {
@@ -230,7 +210,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
     if (team.some((m) => m.code === c)) { setFresh(c); return setFb({ tone: 'warn', text: `${c} đã có trong danh sách` }); }
     try {
       const m = await api.findEmployee(c);
-      const list = [m, ...teamRef.current];
+      const list = sortTeam([m, ...teamRef.current]);
       setTeam(list);
       setFresh(c);
       setFb({ tone: 'ok', text: `Đã thêm ${m.name}` });
@@ -272,7 +252,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
 
   return <>
     {slot && createPortal(header, slot)}
-    <div className="tlay" ref={layRef} style={{ '--menu-w': menuW + 'px' }}>
+    <div className="tlay solo">
       <section className="tmain">
         {/* thanh công cụ */}
         <div className="ttool">
@@ -308,20 +288,25 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
                 title="Áp nút món cho mọi ngày làm"><Icon d={I.check} size={14} w={3} />Mọi ngày làm</button>
               <div className="tcal th-days">{menuDays.map((x, i) => {
                 const d = fromKey(x.date);
-                return <button key={x.date} className={'dh2' + (i === sel ? ' cur' : '') + (i === 0 ? ' t0' : '')} onClick={() => pickDay(i)}
-                  title={dayLabel(d)}><b>{WD[d.getDay()]}</b><span>{d.getDate()}</span></button>;
+                const s = stat(i);
+                return <button key={x.date} className={'dh2 rich' + (i === sel ? ' cur' : '') + (i === 0 ? ' t0' : '')} onClick={() => pickDay(i)}
+                  title={`${dayLabel(d)} · ${x.menu.main.name} · Chính ${s.main} · Bánh ${s.banh}${i > 0 && s.miss ? ` · ${s.miss} trống` : ''}`}>
+                  <b>{WD[d.getDay()]} {d.getDate()}</b>
+                  <span className="dimg"><FoodArt item={x.menu.main} />{i === 0 && <i className="lk"><Icon d={I.lock} size={12} w={3} /></i>}{i > 0 && s.miss > 0 && <i className="miss">{s.miss}</i>}</span>
+                  <span className="dname">{keep2(x.menu.main.name)}</span>
+                  <span className="dcnt"><i className="dm">{s.main}</i><i className="db">{s.banh}</i></span>
+                </button>;
               })}</div>
               <div className="allbar">
-                <small>Cả nhóm · {selShort}</small>
+                <small>{all ? 'Chọn tất cả' : keep2(`Chọn tất cả · ${selShort}`)}</small>
                 <div className={'seg mini' + (idle ? ' idle' : miss > 0 ? ' glow' : '')} title={miss > 0 ? `Còn ${miss} suất chưa chọn` : ''}>
                   <button className={'c-main' + (cnt.main ? ' lit' : '')} onClick={() => pickAll('main')}
                     aria-label={`Chính cho cả nhóm · đang có ${cnt.main} suất`}>Chính<i className="n">{cnt.main}</i></button>
                   <button className={'c-banh' + (cnt.banh ? ' lit' : '')} onClick={() => pickAll('banh')}
                     aria-label={`Bánh cho cả nhóm · đang có ${cnt.banh} suất`}>Bánh<i className="n">{cnt.banh}</i></button>
-                  <button className="c-clr" onClick={() => pickAll(null)} aria-label="Bỏ chọn cả nhóm"><Icon d={I.x} size={14} w={3} /></button>
                 </div>
               </div>
-              <span />
+              <button className="rm clr-all" onClick={() => pickAll(null)} aria-label="Bỏ chọn cả nhóm" title="Bỏ chọn cả nhóm"><Icon d={I.x} size={14} /></button>
             </div>
               {!team.length ? <div className="empty">Chưa có nhân viên nào. Quét thẻ để thêm vào danh sách của bạn.</div>
               : team.map((m, r) => {
@@ -330,7 +315,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
                   <div key={m.code} className={'trow' + (fresh === m.code ? ' new' : '')}>
                     <div className="tw">
                       <span className="av">{m.name.split(' ').slice(-1)[0][0]}</span>
-                      <div><b>{m.name}</b><small>{m.code} · {m.shift.name}</small></div>
+                      <div><b>{keep2(m.name)}</b><small>{m.code} · {m.shift.name}</small></div>
                     </div>
                     <div className="tcal">{m.days.map((d, i) => (
                       <button key={d.date} data-cell={`${r}-${i}`}
@@ -352,36 +337,13 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
               })}
           </div>
           <div className="tfoot">
-            <span><i className="sq main"><FoodArt item={menuDays[sel || 1].menu.main} /></i>Món chính</span><span><i className="sq banh"><FoodArt item={BANH} /></i>Bánh mì</span>
+            <span><i className="sq main"><FoodArt item={menuDays[sel || 1].menu.main} /></i>Món chính</span><span><i className="sq banh"><FoodArt item={BANH} /></i>Bánh mì + sữa đậu nành (mỗi ngày)</span>
             <span><i className="sq" />Đi làm · chưa chọn</span><span><i className="sq off" />Nghỉ</span>
             <span className="hint">Bấm ô = đổi món: trống → Chính → Bánh → trống · Cọ tô: kéo qua nhiều ô</span>
           </div>
         </div>
       </section>
 
-      {/* thanh chia: kéo trái/phải để đổi độ rộng bảng ↔ thực đơn; nhấp đúp = về mặc định; phím ←/→ */}
-      <div className="tsplit" role="separator" aria-orientation="vertical" aria-label="Kéo để đổi độ rộng thực đơn"
-        aria-valuemin={MENU_W_MIN} aria-valuemax={MENU_W_MAX} aria-valuenow={menuW} tabIndex={0}
-        onPointerDown={startResize} onDoubleClick={() => { setMenuW(MENU_W_DEF); saveMenuW(MENU_W_DEF); }}
-        onKeyDown={(e) => { const d = e.key === 'ArrowLeft' ? 20 : e.key === 'ArrowRight' ? -20 : 0; if (d) { e.preventDefault(); const w = clampW(menuW + d); setMenuW(w); saveMenuW(w); } }}
-        title="Kéo để đổi độ rộng · nhấp đúp để về mặc định"><i /></div>
-
-      {/* thực đơn các ngày tới */}
-      <aside className="tmenu">
-        <h3>Thực đơn 14 ngày</h3>
-        <div className="mlist2">{menuDays.map((x, i) => {
-          const d = fromKey(x.date), s = stat(i);
-          return (
-            <button key={x.date} className={'mi' + (i === sel ? ' cur' : '') + (i === 0 ? ' t0' : '')} onClick={() => pickDay(i)}>
-              <span className="mi-d"><b>{WD[d.getDay()]}</b>{ddmm(d)}</span>
-              <span className="circ"><FoodArt item={x.menu.main} /></span>
-              <span className="mi-n"><b>{x.menu.main.name}</b>
-                <small>{i === 0 ? <><Icon d={I.lock} size={10} />Đã chốt · </> : null}
-                  <i className="dm">{s.main}</i><i className="db">{s.banh}</i>{s.miss > 0 && i > 0 && <i className="dx">{s.miss} trống</i>}</small></span>
-            </button>);
-        })}</div>
-        <div className="mi-banh"><span className="circ"><FoodArt item={BANH} /></span><span>Bánh mì + sữa đậu nành<small>có sẵn mỗi ngày</small></span></div>
-      </aside>
     </div>
   </>;
 }
