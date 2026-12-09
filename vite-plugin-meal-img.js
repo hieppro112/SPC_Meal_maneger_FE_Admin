@@ -7,12 +7,12 @@ import path from 'node:path';
  * Cấu trúc thư mục: mỗi món 1 thư mục con tên "NN_Tên món" (vd "01_Cơm gà xối mỡ").
  * Bỏ 1 ảnh (.jpg/.jpeg/.png/.webp) vào thư mục là xong; có nhiều ảnh thì lấy ảnh mới sửa gần nhất.
  *
- *   GET /meal-img/index.json        → { "Cơm gà xối mỡ": "/meal-img/01_Cơm gà xối mỡ/a.jpg?v=…", ... }
+ *   GET /meal-img/index.json        → { "Cơm gà xối mỡ": "01_Cơm gà xối mỡ/a.jpg?v=…", ... }  (tương đối so với /meal-img/)
  *   GET /meal-img/<thư mục>/<ảnh>   → nội dung ảnh
  *
  * Không đọc được thư mục (mất mạng, sai quyền) → index rỗng, app tự dùng ảnh minh họa có sẵn.
  * Đổi thư mục: đặt biến môi trường MEAL_IMG_DIR trước khi chạy npm run dev / preview.
- * Khi có backend .NET: làm 2 endpoint y hệt là app chạy được không cần sửa.
+ * Chạy bằng IIS (copy dist): không cần plugin này — tạo thư mục ảo meal-img + bật Directory Browsing (xem README).
  */
 const DEFAULT_DIR = '\\\\192.168.122.15\\Source\\meal_img';
 const EXT = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
@@ -37,7 +37,7 @@ export default function mealImg() {
           const st = await fs.promises.stat(path.join(dir, d.name, f)).catch(() => null);
           if (st?.isFile() && (!best || st.mtimeMs > best.t)) best = { f, t: st.mtimeMs };
         }
-        if (best) data[dish] = `/meal-img/${encodeURIComponent(d.name)}/${encodeURIComponent(best.f)}?v=${Math.round(best.t)}`;
+        if (best) data[dish] = `${encodeURIComponent(d.name)}/${encodeURIComponent(best.f)}?v=${Math.round(best.t)}`;   // đường dẫn tương đối so với <gốc app>/meal-img/
       }));
     } catch { /* không vào được thư mục → index rỗng */ }
     cache = { at: Date.now(), data };

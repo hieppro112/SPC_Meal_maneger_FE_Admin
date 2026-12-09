@@ -40,6 +40,27 @@ Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + �
 - Máy chạy `npm run dev` / `npm run preview` phải vào được thư mục này. Đổi thư mục bằng biến môi trường `MEAL_IMG_DIR`.
 - Máy chủ Vite đọc ảnh qua `vite-plugin-meal-img.js`: `GET /meal-img/index.json` (danh sách tên món → URL ảnh) và `GET /meal-img/<thư mục>/<ảnh>`. Backend .NET sau này chỉ cần làm 2 endpoint giống vậy.
 
+### Chạy trên IIS (copy `dist`)
+
+IIS chỉ phục vụ file tĩnh, không có plugin Vite, nên cần tạo **thư mục ảo** để IIS tự lấy ảnh từ server ảnh:
+
+1. `npm run build`, copy **toàn bộ** `dist` lên site, kể cả `web.config` (cho phép liệt kê thư mục `meal-img`, ảnh `.webp`, dấu `+` trong tên thư mục bánh mì).
+2. IIS Manager → chuột phải site → **Add Virtual Directory**:
+   - Alias: `meal-img`
+   - Physical path: `\\192.168.122.15\Source\meal_img`
+   - **Connect as… → Specific user**: tài khoản domain có quyền **đọc** share này. Tài khoản mặc định của AppPool không vào được ổ mạng.
+3. Server phải cài role **Web Server → Common HTTP Features → Directory Browsing**.
+4. Kiểm tra: mở `http://<server>/meal-img/` → thấy danh sách 15 thư mục là xong. App tự đọc danh sách này, bỏ ảnh vào là hiện, không cần chạy script.
+
+Ảnh không hiện thì mở thẳng các địa chỉ sau trên trình duyệt để biết lỗi ở đâu:
+
+| Mở địa chỉ | Lỗi thường gặp |
+|---|---|
+| `http://<server>/meal-img/` → 404 | Chưa tạo thư mục ảo, hoặc chưa cài Directory Browsing |
+| → 401 / 500 / "Cannot read configuration" | Sai tài khoản Connect as, hoặc tài khoản không có quyền đọc share |
+| → 403.14 | Directory Browsing chưa bật (thiếu `web.config` trong `dist`) |
+| `http://<server>/meal-img/00_.../` → 404.11 | Thiếu `web.config` (IIS chặn dấu `+`) |
+
 ## Luồng
 
 1. **Quét thẻ quản lý** — chỉ mã 2111 (sau này BE kiểm tra Band ≥ 4) → vào thẳng **danh sách nhân viên**. Không đếm ngược.
