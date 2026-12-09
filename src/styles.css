@@ -471,3 +471,16 @@ padding-top:calc(var(--pad) + 6px)!important;border-radius:16px;overflow:hidden;
 /* nút trên từng dòng co theo nội dung, nằm giữa cột (không kéo dài nền) */
 .seg.row{width:auto;min-width:0;justify-self:center}
 .seg.row button{flex:0 0 auto}
+
+/* hiệu ứng nhấp nháy nhẹ: chỉ đổi opacity của lớp phủ (GPU), không vẽ lại box-shadow mỗi khung hình */
+.msnv{animation:none;position:relative}
+.msnv::after{content:"";position:absolute;inset:-3px;border-radius:14px;box-shadow:0 0 0 9px rgb(10 92 255/.26);opacity:0;animation:pulseop 1.6s ease-in-out infinite;pointer-events:none;will-change:opacity}
+.idcard.found .msnv::after,.idcard.leaving .msnv::after,.idcard.error .msnv::after,.msnv:focus-within::after{animation:none;opacity:0}
+.seg.mini.glow{animation:none;position:relative}
+.seg.mini.glow::after{content:"";position:absolute;inset:-2px;border-radius:999px;box-shadow:0 0 0 4px rgb(29 58 143/.18),0 0 14px 4px rgb(245 183 0/.55);opacity:0;animation:pulseop 1.6s ease-in-out infinite;pointer-events:none;will-change:opacity}
+@keyframes pulseop{50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.msnv::after,.seg.mini.glow::after{animation:none}}
+/* vạch quét: dịch bằng transform (không tính lại bố cục mỗi khung hình như animate top) */
+.scanline{top:1%;bottom:1%;height:auto;background:none;box-shadow:none;border-radius:0;animation:sweep2 2.4s ease-in-out infinite alternate;will-change:transform}
+.scanline::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;border-radius:2px;background:#e5484d;box-shadow:0 0 14px 2px #e5484d}
+@keyframes sweep2{from{transform:translateY(0)}to{transform:translateY(calc(100% - 4px))}}

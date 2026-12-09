@@ -1,4 +1,7 @@
-import { useId } from 'react';
+import { memo, useId, useLayoutEffect, useRef, useState } from 'react';
+
+/** Ảnh đã vẽ sẵn theo tên món → data URL. Vẽ SVG 1 lần rồi dùng <img>: giảm ~3.000 nút DOM, bấm/kéo mượt hơn trên tablet. */
+const CACHE = new Map();
 
 function hashRand(str) {
   let s = 0;
@@ -10,14 +13,28 @@ function hashRand(str) {
 /**
  * Ảnh món ăn: dùng ảnh thật (item.img) nếu có, nếu không vẽ minh họa SVG theo loại món.
  * fit=true: hiện toàn bộ ảnh (không cắt), dùng trong thẻ ngày.
+ * Lần đầu vẽ SVG, chụp lại thành data URL (CACHE), các lần sau chỉ là 1 thẻ <img>.
  */
-export default function FoodArt({ item, fit }) {
+function FoodArt({ item, fit }) {
   const uid = useId().replace(/:/g, '');
-  if (item.img) return <img className="foodimg" src={item.img} alt={item.name} style={fit ? { objectFit: 'contain' } : null} />;
+  const key = item.name + (fit ? '|fit' : '');
+  const [url, setUrl] = useState(() => CACHE.get(key));
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    if (item.img) return;
+    const hit = CACHE.get(key);
+    if (hit) { if (hit !== url) setUrl(hit); return; }
+    if (!ref.current) return;
+    const u = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(ref.current));
+    CACHE.set(key, u);
+    setUrl(u);
+  }, [key, item.img, url]);
+  if (item.img) return <img className="foodimg" src={item.img} alt={item.name} draggable={false} style={fit ? { objectFit: 'contain' } : null} />;
+  if (url && url === CACHE.get(key)) return <img className="foodimg" src={url} alt={item.name} draggable={false} decoding="async" style={fit ? { background: item.bg } : null} />;
   const r = hashRand(item.name);
   const herbs = Array.from({ length: 7 }, () => ({ x: 60 + r() * 90, y: 58 + r() * 30, a: r() * 180 }));
   return (
-    <svg className="foodimg" viewBox="0 0 200 140" preserveAspectRatio={fit ? 'xMidYMid meet' : 'xMidYMid slice'}
+    <svg ref={ref} xmlns="http://www.w3.org/2000/svg" className="foodimg" viewBox="0 0 200 140" preserveAspectRatio={fit ? 'xMidYMid meet' : 'xMidYMid slice'}
       style={fit ? { background: item.bg } : null} role="img" aria-label={item.name}>
       <defs>
         <linearGradient id={'g' + uid} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={item.c1} /><stop offset="1" stopColor={item.c2} /></linearGradient>
@@ -52,3 +69,5 @@ export default function FoodArt({ item, fit }) {
     </svg>
   );
 }
+
+export default memo(FoodArt);
