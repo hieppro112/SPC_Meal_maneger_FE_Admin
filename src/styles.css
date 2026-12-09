@@ -622,3 +622,30 @@ h1,h2,h3,.modal h2{text-wrap:balance}
   .dh2.rich{padding-inline:1px}
   .dh2.rich .dname{font-size:clamp(7.5px,18cqi,10px);letter-spacing:-.02em}
 }
+
+/* ===== màn danh sách: lề trái/phải/dưới chỉ chừa ít, phần giữa rộng tối đa ===== */
+body:has(.tlay.solo) .wrap{max-width:none;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
+main:has(.tlay.solo){padding-block:6px 8px}
+.tlay.solo{height:calc(100svh - 77px)}
+.tlay.solo .thead,.tlay.solo .trow{padding:0 8px}
+
+/* không cắt chữ thành … nữa: chữ dài thì xuống dòng (dòng cuối ≥ 2 chữ) */
+.tlay.solo .allbar small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2}
+.tlay.solo .tw b,.tlay.solo .tw small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2;text-wrap:pretty}
+.dh2.rich .dname{-webkit-line-clamp:unset;display:block;overflow:visible}
+.dh2.rich b{overflow:visible;text-overflow:clip}
+
+/* nút X bỏ chọn cả nhóm: cùng kiểu, cùng cột với nút X từng dòng */
+.thead .clr-all{width:24px;height:24px;border-radius:50%;align-self:center;justify-self:center}
+.thead .clr-all:hover{color:var(--bad);border-color:var(--bad)}
+@container tbl (max-width:980px){.thead .clr-all{width:22px;height:22px}}
+@container tbl (max-width:780px){.thead .clr-all{width:20px;height:20px}}
+/* chiều cao: thanh trên cao bao nhiêu (1 hay 2 dòng) thì bảng lấp đúng phần còn lại, không tràn trang */
+body:has(.tlay.solo) #root{display:flex;flex-direction:column;height:100svh}
+body:has(.tlay.solo) #root>.topbar{flex:none}
+main:has(.tlay.solo){flex:1;min-height:0;display:flex;flex-direction:column}
+main:has(.tlay.solo)>.enter{flex:1;min-height:0;display:flex;flex-direction:column}
+.tlay.solo{height:auto;flex:1;min-height:0}
+.tlay.solo .tbl{min-height:0}
+@container tbl (max-width:780px){.tlay.solo .seg.mini .n{min-width:0;padding:0 3px}}
+body:has(.tlay.solo) #root>.topbar,main:has(.tlay.solo){width:100%;box-sizing:border-box}

@@ -298,16 +298,15 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
                 </button>;
               })}</div>
               <div className="allbar">
-                <small>Cả nhóm · {selShort}</small>
+                <small>{keep2(`Cả nhóm · ${selShort}`)}</small>
                 <div className={'seg mini' + (idle ? ' idle' : miss > 0 ? ' glow' : '')} title={miss > 0 ? `Còn ${miss} suất chưa chọn` : ''}>
                   <button className={'c-main' + (cnt.main ? ' lit' : '')} onClick={() => pickAll('main')}
                     aria-label={`Chính cho cả nhóm · đang có ${cnt.main} suất`}>Chính<i className="n">{cnt.main}</i></button>
                   <button className={'c-banh' + (cnt.banh ? ' lit' : '')} onClick={() => pickAll('banh')}
                     aria-label={`Bánh cho cả nhóm · đang có ${cnt.banh} suất`}>Bánh<i className="n">{cnt.banh}</i></button>
-                  <button className="c-clr" onClick={() => pickAll(null)} aria-label="Bỏ chọn cả nhóm"><Icon d={I.x} size={14} w={3} /></button>
                 </div>
               </div>
-              <span />
+              <button className="rm clr-all" onClick={() => pickAll(null)} aria-label="Bỏ chọn cả nhóm" title="Bỏ chọn cả nhóm"><Icon d={I.x} size={14} /></button>
             </div>
               {!team.length ? <div className="empty">Chưa có nhân viên nào. Quét thẻ để thêm vào danh sách của bạn.</div>
               : team.map((m, r) => {
@@ -316,7 +315,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
                   <div key={m.code} className={'trow' + (fresh === m.code ? ' new' : '')}>
                     <div className="tw">
                       <span className="av">{m.name.split(' ').slice(-1)[0][0]}</span>
-                      <div><b>{m.name}</b><small>{m.code} · {m.shift.name}</small></div>
+                      <div><b>{keep2(m.name)}</b><small>{m.code} · {m.shift.name}</small></div>
                     </div>
                     <div className="tcal">{m.days.map((d, i) => (
                       <button key={d.date} data-cell={`${r}-${i}`}
