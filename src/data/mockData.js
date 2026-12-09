@@ -39,7 +39,7 @@ EMPLOYEES['2111'] = { name: 'Phạm Thanh Tùng', title: 'Supervisor', band: 'Ba
  */
 export const MANAGER_CODES = ['2111'];
 
-/** Thư mục ảnh trên server: mỗi món 1 thư mục "NN_Tên món" theo đúng thứ tự này (01 → 14) */
+/** Thư mục ảnh trên server: mỗi món 1 thư mục "NN_Tên món" theo đúng thứ tự này (01 → 14); bánh mì là "00_" + tên BANH */
 export const DISHES = [
   { name: 'Cơm gà xối mỡ', kind: 'rice', c1: '#f0a53a', c2: '#b9531a', bg: '#fdf1dc' },
   { name: 'Bún bò Huế', kind: 'bowl', c1: '#d9542b', c2: '#7a2e1c', bg: '#fde6dc' },

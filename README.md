@@ -26,6 +26,7 @@ Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + �
 Ảnh lấy từ thư mục dùng chung `\\192.168.122.15\Source\meal_img`. Mỗi món một thư mục `NN_Tên món`, đúng thứ tự `DISHES` trong `src/data/mockData.js`:
 
 ```
+00_Bánh mì thịt + sữa đậu nành   (phần Bánh, dùng mọi ngày — tên khớp BANH)
 01_Cơm gà xối mỡ   02_Bún bò Huế        03_Cơm sườn nướng    04_Phở bò tái
 05_Cơm cá kho tộ   06_Hủ tiếu Nam Vang  07_Cơm thịt kho trứng 08_Mì xào hải sản
 09_Cơm chiên Dương Châu  10_Bún thịt nướng  11_Cơm bò lúc lắc  12_Bánh canh cua
