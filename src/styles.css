@@ -493,3 +493,38 @@ padding-top:calc(var(--pad) + 6px)!important;border-radius:16px;overflow:hidden;
 .undo:hover:not(:disabled) .n{background:#fff;color:var(--brand)}
 .thint{font-size:12px}
 .tscan{width:210px}
+
+/* ===== thử nghiệm: bỏ cột thực đơn bên phải, đưa thực đơn lên tiêu đề ngày ===== */
+.tlay.solo{grid-template-columns:minmax(0,1fr)}
+.thead .tcal{align-items:stretch}
+.dh2.rich{padding:4px 2px 5px;gap:2px;justify-content:flex-start;border:1.5px solid transparent;border-radius:10px;background:var(--card);min-width:0;overflow:hidden}
+.dh2.rich b{font-size:11px;font-weight:800;color:var(--ink);white-space:nowrap}
+.dh2.rich .dimg{position:relative;width:min(100%,46px);aspect-ratio:1/1;border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px #fff,0 1px 4px rgb(20 33 61/.18);flex:none}
+.dh2.rich .dimg .foodimg{width:100%;height:100%;display:block}
+.dh2.rich .lk{position:absolute;inset:0;display:grid;place-items:center;background:rgb(20 33 61/.35);color:#fff}
+.dh2.rich .dname{font-size:9.5px;line-height:1.15;font-weight:700;color:var(--ink);text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.3em;width:100%;word-break:break-word}
+.dh2.rich .dcnt{display:flex;gap:2px;justify-content:center}
+.dh2.rich .dcnt i{font-style:normal;font-size:9.5px;font-weight:800;min-width:14px;padding:0 3px;line-height:14px;border-radius:99px;text-align:center}
+.dh2.rich .dcnt .dm{background:var(--brand);color:#fff}
+.dh2.rich .dcnt .db{background:var(--gold);color:#3a2a00}
+.dh2.rich .dmiss{font-size:9px;font-weight:800;color:var(--warn);background:var(--warn-bg);border-radius:99px;padding:0 4px;line-height:14px;white-space:nowrap}
+.dh2.rich .dmiss.ok{color:var(--ok);background:var(--ok-bg)}
+.dh2.rich:hover{border-color:var(--brand);background:var(--brand-bg)}
+.dh2.rich.cur{background:var(--brand);border-color:var(--brand)}
+.dh2.rich.cur b,.dh2.rich.cur .dname{color:#fff}
+.dh2.rich.t0{opacity:.7}
+.thead{align-items:end}
+.dh2.rich .dimg{width:40px;height:40px;max-width:100%;aspect-ratio:auto}
+.dh2.rich .dimg .foodimg{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:cover;border-radius:0}
+/* bảng hẹp (tablet dọc): tiêu đề ngày gọn — chỉ thứ/ngày + ảnh nhỏ + số trống */
+@container tbl (max-width:980px){
+  .dh2.rich .dname{display:none}
+  .dh2.rich .dimg{width:30px;height:30px}
+}
+@container tbl (max-width:780px){
+  .dh2.rich{padding:3px 0}
+  .dh2.rich b{font-size:9.5px;white-space:normal;line-height:1.1;text-align:center}
+  .dh2.rich .dimg{width:22px;height:22px}
+  .dh2.rich .dcnt{flex-direction:column;align-items:center}
+  .dh2.rich .dmiss{display:none}
+}
