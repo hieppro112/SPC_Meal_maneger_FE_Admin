@@ -298,7 +298,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
                 </button>;
               })}</div>
               <div className="allbar">
-                <small>{keep2(`Cả nhóm · ${selShort}`)}</small>
+                <small>{all ? 'Chọn tất cả' : keep2(`Chọn tất cả · ${selShort}`)}</small>
                 <div className={'seg mini' + (idle ? ' idle' : miss > 0 ? ' glow' : '')} title={miss > 0 ? `Còn ${miss} suất chưa chọn` : ''}>
                   <button className={'c-main' + (cnt.main ? ' lit' : '')} onClick={() => pickAll('main')}
                     aria-label={`Chính cho cả nhóm · đang có ${cnt.main} suất`}>Chính<i className="n">{cnt.main}</i></button>
