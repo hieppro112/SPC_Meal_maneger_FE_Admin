@@ -56,11 +56,12 @@ export default function ScanHome({ onLogin }) {
     if (c.length < 4) { inp.current?.focus(); return; }
     start(c);
   };
-  /* luôn giữ con trỏ ở ô MSNV khi rảnh để gõ tay / quét đều vào ô */
+  /* không tự focus khi mở trang (tablet sẽ bật bàn phím ảo); máy quét vẫn nhận qua phím nền.
+     Chỉ khi người dùng đang gõ tay mà nhập sai thì đưa con trỏ lại ô và bôi đen mã sai để gõ lại luôn */
+  const manual = useRef(false);
   useEffect(() => {
-    if (st.phase !== 'idle' && st.phase !== 'error') return;
-    inp.current?.focus();
-    if (st.phase === 'error') inp.current?.select();   // mã sai được bôi đen → gõ mã mới là thay luôn
+    if (st.phase === 'error' && manual.current) { inp.current?.focus(); inp.current?.select(); }
+    if (st.phase === 'found') manual.current = false;
   }, [st.phase]);
 
   const { phase, code, emp } = st;
@@ -96,7 +97,8 @@ export default function ScanHome({ onLogin }) {
               {/* bản quản lý: cho phép gõ tay MSNV (chỉ số), Enter hoặc nút "Vào" để đăng nhập */}
               <input id="msnv" ref={inp} inputMode="numeric" autoComplete="off" maxLength={10} disabled={busy}
                 placeholder="Quét hoặc nhập MSNV" aria-label="Mã số nhân viên (quét thẻ hoặc gõ tay)"
-                value={code} onChange={(e) => type(e.target.value.replace(/\D/g, ''))} />
+                value={code} onFocus={() => { manual.current = true; }}
+                onChange={(e) => { manual.current = true; type(e.target.value.replace(/\D/g, '')); }} />
               <button type="submit" className="msnv-go" disabled={busy || code.length < 4} aria-label="Đăng nhập">Vào<Icon d={I.right} size={16} w={3} /></button>
             </label>
           </div>

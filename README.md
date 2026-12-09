@@ -11,6 +11,13 @@ npm run dev        # cổng 5174 (nếu bận Vite tự chọn cổng khác)
 npm run build
 ```
 
+**Mở trên tablet:** dùng bản build thay vì `npm run dev`. Chế độ dev tải hàng chục file JS rời + React bản dev nên tablet mở chậm hơn nhiều.
+
+```powershell
+npm run build
+npm run preview    # mở http://<IP-máy>:4173 trên tablet
+```
+
 Mã demo: `2111` quản lý Band 4 (vào được) · `23004` nhân viên thường (bị từ chối) · `99999` mã sai.
 Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + đăng ký demo về ban đầu.
 

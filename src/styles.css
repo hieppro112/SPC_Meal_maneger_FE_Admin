@@ -438,3 +438,49 @@ padding-top:calc(var(--pad) + 6px)!important;border-radius:16px;overflow:hidden;
 .msnv-go:active{transform:scale(.95)}
 .msnv-go:disabled{opacity:.35}
 .idcard.found .msnv-go,.idcard.leaving .msnv-go{display:none}
+
+/* ===== ô vuông · nút co theo độ rộng bảng · thanh chia kéo được ===== */
+.tlay{grid-template-columns:minmax(0,1fr) 14px var(--menu-w,300px);gap:0}
+.tsplit{position:relative;cursor:col-resize;touch-action:none;display:grid;place-items:center;outline:none}
+.tsplit i{width:4px;height:44px;border-radius:99px;background:var(--line);transition:background .15s,height .15s}
+.tsplit:hover i,.tsplit:focus-visible i,.resizing .tsplit i{background:var(--brand);height:72px}
+.tsplit::before{content:"";position:absolute;inset:0 6px;border-radius:99px;transition:background .15s}
+.tsplit:hover::before,.resizing .tsplit::before{background:var(--brand-bg)}
+.resizing,.resizing *{cursor:col-resize!important;user-select:none!important}
+/* ô lịch hình vuông */
+.tbody .sq{height:auto;aspect-ratio:1/1;min-height:0}
+.thead .tcal,.trow .tcal{align-items:center}
+/* nút Chính/Bánh nhỏ lại khi bảng hẹp → nhường chỗ cho ô món */
+.tbl{container-type:inline-size;container-name:tbl}
+@container tbl (max-width:980px){
+  .thead,.trow{--cols:150px minmax(0,1fr) 198px 26px;gap:10px}
+  .seg.mini button{padding:5px 7px;font-size:13px}
+  .seg.mini .c-clr{padding:5px 4px}
+  .seg.row button{padding:3px 7px;font-size:11px}
+  .seg button .n{font-size:10px;min-width:14px;padding:0 3px;margin-left:3px;line-height:15px}
+  .av{display:none}
+}
+@container tbl (max-width:780px){
+  .thead,.trow{--cols:118px minmax(0,1fr) 186px 22px;gap:8px;padding:0 10px}
+  .seg.mini button{padding:4px 5px;font-size:12px}
+  .seg.row button{padding:2px 5px;font-size:10.5px}
+  .tw small{font-size:11px}
+  .allbar small{font-size:10px}
+}
+@media(max-width:1100px){.tlay{grid-template-columns:minmax(0,1fr)}.tsplit{display:none}.tmenu{margin-top:14px}}
+/* nút trên từng dòng co theo nội dung, nằm giữa cột (không kéo dài nền) */
+.seg.row{width:auto;min-width:0;justify-self:center}
+.seg.row button{flex:0 0 auto}
+
+/* hiệu ứng nhấp nháy nhẹ: chỉ đổi opacity của lớp phủ (GPU), không vẽ lại box-shadow mỗi khung hình */
+.msnv{animation:none;position:relative}
+.msnv::after{content:"";position:absolute;inset:-3px;border-radius:14px;box-shadow:0 0 0 9px rgb(10 92 255/.26);opacity:0;animation:pulseop 1.6s ease-in-out infinite;pointer-events:none;will-change:opacity}
+.idcard.found .msnv::after,.idcard.leaving .msnv::after,.idcard.error .msnv::after,.msnv:focus-within::after{animation:none;opacity:0}
+.seg.mini.glow{animation:none;position:relative}
+.seg.mini.glow::after{content:"";position:absolute;inset:-2px;border-radius:999px;box-shadow:0 0 0 4px rgb(29 58 143/.18),0 0 14px 4px rgb(245 183 0/.55);opacity:0;animation:pulseop 1.6s ease-in-out infinite;pointer-events:none;will-change:opacity}
+@keyframes pulseop{50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.msnv::after,.seg.mini.glow::after{animation:none}}
+/* vạch quét: dịch bằng transform (không tính lại bố cục mỗi khung hình như animate top) */
+.scanline{top:1%;bottom:1%;height:auto;background:none;box-shadow:none;border-radius:0;animation:sweep2 2.4s ease-in-out infinite alternate;will-change:transform}
+.scanline::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;border-radius:2px;background:#e5484d;box-shadow:0 0 14px 2px #e5484d}
+@keyframes sweep2{from{transform:translateY(0)}to{transform:translateY(calc(100% - 4px))}}

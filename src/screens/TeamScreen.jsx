@@ -5,9 +5,12 @@ import FoodArt from '../components/FoodArt';
 import { Icon, I } from '../components/Icon';
 import { BANH } from '../data/mockData';
 import { WD, ddmm, dayLabel, fromKey } from '../utils/date';
+import useScanner from '../hooks/useScanner';
 
 const OPT_NAME = { main: 'Món chính', banh: 'Bánh mì' };
-const NEXT = { null: 'main', main: 'banh', banh: null };   // bấm ô (không cầm cọ): trống → Chính → Bánh → trống
+const NEXT = { null: 'main', main: 'banh', banh: null };
+const MENU_W_KEY = 'otmeal-admin-menu-w', MENU_W_MIN = 200, MENU_W_MAX = 520, MENU_W_DEF = 300, MAIN_MIN = 520;
+const saveMenuW = (w) => { try { localStorage.setItem(MENU_W_KEY, String(w)); } catch { /* không lưu được thì thôi */ } };   // bấm ô (không cầm cọ): trống → Chính → Bánh → trống
 const BRUSH_NAME = { main: 'Món chính', banh: 'Bánh mì', clear: 'Xóa' };
 
 /**
@@ -22,6 +25,10 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
   const [menuDays, setMenuDays] = useState(null);
   const [team, setTeam] = useState(null);
   const [sel, setSel] = useState(null);             // ngày đang chọn (0..13) · null = mọi ngày làm
+  const [menuW, setMenuW] = useState(() => {        // độ rộng cột thực đơn (kéo thanh chia để đổi), nhớ trên máy này
+    try { const v = +localStorage.getItem(MENU_W_KEY); return v >= MENU_W_MIN && v <= MENU_W_MAX ? v : MENU_W_DEF; } catch { return MENU_W_DEF; }
+  });
+  const layRef = useRef(null);
   const [code, setCode] = useState('');
   const [fb, setFb] = useState(null);
   const [fresh, setFresh] = useState(null);
@@ -39,7 +46,9 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
     api.getMenuDays().then(setMenuDays);
     api.getTeam(user.code).then(setTeam).catch((e) => toast(e.message, 'bad'));
   }, [user.code, toast]);
-  useEffect(() => { inp.current?.focus(); }, [team === null]);
+  /* không tự focus ô MSNV (tablet sẽ bật bàn phím ảo che màn hình); máy quét vẫn thêm được nhân viên nhờ nghe phím nền */
+  const addRef = useRef(null);
+  useScanner((c) => addRef.current?.(c));
 
   /* kéo: gắn listener ngay lúc nhấn (kể cả chạm rất nhanh), theo dõi ô dưới ngón tay, thả ra thì tô cả vùng */
   const beginDrag = (d0) => {
@@ -122,6 +131,29 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
     if (!changes.length) return toast(`Không có ô nào cần đổi${skip}`);
     commit(changes, `${choice ? 'Tô ' + OPT_NAME[choice] : 'Đã xóa'} ${changes.length} ô${skip}`);
   };
+  /* kéo thanh chia: thực đơn rộng/hẹp trong [MENU_W_MIN, MENU_W_MAX], bảng luôn còn ≥ MAIN_MIN */
+  const clampW = (w) => {
+    const total = layRef.current?.clientWidth || 1280;
+    return Math.round(Math.max(MENU_W_MIN, Math.min(MENU_W_MAX, total - MAIN_MIN, w)));
+  };
+  const startResize = (e) => {
+    if (e.button > 0) return;
+    e.preventDefault();
+    const x0 = e.clientX, w0 = menuW;
+    let w = w0;
+    document.body.classList.add('resizing');
+    const move = (ev) => { w = clampW(w0 - (ev.clientX - x0)); setMenuW(w); };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      document.body.classList.remove('resizing');
+      saveMenuW(w);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
   /* nhấn ô: có cọ thì bắt đầu tô/kéo, không có cọ thì chọn/bỏ chọn ngày đó */
   const startDrag = (e, r, i) => {
     if (e.button > 0) return;
@@ -164,6 +196,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
     else run();
   };
 
+  addRef.current = (c) => add(c);
   const add = async (raw) => {
     const c = raw.trim();
     setCode('');
@@ -214,7 +247,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
 
   return <>
     {slot && createPortal(header, slot)}
-    <div className="tlay">
+    <div className="tlay" ref={layRef} style={{ '--menu-w': menuW + 'px' }}>
       <section className="tmain">
         {/* thanh công cụ */}
         <div className="ttool">
@@ -296,6 +329,13 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
           </div>
         </div>
       </section>
+
+      {/* thanh chia: kéo trái/phải để đổi độ rộng bảng ↔ thực đơn; nhấp đúp = về mặc định; phím ←/→ */}
+      <div className="tsplit" role="separator" aria-orientation="vertical" aria-label="Kéo để đổi độ rộng thực đơn"
+        aria-valuemin={MENU_W_MIN} aria-valuemax={MENU_W_MAX} aria-valuenow={menuW} tabIndex={0}
+        onPointerDown={startResize} onDoubleClick={() => { setMenuW(MENU_W_DEF); saveMenuW(MENU_W_DEF); }}
+        onKeyDown={(e) => { const d = e.key === 'ArrowLeft' ? 20 : e.key === 'ArrowRight' ? -20 : 0; if (d) { e.preventDefault(); const w = clampW(menuW + d); setMenuW(w); saveMenuW(w); } }}
+        title="Kéo để đổi độ rộng · nhấp đúp để về mặc định"><i /></div>
 
       {/* thực đơn các ngày tới */}
       <aside className="tmenu">
