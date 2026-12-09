@@ -5,6 +5,7 @@ import TeamScreen from './screens/TeamScreen';
 import Modal from './components/Modal';
 import { Icon, I } from './components/Icon';
 import APPLOGO from './assets/app-logo.png';
+import { keep2 } from './utils/text';
 
 /**
  * BẢN QUẢN LÝ: đăng ký suất ăn tăng ca cho nhân viên của mình.
@@ -20,7 +21,7 @@ function Toast({ t, onDone }) {
   }, [t.id, t.tone, onDone]);
   return <button className={'toast2 ' + (t.tone || '')} onClick={() => onDone(t.id)}>
     <span className="ti"><Icon d={TOAST_ICON[t.tone] || I.check} size={14} w={3} /></span>
-    <span className="tm">{t.msg}</span>
+    <span className="tm">{keep2(t.msg)}</span>
   </button>;
 }
 

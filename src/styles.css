@@ -613,3 +613,12 @@ padding-top:calc(var(--pad) + 6px)!important;border-radius:16px;overflow:hidden;
 /* tên món: tối đa 2 dòng, chia đều 2 dòng (không để 1 chữ rớt lẻ), dài quá thì … */
 .dh2.rich .dname{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;text-wrap:balance;word-break:normal;overflow-wrap:anywhere;min-height:2.5em}
 @container tbl (max-width:780px){.dh2.rich .dname{display:none}}
+
+/* xuống dòng: dòng cuối luôn từ 2 chữ trở lên (Chrome 117+), tiêu đề chia đều; JS keep2() lo phần còn lại cho trình duyệt cũ */
+body{text-wrap:pretty}
+h1,h2,h3,.modal h2{text-wrap:balance}
+.dh2.rich .dname{overflow-wrap:break-word}
+@container tbl (max-width:980px){
+  .dh2.rich{padding-inline:1px}
+  .dh2.rich .dname{font-size:clamp(7.5px,18cqi,10px);letter-spacing:-.02em}
+}

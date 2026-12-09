@@ -6,13 +6,14 @@ import { Icon, I } from '../components/Icon';
 import { BANH } from '../data/mockData';
 import { WD, ddmm, dayLabel, fromKey } from '../utils/date';
 import useScanner from '../hooks/useScanner';
+import { keep2 } from '../utils/text';
 
 const OPT_NAME = { main: 'Món chính', banh: 'Bánh mì' };
 const NEXT = { null: 'main', main: 'banh', banh: null };
 const BRUSH_NAME = { main: 'Món chính', banh: 'Bánh mì', clear: 'Xóa' };
-/* sắp xếp A–Z theo tên (chữ cuối, kiểu danh sách Việt Nam), trùng tên thì theo họ tên đầy đủ, rồi MSNV */
+/* sắp xếp: theo Ca A–Z (Ca A, Ca B, Ca HC), cùng ca thì theo tên (chữ cuối, kiểu danh sách Việt Nam), rồi họ tên đầy đủ, rồi MSNV */
 const given = (n) => n.trim().split(/\s+/).pop();
-const byName = (a, b) => given(a.name).localeCompare(given(b.name), 'vi') || a.name.localeCompare(b.name, 'vi') || a.code.localeCompare(b.code);
+const byName = (a, b) => a.shift.name.localeCompare(b.shift.name, 'vi', { numeric: true }) || given(a.name).localeCompare(given(b.name), 'vi') || a.name.localeCompare(b.name, 'vi') || a.code.localeCompare(b.code);
 const sortTeam = (list) => [...list].sort(byName);
 
 /**
@@ -292,7 +293,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
                   title={`${dayLabel(d)} · ${x.menu.main.name} · Chính ${s.main} · Bánh ${s.banh}${i > 0 && s.miss ? ` · ${s.miss} trống` : ''}`}>
                   <b>{WD[d.getDay()]} {d.getDate()}</b>
                   <span className="dimg"><FoodArt item={x.menu.main} />{i === 0 && <i className="lk"><Icon d={I.lock} size={12} w={3} /></i>}{i > 0 && s.miss > 0 && <i className="miss">{s.miss}</i>}</span>
-                  <span className="dname">{x.menu.main.name}</span>
+                  <span className="dname">{keep2(x.menu.main.name)}</span>
                   <span className="dcnt"><i className="dm">{s.main}</i><i className="db">{s.banh}</i></span>
                 </button>;
               })}</div>
