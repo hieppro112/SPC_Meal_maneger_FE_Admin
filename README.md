@@ -1,0 +1,44 @@
+# Meal Manager FE · Admin — Quản lý đăng ký suất ăn cho nhân viên
+
+Bản dành cho **quản lý Band 4 trở lên**: quản lý danh sách nhân viên của mình và đăng ký Món chính / Bánh mì cho từng ngày.
+Giao diện dùng chung phong cách với `MealManeger_FE`. Hiện dùng **dữ liệu mẫu hard-code**, chưa nối backend.
+
+## Chạy
+
+```powershell
+npm install
+npm run dev        # cổng 5174 (nếu bận Vite tự chọn cổng khác)
+npm run build
+```
+
+Mã demo: `2111` quản lý Band 4 (vào được) · `23004` nhân viên thường (bị từ chối) · `99999` mã sai.
+Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + đăng ký demo về ban đầu.
+
+## Luồng
+
+1. **Quét thẻ quản lý** — chỉ mã 2111 (sau này BE kiểm tra Band ≥ 4) → vào thẳng **danh sách nhân viên**. Không đếm ngược.
+2. **Phạm vi** — mặc định **Mọi ngày làm** (nút góc trái tiêu đề bảng). Bấm 1 ngày (tiêu đề ngày hoặc thực đơn bên phải) = **chỉ ngày đó** (cả cột sáng lên); bấm lại ngày đó hoặc nút "Mọi ngày làm" = trở về mọi ngày.
+3. **Bảng nhân viên** — mỗi dòng: tên/MSNV/ca · lịch 14 ô · nút **Chính | Bánh**.
+   - **Cả nhóm · Chính/Bánh/✕** ở tiêu đề: đăng ký cho **tất cả nhân viên đi làm** theo phạm vi. Mỗi nút kèm **số suất** đang có. Chưa chọn gì → 2 nút nhạt màu, nhún nhảy để gợi ý bấm trước; món nào đang được dùng thì nút đó sáng đậm (dùng cả 2 → cả 2 sáng). Còn suất trống → khung nút nhấp nháy.
+   - Nút **Chính | Bánh** trên 1 dòng: đổi cho người đó theo phạm vi; bấm lại để bỏ. Ở phạm vi "Mọi ngày làm" mỗi nút hiện **số ngày** Chính / Bánh của người đó, nút sáng khi có ≥ 1 ngày. Nền sọc = các ngày đang chọn khác nhau.
+   - **Cọ tô** (tùy chọn, thanh công cụ): chọn **Chính / Bánh / Xóa**, rồi **bấm** 1 ô hoặc **kéo** qua nhiều ô (ngang = nhiều ngày, dọc = nhiều người, chéo = cả khối). **Bấm lại cọ đang chọn = về chuột thường.** Khi kéo, ô ngày nghỉ được bỏ qua; muốn đăng ký ngày nghỉ thì bấm riêng ô đó (có xác nhận). Hôm nay đã chốt.
+   - **Bấm 1 ô** (không cầm cọ): món nhảy lần lượt trống → Chính → Bánh → trống; chỉ ô đó sáng viền vàng, không đổi ngày đang chọn.
+   - Ô hiện ảnh món đã chọn; xám sọc = nghỉ; viền cam = đi làm chưa chọn.
+   - Dữ liệu demo bắt đầu **trống** (chưa ai được đăng ký sẵn).
+4. **Thực đơn 14 ngày** bên phải: món chính từng ngày + số suất Chính / Bánh / còn trống; bấm để xem ngày đó.
+5. **Thêm nhân viên**: quét thẻ hoặc gõ MSNV + Enter. Danh sách được **lưu lại cho lần sau**; ✕ để xóa khỏi danh sách.
+6. Mọi thay đổi **lưu ngay** khi bấm, ghi đè lựa chọn cũ của nhân viên.
+
+## Hợp đồng API cho backend (`src/api/index.js`)
+
+| Hàm FE | Endpoint dự kiến | Ghi chú |
+|---|---|---|
+| `login(code)` | `POST /api/manager/login` | Lỗi `NOT_FOUND` / `FORBIDDEN` (không đủ Band 4) |
+| `getMenuDays()` | `GET /api/menu?days=14` | Thực đơn hôm nay + 13 ngày |
+| `getTeam(manager)` | `GET /api/managers/{code}/team?days=14` | Nhân viên + 14 ngày `{date, isOff, choice}` mỗi người |
+| `findEmployee(code)` | `GET /api/employees/{code}/schedule` | Dùng khi thêm nhân viên (trả kèm 14 ngày) |
+| `saveMembers(manager, codes)` | `PUT /api/managers/{code}/members` | Gọi mỗi lần thêm/xóa |
+| `saveRegistrations(manager, changes)` | `PUT /api/managers/{code}/registrations` | `changes=[{code,date,choice}]`, `choice=null` để bỏ; từ chối hôm nay (`LOCKED`) |
+| `resetDemo()` | — | Chỉ có ở bản mock |
+
+Lưu ý: bản demo lưu dữ liệu trên trình duyệt riêng cho từng ứng dụng, nên đăng ký do quản lý tạo **chưa hiện** bên app nhân viên/bếp. Khi có backend chung thì hai bên sẽ thấy cùng dữ liệu.
