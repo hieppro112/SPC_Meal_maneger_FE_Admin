@@ -1,4 +1,5 @@
 import { memo, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useMealImg } from '../api/mealImg';
 
 /** Ảnh đã vẽ sẵn theo tên món → data URL. Vẽ SVG 1 lần rồi dùng <img>: giảm ~3.000 nút DOM, bấm/kéo mượt hơn trên tablet. */
 const CACHE = new Map();
@@ -11,7 +12,8 @@ function hashRand(str) {
 }
 
 /**
- * Ảnh món ăn: dùng ảnh thật (item.img) nếu có, nếu không vẽ minh họa SVG theo loại món.
+ * Ảnh món ăn: ưu tiên ảnh thật (item.img, hoặc ảnh trong thư mục meal_img trên server);
+ * chưa có ảnh / ảnh lỗi → vẽ minh họa SVG theo loại món như cũ.
  * fit=true: hiện toàn bộ ảnh (không cắt), dùng trong thẻ ngày.
  * Lần đầu vẽ SVG, chụp lại thành data URL (CACHE), các lần sau chỉ là 1 thẻ <img>.
  */
@@ -20,16 +22,21 @@ function FoodArt({ item, fit }) {
   const key = item.name + (fit ? '|fit' : '');
   const [url, setUrl] = useState(() => CACHE.get(key));
   const ref = useRef(null);
+  const shared = useMealImg(item.name);
+  const [bad, setBad] = useState(null);             // URL ảnh thật bị lỗi → dùng minh họa
+  const real = item.img || shared;
+  const useReal = real && bad !== real;
   useLayoutEffect(() => {
-    if (item.img) return;
+    if (useReal) return;
     const hit = CACHE.get(key);
     if (hit) { if (hit !== url) setUrl(hit); return; }
     if (!ref.current) return;
     const u = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(ref.current));
     CACHE.set(key, u);
     setUrl(u);
-  }, [key, item.img, url]);
-  if (item.img) return <img className="foodimg" src={item.img} alt={item.name} draggable={false} style={fit ? { objectFit: 'contain' } : null} />;
+  }, [key, useReal, url]);
+  if (useReal) return <img className="foodimg real" src={real} alt={item.name} draggable={false} decoding="async" onError={() => setBad(real)}
+    style={fit ? { objectFit: 'contain', background: item.bg } : { objectFit: 'cover' }} />;
   if (url && url === CACHE.get(key)) return <img className="foodimg" src={url} alt={item.name} draggable={false} decoding="async" style={fit ? { background: item.bg } : null} />;
   const r = hashRand(item.name);
   const herbs = Array.from({ length: 7 }, () => ({ x: 60 + r() * 90, y: 58 + r() * 30, a: r() * 180 }));

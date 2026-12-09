@@ -21,6 +21,25 @@ npm run preview    # mở http://<IP-máy>:4173 trên tablet
 Mã demo: `2111` quản lý Band 4 (vào được) · `23004` nhân viên thường (bị từ chối) · `99999` mã sai.
 Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + đăng ký demo về ban đầu.
 
+## Ảnh món ăn
+
+Ảnh lấy từ thư mục dùng chung `\\192.168.122.15\Source\meal_img`. Mỗi món một thư mục `NN_Tên món`, đúng thứ tự `DISHES` trong `src/data/mockData.js`:
+
+```
+00_Bánh mì thịt + sữa đậu nành   (phần Bánh, dùng mọi ngày — tên khớp BANH)
+01_Cơm gà xối mỡ   02_Bún bò Huế        03_Cơm sườn nướng    04_Phở bò tái
+05_Cơm cá kho tộ   06_Hủ tiếu Nam Vang  07_Cơm thịt kho trứng 08_Mì xào hải sản
+09_Cơm chiên Dương Châu  10_Bún thịt nướng  11_Cơm bò lúc lắc  12_Bánh canh cua
+13_Cơm tấm bì chả  14_Miến gà
+```
+
+- Bỏ 1 ảnh `.jpg` / `.jpeg` / `.png` / `.webp` vào thư mục của món (tên file tùy ý). Có nhiều ảnh thì lấy ảnh **mới sửa gần nhất**.
+- Thư mục trống, ảnh hỏng, hoặc không vào được server → dùng ảnh minh họa có sẵn như cũ.
+- Ảnh mới hiện sau khoảng 15 giây khi tải lại trang. Nên dùng ảnh ngang, khoảng 600×400 px, dưới 300 KB cho tablet tải nhanh.
+- Ghép ảnh theo **tên món** sau số thứ tự, nên tên thư mục phải khớp đúng tên món (kể cả dấu).
+- Máy chạy `npm run dev` / `npm run preview` phải vào được thư mục này. Đổi thư mục bằng biến môi trường `MEAL_IMG_DIR`.
+- Máy chủ Vite đọc ảnh qua `vite-plugin-meal-img.js`: `GET /meal-img/index.json` (danh sách tên món → URL ảnh) và `GET /meal-img/<thư mục>/<ảnh>`. Backend .NET sau này chỉ cần làm 2 endpoint giống vậy.
+
 ## Luồng
 
 1. **Quét thẻ quản lý** — chỉ mã 2111 (sau này BE kiểm tra Band ≥ 4) → vào thẳng **danh sách nhân viên**. Không đếm ngược.
@@ -28,7 +47,7 @@ Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + �
 3. **Bảng nhân viên** — mỗi dòng: tên/MSNV/ca · lịch 14 ô · nút **Chính | Bánh**.
    - **Cả nhóm · Chính/Bánh/✕** ở tiêu đề: đăng ký cho **tất cả nhân viên đi làm** theo phạm vi. Mỗi nút kèm **số suất** đang có. Chưa chọn gì → 2 nút nhạt màu, nhún nhảy để gợi ý bấm trước; món nào đang được dùng thì nút đó sáng đậm (dùng cả 2 → cả 2 sáng). Còn suất trống → khung nút nhấp nháy.
    - Nút **Chính | Bánh** trên 1 dòng: đổi cho người đó theo phạm vi; bấm lại để bỏ. Ở phạm vi "Mọi ngày làm" mỗi nút hiện **số ngày** Chính / Bánh của người đó, nút sáng khi có ≥ 1 ngày. Nền sọc = các ngày đang chọn khác nhau.
-   - **Cọ tô** (tùy chọn, thanh công cụ): chọn **Chính / Bánh / Xóa**, rồi **bấm** 1 ô hoặc **kéo** qua nhiều ô (ngang = nhiều ngày, dọc = nhiều người, chéo = cả khối). **Bấm lại cọ đang chọn = về chuột thường.** Khi kéo, ô ngày nghỉ được bỏ qua; muốn đăng ký ngày nghỉ thì bấm riêng ô đó (có xác nhận). Hôm nay đã chốt.
+   - **Chọn nhiều** (cọ tô, tùy chọn, thanh công cụ): chọn **Chính / Bánh / Xóa**, rồi **bấm** 1 ô hoặc **kéo** qua nhiều ô (ngang = nhiều ngày, dọc = nhiều người, chéo = cả khối). **Bấm lại cọ đang chọn = về chuột thường.** Khi kéo, ô ngày nghỉ được bỏ qua; muốn đăng ký ngày nghỉ thì bấm riêng ô đó (có xác nhận). Hôm nay đã chốt.
    - **Bấm 1 ô** (không cầm cọ): món nhảy lần lượt trống → Chính → Bánh → trống; chỉ ô đó sáng viền vàng, không đổi ngày đang chọn.
    - Ô hiện ảnh món đã chọn; xám sọc = nghỉ; viền cam = đi làm chưa chọn.
    - Dữ liệu demo bắt đầu **trống** (chưa ai được đăng ký sẵn).

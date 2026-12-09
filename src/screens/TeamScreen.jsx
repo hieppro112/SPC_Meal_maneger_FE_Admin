@@ -20,7 +20,7 @@ const sortTeam = (list) => [...list].sort(byName);
  * Màn chính của quản lý (đăng ký nhanh):
  *  - Phạm vi: không chọn ngày (mặc định) = MỌI NGÀY LÀM; bấm 1 ngày = chỉ ngày đó; bấm lại ngày đó = bỏ chọn
  *  - Nút Chính/Bánh trên tiêu đề = cả nhóm, trên mỗi dòng = 1 người, đều theo phạm vi; tiêu đề sáng nhấp nháy khi còn suất trống
- *  - Cọ tô (tùy chọn): chọn Chính / Bánh / Xóa rồi bấm hoặc kéo qua các ô; bấm lại cọ đang chọn = về chuột thường
+ *  - Chọn nhiều (cọ tô, tùy chọn): chọn Chính / Bánh / Xóa rồi bấm hoặc kéo qua các ô; bấm lại cọ đang chọn = về chuột thường
  *  - Tiêu đề từng ngày: ảnh + tên món chính, số suất Chính/Bánh, số suất trống; bấm để chọn ngày đó
  *  - Lưu ngay mỗi lần bấm; danh sách nhân viên giữ lại cho lần sau
  */
@@ -242,9 +242,9 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
     <div className="ehead">
       <div className="eh-mid">
         <div className="eh-who"><div><b>{user.name}</b><span>MSNV {user.code} · {user.band} · Quản lý</span></div></div>
-        <div className="sumchip"><b>{team.length} nhân viên</b><span>trong danh sách</span></div>
-        <div className={'sumchip ' + (totalMiss ? 'warn' : 'ok')}><b>{totalMiss ? `${totalMiss} suất còn trống` : 'Đã đủ suất'}</b><span>ngày làm · 13 ngày tới</span></div>
-        {last && <div className="savedchip"><Icon d={I.check} size={14} w={3} />Đã lưu {last.split(' · ')[0]}</div>}
+        <div className="sumchip hl team"><span className="si"><Icon d={I.user} size={18} w={2.6} /></span><div><b><em>{team.length}</em> nhân viên</b><span>trong danh sách</span></div></div>
+        <div className={'sumchip hl ' + (totalMiss ? 'warn' : 'ok')} role="status"><span className="si"><Icon d={totalMiss ? I.alert : I.check} size={18} w={2.8} /></span><div><b>{totalMiss ? <><em>{totalMiss}</em> suất còn trống</> : 'Đã đủ suất'}</b><span>ngày làm · 13 ngày tới</span></div></div>
+        {last && <div key={last} className="savedchip"><Icon d={I.check} size={14} w={3} />Đã lưu {last.split(' · ')[0]}</div>}
       </div>
       <button className="btn xong" onClick={onExit}><Icon d={I.check} size={20} w={3} />Xong</button>
     </div>
@@ -266,15 +266,15 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
             title={hist.length ? `Hoàn tác: ${hist[hist.length - 1].label} (Ctrl+Z)` : 'Chưa có thao tác để hoàn tác'}>
             <Icon d={I.undo} size={16} w={2.6} />Hoàn tác{hist.length > 0 && <i className="n">{hist.length}</i>}
           </button>
-          <div className="brush" role="group" aria-label="Cọ tô">
-            <span>Cọ tô</span>
+          <div className="brush" role="group" aria-label="Chọn nhiều">
+            <span>Chọn nhiều</span>
             <button className="b-main" aria-pressed={brush === 'main'} onClick={() => toggleBrush('main')}><i className="circ"><FoodArt item={menuDays[sel || 1].menu.main} /></i>Chính</button>
             <button className="b-banh" aria-pressed={brush === 'banh'} onClick={() => toggleBrush('banh')}><i className="circ"><FoodArt item={BANH} /></i>Bánh</button>
             <button className="b-clear" aria-pressed={brush === 'clear'} onClick={() => toggleBrush('clear')}><Icon d={I.x} size={14} w={3} />Xóa</button>
           </div>
           <div className="thint">
             {brush
-              ? <>Cọ <b>{BRUSH_NAME[brush]}</b> · bấm lại để thôi</>
+              ? <>Chọn nhiều: <b>{BRUSH_NAME[brush]}</b> · kéo qua các ô · bấm lại để thôi</>
               : all ? <>Áp cho <b>mọi ngày làm</b></>
                 : <>Chỉ đổi <b>{selShort}</b><button className="lnk" onClick={() => setSel(null)}>Về mọi ngày</button></>}
           </div>
@@ -339,7 +339,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
           <div className="tfoot">
             <span><i className="sq main"><FoodArt item={menuDays[sel || 1].menu.main} /></i>Món chính</span><span><i className="sq banh"><FoodArt item={BANH} /></i>Bánh mì + sữa đậu nành (mỗi ngày)</span>
             <span><i className="sq" />Đi làm · chưa chọn</span><span><i className="sq off" />Nghỉ</span>
-            <span className="hint">Bấm ô = đổi món: trống → Chính → Bánh → trống · Cọ tô: kéo qua nhiều ô</span>
+            <span className="hint">Bấm ô = đổi món: trống → Chính → Bánh → trống · Chọn nhiều: kéo qua nhiều ô</span>
           </div>
         </div>
       </section>

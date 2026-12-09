@@ -649,3 +649,23 @@ main:has(.tlay.solo)>.enter{flex:1;min-height:0;display:flex;flex-direction:colu
 .tlay.solo .tbl{min-height:0}
 @container tbl (max-width:780px){.tlay.solo .seg.mini .n{min-width:0;padding:0 3px}}
 body:has(.tlay.solo) #root>.topbar,main:has(.tlay.solo){width:100%;box-sizing:border-box}
+
+/* ===== ô số liệu trên thanh trên: nổi bật hơn ===== */
+.sumchip.hl{flex-direction:row;align-items:center;gap:9px;padding:6px 14px 6px 7px;border-radius:14px;position:relative;box-shadow:0 3px 10px rgb(20 33 61/.12)}
+.sumchip.hl>div{display:flex;flex-direction:column;line-height:1.2}
+.sumchip.hl .si{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:rgb(255 255 255/.25);color:#fff}
+.sumchip.hl b{font-size:14px;color:#fff;display:flex;align-items:baseline;gap:5px}
+.sumchip.hl b em{font-style:normal;font-size:22px;font-weight:900;line-height:1;letter-spacing:-.02em}
+.sumchip.hl>div>span{font-size:11.5px;color:rgb(255 255 255/.85);font-weight:600}
+.sumchip.hl.team{background:linear-gradient(135deg,var(--brand),#4b6fd6)}
+.sumchip.hl.ok{background:linear-gradient(135deg,var(--ok),#2fb57a)}
+.sumchip.hl.warn{background:linear-gradient(135deg,var(--warn),#f59e0b);box-shadow:0 4px 14px rgb(232 98 12/.35)}
+/* còn suất trống: viền sáng nhấp nháy nhẹ (chỉ đổi độ mờ, không tốn sức vẽ) */
+.sumchip.hl.warn::after{content:"";position:absolute;inset:-3px;border-radius:17px;border:2.5px solid var(--warn);opacity:0;animation:pulseop 1.8s ease-in-out infinite;pointer-events:none;will-change:opacity}
+.sumchip.hl.warn .si{animation:hop 1.8s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.sumchip.hl.warn::after,.sumchip.hl.warn .si{animation:none}}
+.savedchip{background:var(--ok-bg);padding:6px 11px;border-radius:999px;font-size:12.5px;animation:pop .35s ease both}
+/* nhãn Chọn nhiều trên thanh công cụ rõ hơn */
+.brush>span{color:var(--ink);font-size:12.5px}
+.savedchip{animation:chipin .3s ease-out both}
+@keyframes chipin{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
