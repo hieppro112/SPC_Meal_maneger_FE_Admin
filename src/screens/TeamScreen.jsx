@@ -5,6 +5,7 @@ import FoodArt from '../components/FoodArt';
 import { Icon, I } from '../components/Icon';
 import { BANH } from '../data/mockData';
 import { WD, ddmm, dayLabel, fromKey } from '../utils/date';
+import useScanner from '../hooks/useScanner';
 
 const OPT_NAME = { main: 'Món chính', banh: 'Bánh mì' };
 const NEXT = { null: 'main', main: 'banh', banh: null };
@@ -45,7 +46,9 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
     api.getMenuDays().then(setMenuDays);
     api.getTeam(user.code).then(setTeam).catch((e) => toast(e.message, 'bad'));
   }, [user.code, toast]);
-  useEffect(() => { inp.current?.focus(); }, [team === null]);
+  /* không tự focus ô MSNV (tablet sẽ bật bàn phím ảo che màn hình); máy quét vẫn thêm được nhân viên nhờ nghe phím nền */
+  const addRef = useRef(null);
+  useScanner((c) => addRef.current?.(c));
 
   /* kéo: gắn listener ngay lúc nhấn (kể cả chạm rất nhanh), theo dõi ô dưới ngón tay, thả ra thì tô cả vùng */
   const beginDrag = (d0) => {
@@ -193,6 +196,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
     else run();
   };
 
+  addRef.current = (c) => add(c);
   const add = async (raw) => {
     const c = raw.trim();
     setCode('');
