@@ -41,6 +41,19 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
   const [hit, setHit] = useState(null);              // ô vừa bấm (mã NV + ngày) → chỉ sáng đúng ô đó
   const dragRef = useRef(null);
   const finishRef = useRef(null);                    // gán lại mỗi lần render để luôn dùng dữ liệu mới nhất
+  const [hist, setHist] = useState([]);              // lịch sử thao tác để hoàn tác: [{ inv:[{code,i,choice}], label }]
+  const undoRef = useRef(null);
+  /* Ctrl+Z (⌘Z) = hoàn tác, trừ khi đang gõ trong ô nhập */
+  useEffect(() => {
+    const h = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+      if (e.target.closest?.('input,textarea,[contenteditable=true]')) return;
+      e.preventDefault();
+      undoRef.current?.();
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, []);
 
   useEffect(() => {
     api.getMenuDays().then(setMenuDays);
@@ -92,16 +105,28 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
     return v.size === 1 ? [...v][0] || 'empty' : 'mixed';
   };
 
-  /* lưu ngay: cập nhật giao diện trước, lỗi thì hoàn tác */
-  const commit = (changes, okMsg) => {
+  /* lưu ngay: cập nhật giao diện trước, lỗi thì trả lại như cũ.
+     Mỗi lần lưu ghi lại giá trị cũ vào lịch sử để nút Hoàn tác / Ctrl+Z trả về được (tối đa 30 bước). */
+  const commit = (changes, okMsg, isUndo = false) => {
     if (!changes.length) return;
     const prev = teamRef.current;
+    const inv = changes.map((c) => ({ code: c.code, i: c.i, choice: prev.find((m) => m.code === c.code)?.days[c.i]?.choice ?? null }));
+    const entry = { inv, label: okMsg || `${changes.length} ô` };
+    if (!isUndo) setHist((h) => [...h.slice(-29), entry]);
     const map = new Map(changes.map((c) => [c.code + '|' + c.i, c.choice]));
     setTeam((t) => t.map((m) => ({ ...m, days: m.days.map((x, i) => (map.has(m.code + '|' + i) ? { ...x, choice: map.get(m.code + '|' + i) } : x)) })));
     api.saveRegistrations(user.code, changes.map((c) => ({ code: c.code, date: menuDays[c.i].date, choice: c.choice })))
       .then((r) => { if (r.savedAt) setLast(r.savedAt); if (okMsg) toast(okMsg); })
-      .catch((e) => { setTeam(prev); toast(e.message, 'bad'); });
+      .catch((e) => { setTeam(prev); if (!isUndo) setHist((h) => h.filter((x) => x !== entry)); toast(e.message, 'bad'); });
   };
+  /* hoàn tác thao tác gần nhất */
+  const undo = () => {
+    const entry = hist[hist.length - 1];
+    if (!entry) return toast('Không còn thao tác nào để hoàn tác');
+    setHist((h) => h.slice(0, -1));
+    commit(entry.inv, `Đã hoàn tác: ${entry.label}`, true);
+  };
+  undoRef.current = undo;
   const confirmOff = (m, i, run) => ask({ tone: 'warn', icon: I.moon, title: 'Nhân viên nghỉ ngày này',
     body: `${m.name} nghỉ ${dayLabel(fromKey(menuDays[i].date))} theo ${m.shift.name}. Vẫn đăng ký suất ăn?`, ok: 'Vẫn đăng ký', onOk: run });
 
@@ -257,6 +282,10 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
               aria-label="Thêm nhân viên bằng MSNV" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
           </form>
           {fb && <div className={'mfb ' + fb.tone} role="status">{fb.text}</div>}
+          <button className="undo" disabled={!hist.length} onClick={undo}
+            title={hist.length ? `Hoàn tác: ${hist[hist.length - 1].label} (Ctrl+Z)` : 'Chưa có thao tác để hoàn tác'}>
+            <Icon d={I.undo} size={16} w={2.6} />Hoàn tác{hist.length > 0 && <i className="n">{hist.length}</i>}
+          </button>
           <div className="brush" role="group" aria-label="Cọ tô">
             <span>Cọ tô</span>
             <button className="b-main" aria-pressed={brush === 'main'} onClick={() => toggleBrush('main')}><i className="circ"><FoodArt item={menuDays[sel || 1].menu.main} /></i>Chính</button>
@@ -265,8 +294,8 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
           </div>
           <div className="thint">
             {brush
-              ? <>Đang cầm cọ <b>{BRUSH_NAME[brush]}</b> · bấm lại cọ để về chuột thường</>
-              : all ? <>Nút món áp cho <b>mọi ngày làm</b> · bấm 1 ngày để chỉ đổi ngày đó</>
+              ? <>Cọ <b>{BRUSH_NAME[brush]}</b> · bấm lại để thôi</>
+              : all ? <>Áp cho <b>mọi ngày làm</b></>
                 : <>Chỉ đổi <b>{selShort}</b><button className="lnk" onClick={() => setSel(null)}>Về mọi ngày</button></>}
           </div>
         </div>
