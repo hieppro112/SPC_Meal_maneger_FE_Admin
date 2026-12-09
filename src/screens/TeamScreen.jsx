@@ -291,10 +291,9 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
                 return <button key={x.date} className={'dh2 rich' + (i === sel ? ' cur' : '') + (i === 0 ? ' t0' : '')} onClick={() => pickDay(i)}
                   title={`${dayLabel(d)} · ${x.menu.main.name} · Chính ${s.main} · Bánh ${s.banh}${i > 0 && s.miss ? ` · ${s.miss} trống` : ''}`}>
                   <b>{WD[d.getDay()]} {d.getDate()}</b>
-                  <span className="dimg"><FoodArt item={x.menu.main} />{i === 0 && <i className="lk"><Icon d={I.lock} size={10} w={3} /></i>}</span>
+                  <span className="dimg"><FoodArt item={x.menu.main} />{i === 0 && <i className="lk"><Icon d={I.lock} size={12} w={3} /></i>}{i > 0 && s.miss > 0 && <i className="miss">{s.miss}</i>}</span>
                   <span className="dname">{x.menu.main.name}</span>
                   <span className="dcnt"><i className="dm">{s.main}</i><i className="db">{s.banh}</i></span>
-                  {i > 0 && s.miss > 0 ? <span className="dmiss">{s.miss} trống</span> : <span className="dmiss ok">{i === 0 ? 'Đã chốt' : '✓'}</span>}
                 </button>;
               })}</div>
               <div className="allbar">

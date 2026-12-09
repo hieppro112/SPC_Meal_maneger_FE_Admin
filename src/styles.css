@@ -570,3 +570,46 @@ padding-top:calc(var(--pad) + 6px)!important;border-radius:16px;overflow:hidden;
   .tlay.solo .thead,.tlay.solo .trow{--cols:100px minmax(0,1fr) 104px 20px}
   .tlay.solo .seg.row button .n{margin-left:2px;padding:0 2px;min-width:12px}
 }
+
+/* ===== tiêu đề ngày v2: ảnh to, chữ co theo cột, 1 dòng có dấu … ===== */
+.dh2.rich{container-type:inline-size;padding:4px 3px 6px;gap:3px}
+.dh2.rich b{font-size:clamp(9px,22cqi,12.5px);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dh2.rich .dimg{width:min(100%,58px);height:auto;aspect-ratio:1/1;overflow:visible;box-shadow:none}
+.dh2.rich .dimg .foodimg{border-radius:50%;box-shadow:0 0 0 2px #fff,0 1px 4px rgb(20 33 61/.18)}
+.dh2.rich .lk{border-radius:50%}
+.dh2.rich .miss{position:absolute;top:-3px;right:-3px;font-style:normal;font-size:clamp(8.5px,17cqi,10.5px);font-weight:800;min-width:16px;height:16px;padding:0 4px;border-radius:99px;display:grid;place-items:center;background:var(--warn);color:#fff;box-shadow:0 0 0 2px var(--card);line-height:1}
+.dh2.rich .dname{display:block;-webkit-line-clamp:unset;min-height:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(8.5px,17cqi,11px);line-height:1.25}
+.dh2.rich .dcnt i{font-size:clamp(8.5px,16cqi,10.5px);min-width:0;padding:0 clamp(2px,5cqi,4px)}
+.dh2.rich.cur .miss{box-shadow:0 0 0 2px var(--brand)}
+
+/* nút Mọi ngày làm: nằm giữa ô tiêu đề, không rớt xuống đáy */
+.tlay.solo .thead>.alldays{align-self:center;justify-self:center;max-width:100%}
+
+/* nút Chính/Bánh từng người: xếp dọc, cột hẹp lại để lịch rộng hơn */
+.tlay.solo .thead,.tlay.solo .trow{--cols:146px minmax(0,1fr) 96px 24px}
+.tlay.solo .seg.row{flex-direction:column;align-items:stretch;border-radius:12px;padding:2px;gap:2px;justify-self:stretch}
+.tlay.solo .seg.row button{flex:none;border-radius:9px;justify-content:space-between;padding:3px 7px;font-size:11.5px;line-height:1.2}
+.tlay.solo .seg.row em{right:-6px;top:-6px}
+.tlay.solo .allbar small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tlay.solo .seg.mini button{padding:5px 7px;font-size:12.5px}
+.tlay.solo .tw small{overflow:hidden;text-overflow:ellipsis}
+@container tbl (max-width:980px){
+  .tlay.solo .thead,.tlay.solo .trow{--cols:122px minmax(0,1fr) 86px 22px}
+  .tlay.solo .seg.row button{font-size:10.5px;padding:2px 5px}
+  .dh2.rich .dname{display:block}
+  .dh2.rich .dimg{width:min(100%,46px);height:auto}
+}
+@container tbl (max-width:780px){
+  .tlay.solo .thead,.tlay.solo .trow{--cols:98px minmax(0,1fr) 72px 20px}
+  .tlay.solo .seg.row{padding:1px;gap:1px}
+  .tlay.solo .seg.row button{font-size:10px;padding:1px 4px}
+  .tlay.solo .seg.row button .n{margin-left:2px}
+  .tlay.solo .seg.mini button{font-size:11px;padding:4px 5px}
+  .tlay.solo .alldays{padding:4px 7px;font-size:11px}
+  .dh2.rich .dimg{width:100%;height:auto}
+  .dh2.rich .dcnt{flex-direction:column;gap:1px}
+  .dh2.rich .dname{display:none}
+}
+/* tên món: tối đa 2 dòng, chia đều 2 dòng (không để 1 chữ rớt lẻ), dài quá thì … */
+.dh2.rich .dname{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;text-wrap:balance;word-break:normal;overflow-wrap:anywhere;min-height:2.5em}
+@container tbl (max-width:780px){.dh2.rich .dname{display:none}}
