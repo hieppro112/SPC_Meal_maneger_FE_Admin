@@ -39,6 +39,7 @@ EMPLOYEES['2111'] = { name: 'Phạm Thanh Tùng', title: 'Supervisor', band: 'Ba
  */
 export const MANAGER_CODES = ['2111'];
 
+/** Thư mục ảnh trên server: mỗi món 1 thư mục "NN_Tên món" theo đúng thứ tự này (01 → 14) */
 export const DISHES = [
   { name: 'Cơm gà xối mỡ', kind: 'rice', c1: '#f0a53a', c2: '#b9531a', bg: '#fdf1dc' },
   { name: 'Bún bò Huế', kind: 'bowl', c1: '#d9542b', c2: '#7a2e1c', bg: '#fde6dc' },
@@ -48,6 +49,12 @@ export const DISHES = [
   { name: 'Hủ tiếu Nam Vang', kind: 'bowl', c1: '#f3d9a0', c2: '#d0573b', bg: '#fbf3e1' },
   { name: 'Cơm thịt kho trứng', kind: 'rice', c1: '#b8672e', c2: '#f4c542', bg: '#fcefd8' },
   { name: 'Mì xào hải sản', kind: 'bowl', c1: '#e2b35a', c2: '#e0603c', bg: '#fdf0dd' },
+  { name: 'Cơm chiên Dương Châu', kind: 'rice', c1: '#f2c14e', c2: '#d9622b', bg: '#fdf4dc' },
+  { name: 'Bún thịt nướng', kind: 'bowl', c1: '#f5e1b8', c2: '#a8552a', bg: '#fbf0e0' },
+  { name: 'Cơm bò lúc lắc', kind: 'rice', c1: '#8e4a2a', c2: '#3f1f10', bg: '#f6e7dc' },
+  { name: 'Bánh canh cua', kind: 'bowl', c1: '#f0a35e', c2: '#c4462b', bg: '#fdeadb' },
+  { name: 'Cơm tấm bì chả', kind: 'rice', c1: '#d98a3a', c2: '#f3d27a', bg: '#fcf0dc' },
+  { name: 'Miến gà', kind: 'bowl', c1: '#f4e6c4', c2: '#c98a3c', bg: '#faf3e3' },
 ];
 export const BANH = { name: 'Bánh mì thịt + sữa đậu nành', kind: 'bread', c1: '#e7ad58', c2: '#a96523', bg: '#eef4e6' };
 
