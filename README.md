@@ -28,7 +28,7 @@ Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + �
 3. **Bảng nhân viên** — mỗi dòng: tên/MSNV/ca · lịch 14 ô · nút **Chính | Bánh**.
    - **Cả nhóm · Chính/Bánh/✕** ở tiêu đề: đăng ký cho **tất cả nhân viên đi làm** theo phạm vi. Mỗi nút kèm **số suất** đang có. Chưa chọn gì → 2 nút nhạt màu, nhún nhảy để gợi ý bấm trước; món nào đang được dùng thì nút đó sáng đậm (dùng cả 2 → cả 2 sáng). Còn suất trống → khung nút nhấp nháy.
    - Nút **Chính | Bánh** trên 1 dòng: đổi cho người đó theo phạm vi; bấm lại để bỏ. Ở phạm vi "Mọi ngày làm" mỗi nút hiện **số ngày** Chính / Bánh của người đó, nút sáng khi có ≥ 1 ngày. Nền sọc = các ngày đang chọn khác nhau.
-   - **Cọ tô** (tùy chọn, thanh công cụ): chọn **Chính / Bánh / Xóa**, rồi **bấm** 1 ô hoặc **kéo** qua nhiều ô (ngang = nhiều ngày, dọc = nhiều người, chéo = cả khối). **Bấm lại cọ đang chọn = về chuột thường.** Khi kéo, ô ngày nghỉ được bỏ qua; muốn đăng ký ngày nghỉ thì bấm riêng ô đó (có xác nhận). Hôm nay đã chốt.
+   - **Chọn nhiều** (cọ tô, tùy chọn, thanh công cụ): chọn **Chính / Bánh / Xóa**, rồi **bấm** 1 ô hoặc **kéo** qua nhiều ô (ngang = nhiều ngày, dọc = nhiều người, chéo = cả khối). **Bấm lại cọ đang chọn = về chuột thường.** Khi kéo, ô ngày nghỉ được bỏ qua; muốn đăng ký ngày nghỉ thì bấm riêng ô đó (có xác nhận). Hôm nay đã chốt.
    - **Bấm 1 ô** (không cầm cọ): món nhảy lần lượt trống → Chính → Bánh → trống; chỉ ô đó sáng viền vàng, không đổi ngày đang chọn.
    - Ô hiện ảnh món đã chọn; xám sọc = nghỉ; viền cam = đi làm chưa chọn.
    - Dữ liệu demo bắt đầu **trống** (chưa ai được đăng ký sẵn).
