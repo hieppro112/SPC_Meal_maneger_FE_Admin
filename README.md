@@ -40,6 +40,21 @@ Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + �
 - Máy chạy `npm run dev` / `npm run preview` phải vào được thư mục này. Đổi thư mục bằng biến môi trường `MEAL_IMG_DIR`.
 - Máy chủ Vite đọc ảnh qua `vite-plugin-meal-img.js`: `GET /meal-img/index.json` (danh sách tên món → URL ảnh) và `GET /meal-img/<thư mục>/<ảnh>`. Backend .NET sau này chỉ cần làm 2 endpoint giống vậy.
 
+### Chạy bản build trên server (khuyên dùng): `node serve.mjs`
+
+`npm run build` copy sẵn `serve.mjs` vào `dist`. Máy chủ này phục vụ app **và** ảnh từ `\\192.168.122.15\Source\meal_img`. Server chỉ cần cài Node, không cần `npm install`.
+
+```powershell
+cd D:\Hiep\MealManeger\<thư mục dist>
+node serve.mjs --port 4173        # đổi cổng tùy ý; --img <thư mục> để đổi nơi lấy ảnh
+```
+
+Khi khởi động, cửa sổ in ra kết quả đọc thư mục ảnh:
+- `Có ảnh cho 15 món: …` → OK.
+- `!! KHÔNG đọc được thư mục ảnh` → tài khoản đang chạy lệnh không vào được share. Hay gặp khi chạy bằng dịch vụ Windows/Task Scheduler dưới tài khoản SYSTEM: đổi sang tài khoản domain có quyền đọc share.
+
+Các trình phục vụ file tĩnh khác (`npx serve`, `http-server`, Python…) **không** có phần ảnh. Kiểu đó `/meal-img/index.json` trả về 404 và app chỉ hiện ảnh minh họa.
+
 ### Chạy trên IIS (copy `dist`)
 
 IIS chỉ phục vụ file tĩnh, không có plugin Vite, nên cần tạo **thư mục ảo** để IIS tự lấy ảnh từ server ảnh:
