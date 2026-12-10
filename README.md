@@ -40,6 +40,14 @@ Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + �
 - Máy chạy `npm run dev` / `npm run preview` phải vào được thư mục này. Đổi thư mục bằng biến môi trường `MEAL_IMG_DIR`.
 - Máy chủ Vite đọc ảnh qua `vite-plugin-meal-img.js`: `GET /meal-img/index.json` (danh sách tên món → URL ảnh) và `GET /meal-img/<thư mục>/<ảnh>`. Backend .NET sau này chỉ cần làm 2 endpoint giống vậy.
 
+### Demo nhanh: ảnh nằm sẵn trong `dist` (không cần ổ mạng)
+
+`npm run build` tự chép ảnh hiện có trong thư mục ảnh vào `dist/meal-img/` (`00.webp`, `01.jpg`… + `index.json`). Copy `dist` sang server và chạy bằng **bất kỳ máy chủ tĩnh nào** (công cụ static đang dùng, `npx serve`, IIS…) là thấy ảnh, server không cần vào được .2.
+
+- Máy build phải mở được thư mục ảnh; không mở được thì build vẫn xong, cảnh báo và dùng ảnh minh họa.
+- Đổi ảnh trên .2 → build + copy lại `dist`. Không muốn chép ảnh: `$env:MEAL_IMG_SNAPSHOT="0"; npm run build`.
+- Chạy bằng `node serve.mjs` thì ảnh vẫn lấy trực tiếp từ thư mục ảnh (mới nhất), bản chép trong dist bị bỏ qua.
+
 ### Chạy bản build trên server (khuyên dùng): `node serve.mjs`
 
 `npm run build` copy sẵn `serve.mjs` vào `dist`. Máy chủ này phục vụ app **và** ảnh từ `\\192.168.122.2\Soft F2\Application\HIEPTEST\meal_img`. Server chỉ cần cài Node, không cần `npm install`.

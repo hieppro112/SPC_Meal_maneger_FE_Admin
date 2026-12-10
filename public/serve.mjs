@@ -25,30 +25,56 @@ export const DEFAULT_IMG_DIR = '\\\\192.168.122.2\\Soft F2\\Application\\HIEPTES
 const IMG_EXT = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 const TTL = 15_000;   // quét lại thư mục ảnh tối đa 15 giây/lần
 
+/** mỗi thư mục "NN_Tên món" → ảnh mới sửa gần nhất: { list: [{ dish, folder, file, t }], error } */
+export async function pickImages(dir) {
+  const list = [];
+  try {
+    const subs = await fs.promises.readdir(dir, { withFileTypes: true });
+    await Promise.all(subs.filter((d) => d.isDirectory()).map(async (d) => {
+      const m = /^\d+\s*[_.\-]\s*(.+)$/.exec(d.name);
+      const dish = (m ? m[1] : d.name).trim().normalize('NFC');
+      const files = await fs.promises.readdir(path.join(dir, d.name)).catch(() => []);
+      let best = null;
+      for (const f of files) {
+        if (!IMG_EXT[path.extname(f).toLowerCase()]) continue;
+        const st = await fs.promises.stat(path.join(dir, d.name, f)).catch(() => null);
+        if (st?.isFile() && (!best || st.mtimeMs > best.t)) best = { f, t: st.mtimeMs };
+      }
+      if (best) list.push({ dish, folder: d.name, file: best.f, t: Math.round(best.t) });
+    }));
+  } catch (error) { return { list, error }; }   // không vào được thư mục → rỗng, app dùng ảnh minh họa
+  list.sort((a, b) => a.folder.localeCompare(b.folder));
+  return { list, error: null };
+}
+
+/**
+ * Chụp ảnh vào bản build: chép ảnh mỗi món vào <outDir> (tên file ASCII: 00.jpg, 01.webp…) + index.json.
+ * Nhờ vậy dist chạy được trên BẤT KỲ máy chủ tĩnh nào (serve, http-server, IIS…) mà không cần vào ổ mạng.
+ */
+export async function snapshotMealImg(dir, outDir) {
+  const { list, error } = await pickImages(dir);
+  if (error) return { dir, count: 0, error };
+  await fs.promises.mkdir(outDir, { recursive: true });
+  const index = {};
+  for (const x of list) {
+    const num = /^(\d+)/.exec(x.folder)?.[1] || String(list.indexOf(x)).padStart(2, '0');
+    const name = num + path.extname(x.file).toLowerCase();
+    await fs.promises.copyFile(path.join(dir, x.folder, x.file), path.join(outDir, name));
+    index[x.dish] = `${name}?v=${x.t}`;
+  }
+  await fs.promises.writeFile(path.join(outDir, 'index.json'), JSON.stringify(index, null, 1));
+  return { dir, count: list.length, dishes: list.map((x) => x.dish), error: null };
+}
+
 /** handler (req, res, next) cho /meal-img/… — dùng được trong http thuần lẫn Vite/Connect */
 export function createMealImgHandler(dir = process.env.MEAL_IMG_DIR || DEFAULT_IMG_DIR) {
   let cache = { at: 0, data: {} };
 
   const scan = async (force) => {
     if (!force && Date.now() - cache.at < TTL) return cache.data;
-    const data = {};
-    let error = null;
-    try {
-      const subs = await fs.promises.readdir(dir, { withFileTypes: true });
-      await Promise.all(subs.filter((d) => d.isDirectory()).map(async (d) => {
-        const m = /^\d+\s*[_.\-]\s*(.+)$/.exec(d.name);
-        const dish = (m ? m[1] : d.name).trim().normalize('NFC');
-        const files = await fs.promises.readdir(path.join(dir, d.name)).catch(() => []);
-        let best = null;
-        for (const f of files) {
-          if (!IMG_EXT[path.extname(f).toLowerCase()]) continue;
-          const st = await fs.promises.stat(path.join(dir, d.name, f)).catch(() => null);
-          if (st?.isFile() && (!best || st.mtimeMs > best.t)) best = { f, t: st.mtimeMs };
-        }
-        // đường dẫn tương đối so với <gốc app>/meal-img/
-        if (best) data[dish] = `${encodeURIComponent(d.name)}/${encodeURIComponent(best.f)}?v=${Math.round(best.t)}`;
-      }));
-    } catch (e) { error = e; }   // không vào được thư mục → index rỗng, app dùng ảnh minh họa
+    const { list, error } = await pickImages(dir);
+    // đường dẫn tương đối so với <gốc app>/meal-img/
+    const data = Object.fromEntries(list.map((x) => [x.dish, `${encodeURIComponent(x.folder)}/${encodeURIComponent(x.file)}?v=${x.t}`]));
     cache = { at: Date.now(), data, error };
     return data;
   };
