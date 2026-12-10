@@ -951,3 +951,39 @@ main:has(.rpt){padding-block:8px 16px}
 .rws span .k:not(:first-child){margin-left:6px}
 .rws.tot{background:color-mix(in srgb,var(--brand) 6%,#fff);border-color:color-mix(in srgb,var(--brand) 25%,transparent)}
 .rws.tot em{color:var(--brand)}
+
+/* ===== nền PASTEL: xanh dịu + lavender + bạc hà, bảng trắng viền pastel, dòng xen kẽ trắng / xanh pastel ===== */
+:root{--sky:#e8f0fd;--sky-2:#f5f8ff;--sky-line:#d9e3f6;--lav:#f1edfd;--mint:#eaf8f3;--peach:#fff3ea}
+body{background:
+  radial-gradient(900px 420px at 0% 0%,var(--lav),transparent 70%),
+  radial-gradient(900px 420px at 100% 0%,var(--mint),transparent 70%),
+  linear-gradient(180deg,#e9f0fd 0,var(--sky-2) 320px,#fbfcff 100%) fixed}
+.tbl{border-color:var(--sky-line);box-shadow:0 8px 26px rgb(120 140 200/.12)}
+.thead,.tbody>.thead{background:linear-gradient(180deg,#eaf1fe,#f6f4fe);border-bottom:1px solid var(--sky-line)}
+.dh2.rich{border-color:#e4e9f7;background:#fff}
+.dh2.rich:hover{border-color:#9fb4ea;background:#eef3ff}
+.dh2.rich.cur{background:var(--brand);border-color:var(--brand)}
+.trow{border-bottom-color:#e8edf8}
+.tbody>.trow:nth-child(odd):not(.self){background:#f7f9ff}
+.tbody>.trow:not(.self):hover{background:#eef3ff}
+.trow.self{background:linear-gradient(90deg,#e8eefe,#f3f0fd)}
+.sq{background:#fff}
+.sq:where(:not(.main,.banh,.off,.t0)){border-color:#f5b98f;background:var(--peach)}
+.sq.off{background:repeating-linear-gradient(135deg,#f0f3fb 0 5px,#e7ecf7 5px 10px)}
+.seg{background:var(--sky)}
+.seg.mini .c-main{background:#e3eafc}
+.seg.mini .c-banh{background:#fff1cc}
+.tfoot{background:linear-gradient(90deg,#f5f8ff,#f6f3fe);border-top-color:var(--sky-line)}
+.tsearch{border-color:var(--sky-line)}
+.brush{background:var(--sky)}
+.undo:disabled{background:#fff}
+/* màn báo cáo dùng chung nền: thẻ trắng viền pastel */
+.rcard,.rkpi:not(.hero):not(.warn){border-color:var(--sky-line)}
+.rkpi.warn{background:var(--peach)}
+/* thanh tiêu đề pastel: lavender → xanh → bạc hà, sọc trên dịu lại, viền dưới pastel */
+.topbar{background:linear-gradient(90deg,#efeafd 0%,#e7effd 45%,#e6f6f0 100%);border-bottom:1px solid var(--sky-line);box-shadow:0 2px 12px rgb(120 140 200/.12)}
+.topbar::before{background:linear-gradient(90deg,#8fa6e6 0 78%,#f4cf7a 78%)}
+.topbar .btn:not(.xong):not(.rpt-go){background:rgb(255 255 255/.75);border-color:#d3dcf2}
+.topbar .btn:not(.xong):not(.rpt-go):hover:not(:disabled){background:#fff;border-color:var(--brand)}
+.eh-who{border-right-color:#d3dcf2}
+.eh-av{box-shadow:0 0 0 3px #fff,0 0 0 4.5px #b9c7ef,0 4px 10px rgb(232 98 12/.25)}
