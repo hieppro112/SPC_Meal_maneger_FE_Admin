@@ -90,10 +90,12 @@ export function getMenuDays() {
 
 /**
  * Danh sách nhân viên của quản lý + lịch 14 ngày của từng người (ngày làm/nghỉ theo ca, món đã chọn).
+ * Phần tử ĐẦU TIÊN là chính quản lý (isSelf: true) để tự đăng ký cho mình; không lưu trong members.
  * BE: GET /api/managers/{code}/team?days=14
  */
 export function getTeam(manager) {
-  return delay((db.members[manager] || []).map(memberDto).filter(Boolean));
+  const self = EMPLOYEES[manager] ? [{ ...memberDto({ code: manager, addedAt: '' }), isSelf: true }] : [];
+  return delay([...self, ...(db.members[manager] || []).filter((m) => m.code !== manager).map(memberDto).filter(Boolean)]);
 }
 
 /** Tra 1 MSNV để thêm vào nhóm (trả kèm lịch 14 ngày).  BE: GET /api/employees/{code}/schedule */
