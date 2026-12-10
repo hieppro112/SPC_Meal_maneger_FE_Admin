@@ -18,6 +18,9 @@ export const I = {
   up: 'M6 15l6-6 6 6',
   reset: 'M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4',
   undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  chart: 'M3 20h18M6 16v-5M11 16V6M16 16v-8M21 16v-3',
+  print: 'M7 9V3h10v6M7 17H4v-8h16v8h-3M7 14h10v7H7z',
+  clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2',
 };
 
 export function Icon({ d, size = 20, w = 2.4 }) {

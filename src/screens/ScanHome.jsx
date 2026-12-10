@@ -5,7 +5,7 @@ import useScanner from '../hooks/useScanner';
 import LOGO from '../assets/misumi-logo.png';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const DEMO = [['2111', 'Quản lý Band 4'], ['23004', 'Không đủ quyền'], ['99999', 'Mã sai']];
+const DEMO = [['2111', 'Quản lý Band 4'], ['7241', 'Admin'], ['23004', 'Không đủ quyền'], ['99999', 'Mã sai']];
 
 /**
  * Màn quét thẻ QUẢN LÝ: đọc MSNV → tìm (loading) → hiện tên + vị trí lên thẻ → hiệu ứng vào màn tương ứng.
@@ -74,7 +74,7 @@ export default function ScanHome({ onLogin }) {
       <div>
         <div className="ready"><b />Máy quét sẵn sàng · có thể nhập tay</div>
         <h1>Quét thẻ quản lý để bắt đầu</h1>
-        <p>Vào thẳng danh sách nhân viên của bạn để đăng ký suất ăn 14 ngày tới. Chỉ quản lý Band 4 trở lên.</p>
+        <p>Vào thẳng danh sách nhân viên của bạn để đăng ký suất ăn 14 ngày tới. Chỉ quản lý Band 4 trở lên · Admin có thêm Báo cáo.</p>
         <div className="note" style={{ marginBottom: 10 }}>Giả lập quét (chỉ để xem thử):</div>
         <div className="demo">
           {DEMO.map(([c, l]) => <button key={c} className="btn" disabled={busy} onClick={() => demo(c)}><Icon d={I.scan} />{c} · {l}</button>)}
