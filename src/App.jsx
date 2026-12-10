@@ -1,17 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from './api';
 import ScanHome from './screens/ScanHome';
+import EmpScreen from './screens/EmpScreen';
+import KitchenScreen from './screens/KitchenScreen';
+import AdminScreen from './screens/AdminScreen';
 import TeamScreen from './screens/TeamScreen';
+import ChooseScreen from './screens/ChooseScreen';
 import Modal from './components/Modal';
 import { Icon, I } from './components/Icon';
 import APPLOGO from './assets/app-logo.png';
 import { keep2 } from './utils/text';
+import { routeFor, isManager } from './utils/route';
 
 /**
- * BẢN QUẢN LÝ: đăng ký suất ăn tăng ca cho nhân viên của mình.
- *  home → quét thẻ quản lý (chỉ mã 2111 · Band 4)
- *  team → vào thẳng danh sách nhân viên: chọn ngày, chọn Món chính / Bánh mì cho từng người hoặc cả nhóm
+ * BẢN DEMO 1 TRANG CHUNG (dữ liệu hard-code, không gọi BE): quét thẻ → vào màn theo Group + Band (utils/route.js)
+ *  - Bếp (Cook) → màn bếp
+ *  - IT (EM, PE IT) Band 1–5 → màn chọn: đăng ký cho nhân viên / trang quản lý
+ *  - IT Band 6+ → trang quản lý Meal Manager (thanh chuyển Nhân viên / Bếp / IT · Thực đơn)
+ *  - Còn lại Band 1–5 → đăng ký cho nhân viên của mình
+ *  - Còn lại Band 6+ → màn nhân viên
  */
+const IT_TABS = [['emp', 'Nhân viên', I.user], ['kitchen', 'Bếp', I.pot], ['admin', 'IT · Thực đơn', I.menu]];
+const TEAM_TAB = ['team', 'Nhóm của tôi', I.team];
+/** Màn tự có nút Thoát trong phần đầu của nó */
+const OWN_EXIT = ['home', 'emp', 'team'];
+
 const TOAST_ICON = { ok: I.check, bad: I.alert, undo: I.undo, clr: I.x };
 /* 1 toast: tự mất sau 3 giây (lỗi 4,5 giây), chạm để tắt ngay */
 function Toast({ t, onDone }) {
@@ -26,35 +39,48 @@ function Toast({ t, onDone }) {
 }
 
 export default function App() {
-  const [screen, setScreen] = useState('home');
+  const [screen, setScreen] = useState('home');   // home | choose | emp | team | kitchen | admin
   const [user, setUser] = useState(null);
   const [modal, setModal] = useState(null);
-  const [tsts, setTsts] = useState([]);              // toast góc trên phải: tối đa 3, tự mất
-  const [slot, setSlot] = useState(null);
+  const [tsts, setTsts] = useState([]);           // toast góc trên phải: tối đa 3, tự mất
+  const [slot, setSlot] = useState(null);         // chỗ trên thanh đầu trang để màn nhân viên / nhóm gắn thông tin vào
 
   const seq = useRef(0);
   const toast = useCallback((msg, tone) => setTsts((l) => [...l, { msg, tone, id: ++seq.current }].slice(-3)), []);
   const dropToast = useCallback((id) => setTsts((l) => l.filter((x) => x.id !== id)), []);
 
   const closeModal = useCallback(() => setModal(null), []);
-  const login = useCallback((emp) => { setUser(emp); setScreen('team'); }, []);
+  const login = useCallback((emp) => { setUser(emp); setScreen(routeFor(emp)); }, []);
   const exit = useCallback(() => { setScreen('home'); setUser(null); setModal(null); }, []);
+  const switchUser = useCallback((code) => {
+    api.login(code).then(login).catch((e) => toast(e.message, 'bad'));
+  }, [login, toast]);
   const reset = () => setModal({ tone: 'danger', icon: I.reset, title: 'Đặt lại dữ liệu demo?',
-    body: 'Danh sách nhân viên và các đăng ký demo về như ban đầu.', ok: 'Đặt lại', no: 'Thôi',
+    body: 'Đăng ký, nhóm nhân viên, thực đơn và suất đã phát về như ban đầu.', ok: 'Đặt lại', no: 'Thôi',
     onOk: () => api.resetDemo().then(() => toast('Đã đặt lại dữ liệu demo')) });
 
-  const inApp = screen !== 'home';
+  const isIT = user?.role === 'it';
+  const tabs = isIT && screen !== 'choose' ? (isManager(user) ? [...IT_TABS, TEAM_TAB] : IT_TABS) : null;
+  const withSlot = screen === 'emp' || screen === 'team';
   return <>
-    <header className={'topbar' + (inApp ? ' emp' : '')}><div className="wrap">
-      <div className="brand"><img src={APPLOGO} alt="" /><div>Suất ăn tăng ca · Quản lý<small>Đăng ký cho nhân viên của bạn</small></div></div>
-      {inApp && <div className="tb-slot" ref={setSlot} />}
-      {!inApp && <button className="btn sm" onClick={reset}><Icon d={I.reset} size={16} />Đặt lại demo</button>}
+    <header className={'topbar' + (withSlot ? ' emp' : '')}><div className="wrap">
+      <div className="brand"><img src={APPLOGO} alt="" /><div>Suất ăn tăng ca<small>Phát theo đợt 16:50 – 19:10</small></div></div>
+      {withSlot && <div className="tb-slot" ref={setSlot} />}
+      {tabs && <nav className="tabs" aria-label="Chuyển màn hình (chỉ tài khoản IT)">
+        {tabs.map(([v, l, ic]) => <button key={v} aria-pressed={screen === v} onClick={() => setScreen(v)}><Icon d={ic} size={18} />{l}</button>)}
+      </nav>}
+      {screen === 'home' && <button className="btn sm" onClick={reset}><Icon d={I.reset} size={16} />Đặt lại demo</button>}
+      {!OWN_EXIT.includes(screen) && <button className="btn sm" onClick={exit}><Icon d={I.out} size={16} />Thoát</button>}
     </div></header>
 
-    <main className="wrap"><div key={screen} className="enter">
+    <main className="wrap"><div key={screen + (user?.code || '')} className="enter">
       {screen === 'home' && <ScanHome onLogin={login} />}
+      {screen === 'choose' && user && <ChooseScreen user={user} onPick={setScreen} />}
+      {screen === 'emp' && user && <EmpScreen user={user} slot={slot} onExit={exit} onSwitch={switchUser} ask={setModal} toast={toast} />}
       {screen === 'team' && user && <TeamScreen user={user} slot={slot} onExit={exit} ask={setModal} toast={toast} />}
-      {screen === 'home' && <p className="note" style={{ marginTop: 14 }}>Bản demo quản lý · dữ liệu mẫu hard-code (lưu tạm trên trình duyệt)</p>}
+      {screen === 'kitchen' && <KitchenScreen toast={toast} />}
+      {screen === 'admin' && <AdminScreen toast={toast} ask={setModal} />}
+      {screen === 'home' && <p className="note" style={{ marginTop: 14 }}>Bản demo · toàn bộ là dữ liệu mẫu hard-code (lưu tạm trên trình duyệt)</p>}
     </div></main>
 
     {modal && <Modal modal={modal} onClose={closeModal} />}

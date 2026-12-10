@@ -823,3 +823,16 @@ body:has(.tlay.solo) #root>.topbar,main:has(.tlay.solo){width:100%;box-sizing:bo
 .kslot-cols .empty{padding:14px;color:var(--muted);font-size:14px}
 .klegend{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--muted)}
 @media(max-width:620px){.kslot-row{grid-template-columns:96px minmax(0,1fr) 22px}.kslot-prog{grid-column:1/-1;grid-row:2}}
+
+/* ===== Màn chọn chức năng (IT Band 1–5) ===== */
+.choose{max-width:880px;margin:clamp(16px,6vh,64px) auto 0;text-align:center}
+.choose h1{font-size:clamp(24px,3vw,34px);font-weight:800;margin:0 0 6px}
+.choose>p{color:var(--muted);margin:0 0 24px}
+.choose-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.choose-card{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:10px;padding:30px 22px;border:2px solid var(--line);border-radius:20px;background:var(--card);text-align:center;transition:border-color .15s,transform .15s,box-shadow .15s}
+.choose-card:hover{border-color:var(--brand);transform:translateY(-2px);box-shadow:0 8px 24px rgb(29 58 143/.1)}
+.choose-card:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
+.choose-card .ic{width:68px;height:68px;border-radius:18px;display:grid;place-items:center;background:var(--brand-bg);color:var(--brand)}
+.choose-card b{font-size:20px;font-weight:800;color:var(--ink)}
+.choose-card span{color:var(--muted);font-size:15px}
+@media(prefers-reduced-motion:reduce){.choose-card{transition:none}.choose-card:hover{transform:none}}
