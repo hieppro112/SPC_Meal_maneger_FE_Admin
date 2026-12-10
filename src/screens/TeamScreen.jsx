@@ -271,7 +271,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
   const header = (
     <div className="ehead">
       <div className="eh-mid">
-        <div className="eh-who"><div><b>{user.name}</b><span>MSNV {user.code} · {user.band} · Quản lý</span></div></div>
+        <div className="eh-who"><span className="eh-av" aria-hidden="true">{user.name.split(' ').slice(-1)[0][0]}<i><Icon d={I.check} size={9} w={4} /></i></span><div><b>{user.name}</b><span>MSNV {user.code} · {user.band} · Quản lý</span></div></div>
         <div className="sumchip hl team"><span className="si"><Icon d={I.user} size={18} w={2.6} /></span><div><b><em>{team.filter((m) => !m.isSelf).length}</em> nhân viên</b><span>+ bạn ở đầu danh sách</span></div></div>
         <div className={'sumchip hl ' + (totalMiss ? 'warn' : 'ok')} role="status"><span className="si"><Icon d={totalMiss ? I.alert : I.check} size={18} w={2.8} /></span><div><b>{totalMiss ? <><em>{totalMiss}</em> suất còn trống</> : 'Đã đủ suất'}</b><span>ngày làm · 13 ngày tới</span></div></div>
         {last && <div key={last} className="savedchip"><Icon d={I.check} size={14} w={3} />Đã lưu {last.split(' · ')[0]}</div>}
