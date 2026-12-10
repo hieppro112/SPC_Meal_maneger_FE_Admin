@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from './api';
 import ScanHome from './screens/ScanHome';
 import TeamScreen from './screens/TeamScreen';
+import ReportScreen from './screens/ReportScreen';
 import Modal from './components/Modal';
 import { Icon, I } from './components/Icon';
 import APPLOGO from './assets/app-logo.png';
@@ -9,8 +10,9 @@ import { keep2 } from './utils/text';
 
 /**
  * BẢN QUẢN LÝ: đăng ký suất ăn tăng ca cho nhân viên của mình.
- *  home → quét thẻ quản lý (chỉ mã 2111 · Band 4)
+ *  home → quét thẻ quản lý (mã 2111 · Band 4) hoặc admin (mã 7241 · Band 4 + quyền admin)
  *  team → vào thẳng danh sách nhân viên: chọn ngày, chọn Món chính / Bánh mì cho từng người hoặc cả nhóm
+ *  report → báo cáo (CHỈ ADMIN, mở từ nút Báo cáo ở màn team): đăng ký / đã nhận / còn lại theo ca, số suất 13 ngày tới, biểu đồ
  */
 const TOAST_ICON = { ok: I.check, bad: I.alert, undo: I.undo, clr: I.x };
 /* 1 toast: tự mất sau 3 giây (lỗi 4,5 giây), chạm để tắt ngay */
@@ -53,7 +55,10 @@ export default function App() {
 
     <main className="wrap"><div key={screen} className="enter">
       {screen === 'home' && <ScanHome onLogin={login} />}
-      {screen === 'team' && user && <TeamScreen user={user} slot={slot} onExit={exit} ask={setModal} toast={toast} />}
+      {/* nút Báo cáo chỉ có khi là admin; quản lý thường không thấy */}
+      {screen === 'team' && user && <TeamScreen user={user} slot={slot} onExit={exit} ask={setModal} toast={toast}
+        onReport={user.role === 'admin' ? () => setScreen('report') : null} />}
+      {screen === 'report' && user?.role === 'admin' && <ReportScreen user={user} slot={slot} toast={toast} onBack={() => setScreen('team')} />}
       {screen === 'home' && <p className="note" style={{ marginTop: 14 }}>Bản demo quản lý · dữ liệu mẫu hard-code (lưu tạm trên trình duyệt)</p>}
     </div></main>
 

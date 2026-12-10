@@ -9,8 +9,8 @@
  *  - Ngày luôn là chuỗi 'yyyy-mm-dd'
  *  - choice: 'main' (món chính) | 'banh' (bánh mì + sữa) | null (không đăng ký)
  */
-import { EMPLOYEES, EXTRA_CODES, MANAGER_CODES, SHIFTS, DAYS, seed } from '../data/mockData';
-import { addDays, keyOf, today, hhmm, ddmm } from '../utils/date';
+import { EMPLOYEES, EXTRA_CODES, MANAGER_CODES, ADMIN_CODES, SHIFTS, DAYS, seed, otHours, mealTime } from '../data/mockData';
+import { addDays, keyOf, today, hhmm, ddmm, pad } from '../utils/date';
 
 export class ApiError extends Error {
   constructor(code, message) { super(message); this.code = code; }
@@ -106,13 +106,17 @@ const memberDto = (m) => (EMPLOYEES[m.code] ? { ...employeeDto(m.code), addedAt:
 
 /**
  * Quét MSNV quản lý.  BE: POST /api/manager/login { code }
- * Lỗi: NOT_FOUND (không có MSNV) | FORBIDDEN (không phải quản lý Band 4+)
+ * Trả về role: 'manager' (màn đăng ký) | 'admin' (màn đăng ký + nút Báo cáo)
+ * Lỗi: NOT_FOUND (không có MSNV) | FORBIDDEN (không phải quản lý Band 4+ / admin)
  */
 export function login(code) {
   const dto = employeeDto(code);
   if (!dto) return fail('NOT_FOUND', `Không tìm thấy MSNV ${code}`);
-  if (!MANAGER_CODES.includes(code)) return fail('FORBIDDEN', `${dto.name} không có quyền · chỉ quản lý Band 4 trở lên`);
-  return delay({ ...dto, role: 'manager' });
+  const role = ADMIN_CODES.includes(code) ? 'admin' : MANAGER_CODES.includes(code) ? 'manager' : null;
+  if (!role) return fail('FORBIDDEN', `${dto.name} không có quyền · chỉ quản lý Band 4 trở lên`);
+  /* lần đầu vào: tạo danh sách nhân viên rỗng + gắn Món chính mặc định cho ngày làm của chính người này */
+  if (!db.members[code]) { db = { ...db, members: { ...db.members, [code]: [] } }; db = { ...db, ...withDefaults(db.regs, db.filled || {}, code) }; persist(); }
+  return delay({ ...dto, role });
 }
 
 /* ---------------- Thực đơn ---------------- */
@@ -175,6 +179,51 @@ export function saveRegistrations(manager, changes) {
   db = { ...db, regs };
   persist();
   return delay({ savedAt: `${hhmm()} · ${ddmm(new Date())}`, count: changes.length });
+}
+
+/* ---------------- Báo cáo ---------------- */
+
+/* băm cố định theo chuỗi → dữ liệu "đã nhận" mẫu không đổi giữa các lần tải lại */
+const h32 = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+
+/**
+ * Báo cáo suất ăn: hôm nay (đăng ký vs thực nhận) + kế hoạch 13 ngày tới.
+ * Phạm vi: mọi nhân viên đang có trong danh sách của các quản lý / admin + chính các quản lý / admin.
+ * Trả về:
+ *  - days[14]: { date, isToday, dish, working, main, banh, miss, byShift: { A|B|HC: { working, main, banh, miss } } }
+ *  - people[]: người có suất hôm nay { code, name, shift, slot ('18:00'|'19:00'), choice, pickedAt ('HH:MM'|null) }
+ * MOCK: giờ nhận suất (pickedAt) là dữ liệu MẪU sinh cố định; thực tế lấy từ máy quét ở bếp.
+ * BE: GET /api/reports/meals?days=14
+ */
+export function getReport(manager) {
+  const t = today(), tk = keyOf(t);
+  void manager;   // BE: dùng để kiểm tra quyền xem báo cáo
+  const codes = [...new Set([...MANAGER_CODES, ...ADMIN_CODES, ...allCodes(db.members)])].filter((c) => EMPLOYEES[c]);
+  const days = Array.from({ length: DAYS }, (_, n) => {
+    const d = addDays(t, n), date = keyOf(d);
+    const byShift = Object.fromEntries(Object.keys(SHIFTS).map((s) => [s, { working: 0, main: 0, banh: 0, miss: 0 }]));
+    codes.forEach((c) => {
+      const s = EMPLOYEES[c].shift, b = byShift[s], ch = db.regs[c]?.[date], w = SHIFTS[s].works(d);
+      if (w) b.working++;
+      if (ch) b[ch]++; else if (w) b.miss++;
+    });
+    const sum = Object.values(byShift).reduce((a, b) => ({ working: a.working + b.working, main: a.main + b.main, banh: a.banh + b.banh, miss: a.miss + b.miss }),
+      { working: 0, main: 0, banh: 0, miss: 0 });
+    return { date, isToday: n === 0, dish: db.menu[date]?.main?.name || '—', ...sum, byShift };
+  });
+  const people = [];
+  codes.forEach((c) => {
+    const choice = db.regs[c]?.[tk];
+    if (!choice) return;
+    const e = EMPLOYEES[c], slot = mealTime(otHours(c, t)), h = h32(c + tk);
+    const got = h % 100 < (slot === '18:00' ? 80 : 58);
+    const m = (slot === '18:00' ? 18 * 60 : 19 * 60) - 10 + ((h >>> 8) % 34);
+    people.push({ code: c, name: e.name, shift: e.shift, slot, choice, pickedAt: got ? `${pad(Math.floor(m / 60))}:${pad(m % 60)}` : null });
+  });
+  return delay({
+    generatedAt: `${hhmm()} · ${ddmm(new Date())}`, scope: codes.length,
+    shifts: Object.values(SHIFTS).map(({ code, name, desc }) => ({ code, name, desc })), days, people,
+  });
 }
 
 /* ---------------- tiện ích demo ---------------- */

@@ -18,7 +18,7 @@ npm run build
 npm run preview    # mở http://<IP-máy>:4173 trên tablet
 ```
 
-Mã demo: `2111` quản lý Band 4 (vào được) · `23004` nhân viên thường (bị từ chối) · `99999` mã sai.
+Mã demo: `2111` quản lý Band 4 (vào được) · `7241` admin (vào màn đăng ký như quản lý + có nút **Báo cáo**) · `23004` nhân viên thường (bị từ chối) · `99999` mã sai.
 Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + đăng ký demo về ban đầu.
 
 ## Ảnh món ăn
@@ -100,17 +100,22 @@ IIS chỉ phục vụ file tĩnh, không có plugin Vite, nên cần tạo **th�
 4. **Thực đơn 14 ngày** bên phải: món chính từng ngày + số suất Chính / Bánh / còn trống; bấm để xem ngày đó.
 5. **Thêm nhân viên**: quét thẻ hoặc gõ MSNV + Enter. Danh sách được **lưu lại cho lần sau**; ✕ để xóa khỏi danh sách.
 6. Mọi thay đổi **lưu ngay** khi bấm, ghi đè lựa chọn cũ của nhân viên.
+7. **Báo cáo** — **chỉ Admin** (mã `7241`): nút **Báo cáo** (viền vàng) cạnh nút Xong trên thanh tiêu đề; quản lý thường không có nút này. Chỉ xem, lọc theo Ca ở đầu trang, có nút **In**, nút **Về đăng ký**:
+   - **Hôm nay**: Đăng ký / Đã nhận (thực tế) / **Còn lại** (chưa nhận) / đi làm nhưng không có suất; bảng **theo ca** (A, B, HC) và **theo giờ ăn** (18:00, 19:00); biểu đồ số suất đã nhận cộng dồn theo giờ; danh sách **chưa nhận suất** chia theo giờ ăn.
+   - **13 ngày tới**: biểu đồ cột chồng Chính + Bánh từng ngày (trỏ chuột xem chi tiết) + bảng chi tiết từng ngày, chia theo ca.
+   - Bản demo: giờ nhận suất là **dữ liệu mẫu** sinh cố định (chưa có máy quét bếp). Số đăng ký là dữ liệu thật của bản demo.
 
 ## Hợp đồng API cho backend (`src/api/index.js`)
 
 | Hàm FE | Endpoint dự kiến | Ghi chú |
 |---|---|---|
-| `login(code)` | `POST /api/manager/login` | Lỗi `NOT_FOUND` / `FORBIDDEN` (không đủ Band 4) |
+| `login(code)` | `POST /api/manager/login` | Trả `role`: `manager` / `admin` (admin = màn đăng ký + nút Báo cáo). Lỗi `NOT_FOUND` / `FORBIDDEN` (không đủ Band 4) |
 | `getMenuDays()` | `GET /api/menu?days=14` | Thực đơn hôm nay + 13 ngày |
 | `getTeam(manager)` | `GET /api/managers/{code}/team?days=14` | Nhân viên + 14 ngày `{date, isOff, choice}` mỗi người |
 | `findEmployee(code)` | `GET /api/employees/{code}/schedule` | Dùng khi thêm nhân viên (trả kèm 14 ngày) |
 | `saveMembers(manager, codes)` | `PUT /api/managers/{code}/members` | Gọi mỗi lần thêm/xóa |
 | `saveRegistrations(manager, changes)` | `PUT /api/managers/{code}/registrations` | `changes=[{code,date,choice}]`, `choice=null` để bỏ; từ chối hôm nay (`LOCKED`) |
+| `getReport(manager)` | `GET /api/reports/meals?days=14` | `days[14]` (đi làm / Chính / Bánh / chưa chọn, kèm `byShift`) + `people[]` có suất hôm nay kèm `pickedAt` (giờ nhận ở bếp, `null` = chưa nhận) |
 | `resetDemo()` | — | Chỉ có ở bản mock |
 
 Lưu ý: bản demo lưu dữ liệu trên trình duyệt riêng cho từng ứng dụng, nên đăng ký do quản lý tạo **chưa hiện** bên app nhân viên/bếp. Khi có backend chung thì hai bên sẽ thấy cùng dữ liệu.
