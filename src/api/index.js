@@ -17,15 +17,15 @@ export class ApiError extends Error {
 }
 
 /* ---------------- kho dữ liệu giả ---------------- */
-const STORE_KEY = 'otmeal-admin-demo-v3';
+const STORE_KEY = 'otmeal-admin-demo-v4';
 const LATENCY = 150; // giả lập độ trễ mạng (ms)
 
 let db = load();
 function fresh() {
   const s = seed();
   const now = `${hhmm()} · ${ddmm(new Date())}`;
-  // nhóm mẫu của quản lý 2111 để demo không bị trống
-  const team = ['23004', '23111', ...EXTRA_CODES.slice(0, 7)].map((code) => ({ code, addedAt: now }));
+  // nhóm mẫu của quản lý 2111: 30 người để demo gần thực tế
+  const team = ['23004', '23111', ...EXTRA_CODES.slice(0, 28)].map((code) => ({ code, addedAt: now }));
   // bắt đầu trống: chưa ai được đăng ký sẵn món nào
   return { day: keyOf(today()), menu: s.menu, regs: {}, members: { '2111': team } };
 }
@@ -90,10 +90,12 @@ export function getMenuDays() {
 
 /**
  * Danh sách nhân viên của quản lý + lịch 14 ngày của từng người (ngày làm/nghỉ theo ca, món đã chọn).
+ * Phần tử ĐẦU TIÊN là chính quản lý (isSelf: true) để tự đăng ký cho mình; không lưu trong members.
  * BE: GET /api/managers/{code}/team?days=14
  */
 export function getTeam(manager) {
-  return delay((db.members[manager] || []).map(memberDto).filter(Boolean));
+  const self = EMPLOYEES[manager] ? [{ ...memberDto({ code: manager, addedAt: '' }), isSelf: true }] : [];
+  return delay([...self, ...(db.members[manager] || []).filter((m) => m.code !== manager).map(memberDto).filter(Boolean)]);
 }
 
 /** Tra 1 MSNV để thêm vào nhóm (trả kèm lịch 14 ngày).  BE: GET /api/employees/{code}/schedule */

@@ -23,7 +23,7 @@ Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + �
 
 ## Ảnh món ăn
 
-Ảnh lấy từ thư mục dùng chung `\\192.168.122.15\Source\meal_img`. Mỗi món một thư mục `NN_Tên món`, đúng thứ tự `DISHES` trong `src/data/mockData.js`:
+Ảnh lấy từ thư mục dùng chung `\\192.168.122.2\Soft F2\Application\HIEPTEST\meal_img`. Mỗi món một thư mục `NN_Tên món`, đúng thứ tự `DISHES` trong `src/data/mockData.js`:
 
 ```
 00_Bánh mì thịt + sữa đậu nành   (phần Bánh, dùng mọi ngày — tên khớp BANH)
@@ -40,6 +40,50 @@ Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + �
 - Máy chạy `npm run dev` / `npm run preview` phải vào được thư mục này. Đổi thư mục bằng biến môi trường `MEAL_IMG_DIR`.
 - Máy chủ Vite đọc ảnh qua `vite-plugin-meal-img.js`: `GET /meal-img/index.json` (danh sách tên món → URL ảnh) và `GET /meal-img/<thư mục>/<ảnh>`. Backend .NET sau này chỉ cần làm 2 endpoint giống vậy.
 
+### Demo nhanh: ảnh nằm sẵn trong `dist` (không cần ổ mạng)
+
+`npm run build` tự chép ảnh hiện có trong thư mục ảnh vào `dist/meal-img/` (`00.webp`, `01.jpg`… + `index.json`). Copy `dist` sang server và chạy bằng **bất kỳ máy chủ tĩnh nào** (công cụ static đang dùng, `npx serve`, IIS…) là thấy ảnh, server không cần vào được .2.
+
+- Máy build phải mở được thư mục ảnh; không mở được thì build vẫn xong, cảnh báo và dùng ảnh minh họa.
+- Đổi ảnh trên .2 → build + copy lại `dist`. Không muốn chép ảnh: `$env:MEAL_IMG_SNAPSHOT="0"; npm run build`.
+- Chạy bằng `node serve.mjs` thì ảnh vẫn lấy trực tiếp từ thư mục ảnh (mới nhất), bản chép trong dist bị bỏ qua.
+
+### Chạy bản build trên server (khuyên dùng): `node serve.mjs`
+
+`npm run build` copy sẵn `serve.mjs` vào `dist`. Máy chủ này phục vụ app **và** ảnh từ `\\192.168.122.2\Soft F2\Application\HIEPTEST\meal_img`. Server chỉ cần cài Node, không cần `npm install`.
+
+```powershell
+cd D:\Hiep\MealManeger\<thư mục dist>
+node serve.mjs --port 4173        # đổi cổng tùy ý; --img <thư mục> để đổi nơi lấy ảnh
+```
+
+Khi khởi động, cửa sổ in ra kết quả đọc thư mục ảnh:
+- `Có ảnh cho 15 món: …` → OK.
+- `!! KHÔNG đọc được thư mục ảnh` → tài khoản đang chạy lệnh không vào được share. Hay gặp khi chạy bằng dịch vụ Windows/Task Scheduler dưới tài khoản SYSTEM: đổi sang tài khoản domain có quyền đọc share.
+
+Các trình phục vụ file tĩnh khác (`npx serve`, `http-server`, Python…) **không** có phần ảnh. Kiểu đó `/meal-img/index.json` trả về 404 và app chỉ hiện ảnh minh họa.
+
+### Chạy trên IIS (copy `dist`)
+
+IIS chỉ phục vụ file tĩnh, không có plugin Vite, nên cần tạo **thư mục ảo** để IIS tự lấy ảnh từ server ảnh:
+
+1. `npm run build`, copy **toàn bộ** `dist` lên site, kể cả `web.config` (cho phép liệt kê thư mục `meal-img`, ảnh `.webp`, dấu `+` trong tên thư mục bánh mì).
+2. IIS Manager → chuột phải site → **Add Virtual Directory**:
+   - Alias: `meal-img`
+   - Physical path: `\\192.168.122.2\Soft F2\Application\HIEPTEST\meal_img`
+   - **Connect as… → Specific user**: tài khoản domain có quyền **đọc** share này. Tài khoản mặc định của AppPool không vào được ổ mạng.
+3. Server phải cài role **Web Server → Common HTTP Features → Directory Browsing**.
+4. Kiểm tra: mở `http://<server>/meal-img/` → thấy danh sách 15 thư mục là xong. App tự đọc danh sách này, bỏ ảnh vào là hiện, không cần chạy script.
+
+Ảnh không hiện thì mở thẳng các địa chỉ sau trên trình duyệt để biết lỗi ở đâu:
+
+| Mở địa chỉ | Lỗi thường gặp |
+|---|---|
+| `http://<server>/meal-img/` → 404 | Chưa tạo thư mục ảo, hoặc chưa cài Directory Browsing |
+| → 401 / 500 / "Cannot read configuration" | Sai tài khoản Connect as, hoặc tài khoản không có quyền đọc share |
+| → 403.14 | Directory Browsing chưa bật (thiếu `web.config` trong `dist`) |
+| `http://<server>/meal-img/00_.../` → 404.11 | Thiếu `web.config` (IIS chặn dấu `+`) |
+
 ## Luồng
 
 1. **Quét thẻ quản lý** — chỉ mã 2111 (sau này BE kiểm tra Band ≥ 4) → vào thẳng **danh sách nhân viên**. Không đếm ngược.
@@ -49,6 +93,8 @@ Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + �
    - Nút **Chính | Bánh** trên 1 dòng: đổi cho người đó theo phạm vi; bấm lại để bỏ. Ở phạm vi "Mọi ngày làm" mỗi nút hiện **số ngày** Chính / Bánh của người đó, nút sáng khi có ≥ 1 ngày. Nền sọc = các ngày đang chọn khác nhau.
    - **Chọn nhiều** (cọ tô, tùy chọn, thanh công cụ): chọn **Chính / Bánh / Xóa**, rồi **bấm** 1 ô hoặc **kéo** qua nhiều ô (ngang = nhiều ngày, dọc = nhiều người, chéo = cả khối). **Bấm lại cọ đang chọn = về chuột thường.** Khi kéo, ô ngày nghỉ được bỏ qua; muốn đăng ký ngày nghỉ thì bấm riêng ô đó (có xác nhận). Hôm nay đã chốt.
    - **Bấm 1 ô** (không cầm cọ): món nhảy lần lượt trống → Chính → Bánh → trống; chỉ ô đó sáng viền vàng, không đổi ngày đang chọn.
+   - **Hôm nay đã chốt**: ô và tiêu đề ngày hôm nay có ổ khóa; bấm vào thì ổ khóa rung kèm thông báo "Hôm nay đã chốt, không thay đổi được".
+   - **Tìm nhân viên**: ô tìm ở đầu cột tên, gõ tên (có dấu hay không dấu đều được) hoặc MSNV. Đang lọc thì nút **Chọn tất cả** chỉ áp cho những người đang hiện; quét thêm người mới tự bỏ lọc.
    - Ô hiện ảnh món đã chọn; xám sọc = nghỉ; viền cam = đi làm chưa chọn.
    - Dữ liệu demo bắt đầu **trống** (chưa ai được đăng ký sẵn).
 4. **Thực đơn 14 ngày** bên phải: món chính từng ngày + số suất Chính / Bánh / còn trống; bấm để xem ngày đó.
