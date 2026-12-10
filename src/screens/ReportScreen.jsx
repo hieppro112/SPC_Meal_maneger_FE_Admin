@@ -7,17 +7,15 @@ import { WD, WDL, ddmm, dayLabel, fromKey } from '../utils/date';
 /**
  * BÁO CÁO SUẤT ĂN (chỉ xem):
  *  1. Hôm nay — đăng ký / đã nhận (thực tế) / còn lại theo ca làm việc và theo giờ ăn + diễn biến nhận suất
- *     + danh sách chưa nhận suất (theo giờ ăn)
+ *     + số suất chưa nhận theo giờ ăn
  *  2. Kế hoạch 13 ngày tới — số suất Chính / Bánh từng ngày (biểu đồ cột chồng + bảng chi tiết theo ca, kèm tên món)
  *  (Không có bảng "tổng hợp theo món": thực đơn xoay vòng 14 món nên 13 ngày tới mỗi món chỉ 1 ngày → trùng bảng ngày.)
  * Bộ lọc Ca ở đầu trang áp cho cả báo cáo (trừ bảng "theo ca" vốn đã chia theo ca).
  */
-const OPT = { main: 'Món chính', banh: 'Bánh mì' };
 const SLOTS = ['18:00', '19:00'];
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 const fmtMin = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-const given = (n) => n.trim().split(/\s+/).pop();
 
 /** Bước chia trục tròn (1/2/5 × 10ⁿ, tối thiểu 1) → ~4 vạch */
 function niceTicks(max, n = 4) {
@@ -212,7 +210,6 @@ export default function ReportScreen({ user, slot, onBack, toast }) {
   const allShift = agg(rep.people);
   const bySlot = SLOTS.map((t) => ({ t, ...agg(ppl.filter((p) => p.slot === t)) }));
   const sum = fut.reduce((a, d) => ({ main: a.main + d.main, banh: a.banh + d.banh, miss: a.miss + d.miss, working: a.working + d.working }), { main: 0, banh: 0, miss: 0, working: 0 });
-  const waiting = ppl.filter((p) => !p.pickedAt).sort((a, b) => a.slot.localeCompare(b.slot) || a.shift.localeCompare(b.shift) || given(a.name).localeCompare(given(b.name), 'vi'));
   const scopeName = f ? shiftName[f] : 'Tất cả ca';
 
   return <>
@@ -263,18 +260,15 @@ export default function ReportScreen({ user, slot, onBack, toast }) {
           <div className="rcard">
             <h3>Diễn biến nhận suất<small>Số suất đã nhận cộng dồn theo giờ · {scopeName}</small></h3>
             {ppl.length ? <PickChart key={f || 'all'} people={ppl} /> : <div className="empty">Không có suất nào hôm nay.</div>}
-            <h3 className="sub">Chưa nhận suất<small>{waiting.length} người · {scopeName}</small></h3>
-            {waiting.length ? <div className="rwait">
-              {SLOTS.map((t) => {
-                const list = waiting.filter((p) => p.slot === t);
-                return list.length > 0 && <div key={t} className="rw-g">
-                  <b className="rtime"><Icon d={I.clock} size={12} w={2.8} />{t}<em>{list.length}</em></b>
-                  <div className="rw-l">{list.map((p) => <span key={p.code} className="rw" title={`${p.name} · ${p.code} · ${shiftName[p.shift]} · ${OPT[p.choice]}`}>
-                    <i className={'k ' + p.choice} /><b>{p.name}</b><small>{p.code} · {shiftName[p.shift]}</small>
-                  </span>)}</div>
-                </div>;
-              })}
-            </div> : <div className="empty"><Icon d={I.check} size={16} w={3} /> Mọi suất hôm nay đã được nhận.</div>}
+            <h3 className="sub">Chưa nhận suất<small>{scopeName}</small></h3>
+            <div className="rwsum">
+              {bySlot.map((s) => <div key={s.t} className="rws">
+                <b className="rtime"><Icon d={I.clock} size={13} w={2.8} />{s.t}</b>
+                <em>{s.left}</em>
+                <span><i className="k main" />Chính {s.reg.main - s.got.main}<i className="k banh" />Bánh {s.reg.banh - s.got.banh}</span>
+              </div>)}
+              <div className="rws tot"><b>Tổng</b><em>{tot.left}</em><span>/ {tot.r} suất đăng ký</span></div>
+            </div>
           </div>
         </div>
       </section>

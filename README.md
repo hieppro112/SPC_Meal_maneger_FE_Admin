@@ -101,7 +101,7 @@ IIS chỉ phục vụ file tĩnh, không có plugin Vite, nên cần tạo **th�
 5. **Thêm nhân viên**: quét thẻ hoặc gõ MSNV + Enter. Danh sách được **lưu lại cho lần sau**; ✕ để xóa khỏi danh sách.
 6. Mọi thay đổi **lưu ngay** khi bấm, ghi đè lựa chọn cũ của nhân viên.
 7. **Báo cáo** — **chỉ Admin** (mã `7241`): nút **Báo cáo** (viền vàng) cạnh nút Xong trên thanh tiêu đề; quản lý thường không có nút này. Chỉ xem, lọc theo Ca ở đầu trang, có nút **In**, nút **Về đăng ký**:
-   - **Hôm nay**: Đăng ký / Đã nhận (thực tế) / **Còn lại** (chưa nhận) / đi làm nhưng không có suất; bảng **theo ca** (A, B, HC) và **theo giờ ăn** (18:00, 19:00); biểu đồ số suất đã nhận cộng dồn theo giờ; danh sách **chưa nhận suất** chia theo giờ ăn.
+   - **Hôm nay**: Đăng ký / Đã nhận (thực tế) / **Còn lại** (chưa nhận) / đi làm nhưng không có suất; bảng **theo ca** (A, B, HC) và **theo giờ ăn** (18:00, 19:00); biểu đồ số suất đã nhận cộng dồn theo giờ; số suất **chưa nhận** theo giờ ăn (18:00, 19:00, tổng).
    - **13 ngày tới**: biểu đồ cột chồng Chính + Bánh từng ngày (trỏ chuột xem chi tiết) + bảng chi tiết từng ngày, chia theo ca.
    - Bản demo: giờ nhận suất là **dữ liệu mẫu** sinh cố định (chưa có máy quét bếp). Số đăng ký là dữ liệu thật của bản demo.
 

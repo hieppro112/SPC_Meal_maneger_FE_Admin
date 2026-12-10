@@ -863,7 +863,6 @@ body:has(.tlay.solo) #root>.topbar,main:has(.tlay.solo){width:100%;box-sizing:bo
   body{background:#fff}
   .rcard,.rkpi{box-shadow:none;break-inside:avoid}
   .rkpi.hero{background:#fff;border:2px solid var(--brand)}.rkpi.hero b,.rkpi.hero small,.rkpi.hero span{color:var(--ink)}
-  .rwait{max-height:none!important;overflow:visible!important}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 /* nút Báo cáo (chỉ admin) trên thanh tiêu đề: cùng cỡ nút Xong, viền vàng */
@@ -943,12 +942,12 @@ main:has(.rpt){padding-block:8px 16px}
 .rdish{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}
 .rdish .k+*{margin:0}
 .rdish .k:not(:first-child){margin-left:8px}
-/* danh sách chưa nhận suất: chia theo giờ ăn, mỗi người 1 thẻ nhỏ */
-.rwait{display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto}
-.rw-g .rtime{font-size:12.5px;color:var(--brand);margin-bottom:4px}
-.rw-g .rtime em{font-style:normal;font-size:11px;font-weight:800;background:var(--brand-bg);border-radius:99px;padding:0 7px;margin-left:2px}
-.rw-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px}
-.rw{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:7px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:4px 8px;line-height:1.25}
-.rw .k{grid-row:span 2}
-.rw b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rw small{font-size:11px;color:var(--muted)}
+/* chưa nhận suất: chỉ số lượng theo giờ ăn + tổng, 3 ô nằm ngang */
+.rwsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rws{display:flex;flex-direction:column;gap:1px;border:1px solid var(--line);border-radius:12px;padding:6px 12px;min-width:0}
+.rws .rtime,.rws>b{font-size:12.5px;color:var(--brand)}
+.rws em{font-style:normal;font-size:26px;font-weight:800;line-height:1.1;color:var(--ink)}
+.rws span{display:flex;align-items:center;flex-wrap:wrap;gap:4px;font-size:11.5px;color:var(--muted);font-weight:600}
+.rws span .k:not(:first-child){margin-left:6px}
+.rws.tot{background:color-mix(in srgb,var(--brand) 6%,#fff);border-color:color-mix(in srgb,var(--brand) 25%,transparent)}
+.rws.tot em{color:var(--brand)}
