@@ -3,7 +3,7 @@ import { createMealImgHandler } from './public/serve.mjs';
 /**
  * Ảnh món ăn khi chạy npm run dev / npm run preview: dùng chung code với public/serve.mjs
  * (serve.mjs được copy vào dist để chạy bản build trên server: node serve.mjs).
- * Thư mục ảnh mặc định \\192.168.122.15\Source\meal_img, đổi bằng biến môi trường MEAL_IMG_DIR.
+ * Thư mục ảnh mặc định \\192.168.122.2\Soft F2\Application\HIEPTEST\meal_img, đổi bằng biến môi trường MEAL_IMG_DIR.
  */
 export default function mealImg() {
   const handler = createMealImgHandler();

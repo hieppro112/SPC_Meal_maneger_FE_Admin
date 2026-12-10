@@ -7,7 +7,7 @@
  *   node serve.mjs --port 8080             # đổi cổng
  *   node serve.mjs --img \\máy\share\meal_img
  *
- * Ảnh: mỗi món 1 thư mục "NN_Tên món" trong thư mục ảnh (mặc định \\192.168.122.15\Source\meal_img),
+ * Ảnh: mỗi món 1 thư mục "NN_Tên món" trong thư mục ảnh (mặc định \\192.168.122.2\Soft F2\Application\HIEPTEST\meal_img),
  * lấy ảnh .jpg/.jpeg/.png/.webp mới sửa gần nhất.
  *   GET /meal-img/index.json        → { "Cơm gà xối mỡ": "01_Cơm gà xối mỡ/a.jpg?v=…", ... }
  *   GET /meal-img/<thư mục>/<ảnh>   → nội dung ảnh
@@ -21,7 +21,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const DEFAULT_IMG_DIR = '\\\\192.168.122.15\\Source\\meal_img';
+export const DEFAULT_IMG_DIR = '\\\\192.168.122.2\\Soft F2\\Application\\HIEPTEST\\meal_img';
 const IMG_EXT = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 const TTL = 15_000;   // quét lại thư mục ảnh tối đa 15 giây/lần
 

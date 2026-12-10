@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
  * Ảnh món thật từ thư mục dùng chung meal_img (mỗi món 1 thư mục "NN_Tên món").
  * Đường dẫn: <gốc app>/meal-img/ — chạy được ở cả 2 kiểu:
  *  1. npm run dev / preview: plugin Vite trả /meal-img/index.json
- *  2. IIS (copy dist): thư mục ảo meal-img trỏ tới \\192.168.122.15\Source\meal_img, bật Directory Browsing
+ *  2. IIS (copy dist): thư mục ảo meal-img trỏ tới \\192.168.122.2\Soft F2\Application\HIEPTEST\meal_img, bật Directory Browsing
  *     → không có index.json thì đọc trang liệt kê thư mục của IIS
  * Món nào chưa có ảnh (hoặc không tải được) → FoodArt dùng ảnh minh họa có sẵn.
  */

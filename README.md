@@ -23,7 +23,7 @@ Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + �
 
 ## Ảnh món ăn
 
-Ảnh lấy từ thư mục dùng chung `\\192.168.122.15\Source\meal_img`. Mỗi món một thư mục `NN_Tên món`, đúng thứ tự `DISHES` trong `src/data/mockData.js`:
+Ảnh lấy từ thư mục dùng chung `\\192.168.122.2\Soft F2\Application\HIEPTEST\meal_img`. Mỗi món một thư mục `NN_Tên món`, đúng thứ tự `DISHES` trong `src/data/mockData.js`:
 
 ```
 00_Bánh mì thịt + sữa đậu nành   (phần Bánh, dùng mọi ngày — tên khớp BANH)
@@ -42,7 +42,7 @@ Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + �
 
 ### Chạy bản build trên server (khuyên dùng): `node serve.mjs`
 
-`npm run build` copy sẵn `serve.mjs` vào `dist`. Máy chủ này phục vụ app **và** ảnh từ `\\192.168.122.15\Source\meal_img`. Server chỉ cần cài Node, không cần `npm install`.
+`npm run build` copy sẵn `serve.mjs` vào `dist`. Máy chủ này phục vụ app **và** ảnh từ `\\192.168.122.2\Soft F2\Application\HIEPTEST\meal_img`. Server chỉ cần cài Node, không cần `npm install`.
 
 ```powershell
 cd D:\Hiep\MealManeger\<thư mục dist>
@@ -62,7 +62,7 @@ IIS chỉ phục vụ file tĩnh, không có plugin Vite, nên cần tạo **th�
 1. `npm run build`, copy **toàn bộ** `dist` lên site, kể cả `web.config` (cho phép liệt kê thư mục `meal-img`, ảnh `.webp`, dấu `+` trong tên thư mục bánh mì).
 2. IIS Manager → chuột phải site → **Add Virtual Directory**:
    - Alias: `meal-img`
-   - Physical path: `\\192.168.122.15\Source\meal_img`
+   - Physical path: `\\192.168.122.2\Soft F2\Application\HIEPTEST\meal_img`
    - **Connect as… → Specific user**: tài khoản domain có quyền **đọc** share này. Tài khoản mặc định của AppPool không vào được ổ mạng.
 3. Server phải cài role **Web Server → Common HTTP Features → Directory Browsing**.
 4. Kiểm tra: mở `http://<server>/meal-img/` → thấy danh sách 15 thư mục là xong. App tự đọc danh sách này, bỏ ảnh vào là hiện, không cần chạy script.
