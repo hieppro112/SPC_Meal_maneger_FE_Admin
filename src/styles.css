@@ -745,3 +745,8 @@ body:has(.tlay.solo) #root>.topbar,main:has(.tlay.solo){width:100%;box-sizing:bo
 @keyframes fall{0%{opacity:1;transform:translate(0,0) rotate(0)}85%{opacity:1}100%{opacity:0;transform:translate(var(--dx),105vh) rotate(var(--rot))}}
 @keyframes celpop{from{transform:scale(.3);opacity:0}}
 @media(prefers-reduced-motion:reduce){.confetti{display:none}.cel-card,.cel-ok{animation:none}}
+
+/* ổ khóa to hơn, co theo cỡ ô (khổ dọc ô nhỏ vẫn vừa) */
+.sq .lk svg{width:min(24px,60%);height:auto;filter:drop-shadow(0 1px 2px rgb(0 0 0/.35))}
+.sq:not(.main):not(.banh) .lk svg{filter:none}
+.dh2.rich .lk svg{width:min(22px,45%);height:auto;filter:drop-shadow(0 1px 2px rgb(0 0 0/.35))}

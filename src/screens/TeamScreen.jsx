@@ -330,7 +330,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
                 return <button key={x.date} className={'dh2 rich' + (i === zoom ? ' cur' : '') + (i === 0 ? ' t0' : '')} onClick={() => pickDay(i)}
                   title={`${dayLabel(d)} · ${x.menu.main.name} · Chính ${s.main} · Bánh ${s.banh}${i > 0 && s.miss ? ` · ${s.miss} trống` : ''}`}>
                   <b>{WD[d.getDay()]} {d.getDate()}</b>
-                  <span className="dimg"><FoodArt item={x.menu.main} />{i === 0 && <i className="lk"><Icon d={I.lock} size={12} w={3} /></i>}{i > 0 && s.miss > 0 && <i className="miss">{s.miss}</i>}</span>
+                  <span className="dimg"><FoodArt item={x.menu.main} />{i === 0 && <i className="lk"><Icon d={I.lock} size={22} w={2.6} /></i>}{i > 0 && s.miss > 0 && <i className="miss">{s.miss}</i>}</span>
                   <span className="dname">{keep2(x.menu.main.name)}</span>
                   <span className="dcnt"><i className="dm">{s.main}</i><i className="db">{s.banh}</i></span>
                 </button>;
@@ -364,7 +364,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
                         title={`${dayLabel(fromKey(d.date))}: ${d.choice ? OPT_NAME[d.choice] : d.isOff ? 'Nghỉ' : 'Chưa chọn'}${i === 0 ? ' · đã chốt' : ''}`}
                         aria-label={`${m.name} ${dayLabel(fromKey(d.date))}`}>
                         {d.choice && <FoodArt item={d.choice === 'main' ? menuDays[i].menu.main : menuDays[i].menu.banh} />}
-                        {i === 0 && <i className="lk"><Icon d={I.lock} size={14} w={3} /></i>}
+                        {i === 0 && <i className="lk"><Icon d={I.lock} size={24} w={2.6} /></i>}
                       </button>))}
                     </div>
                     <div className={'seg row' + (st === 'mixed' ? ' mixed' : '')} title={all ? 'Áp cho mọi ngày làm của người này' : selLabel}>
@@ -398,7 +398,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
       return (
         <div className="zoom" role="dialog" aria-modal="true" aria-label={`Ảnh món ${dayLabel(d)}`} onClick={() => setZoom(null)}>
           <div className="zcard" onClick={(e) => e.stopPropagation()}>
-            <div className="zimg"><FoodArt item={x.menu.main} />{zoom === 0 && <span className="zlock"><Icon d={I.lock} size={14} w={3} />Đã chốt</span>}</div>
+            <div className="zimg"><FoodArt item={x.menu.main} />{zoom === 0 && <span className="zlock"><Icon d={I.lock} size={18} w={2.8} />Đã chốt</span>}</div>
             <div className="zinfo">
               <div><small>{dayLabel(d)}</small><b>{x.menu.main.name}</b></div>
               <span className="zcnt"><i className="dm">Chính {s.main}</i><i className="db">Bánh {s.banh}</i>{zoom > 0 && s.miss > 0 && <i className="dx">{s.miss} trống</i>}</span>
