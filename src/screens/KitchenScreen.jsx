@@ -1,0 +1,192 @@
+import { useCallback, useEffect, useState } from 'react';
+import * as api from '../api';
+import { Icon, I } from '../components/Icon';
+import FoodArt from '../components/FoodArt';
+import useScanner from '../hooks/useScanner';
+import { WDL, ddmm, hhmm, today } from '../utils/date';
+
+const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const fmtDur = (n) => (n >= 60 ? `${Math.floor(n / 60)} giờ${n % 60 ? ` ${n % 60} phút` : ''}` : `${n} phút`);
+const fmtOt = (h) => `OT ${h}h`;
+const TIMING = { after: 'Ăn sau ca', before: 'Ăn trước ca' };
+/** Mở đợt phát trước giờ ăn bao nhiêu phút */
+const OPEN_BEFORE = 15;
+/** Quét sớm hơn giờ ăn quá số phút này thì cảnh báo "đến sớm" */
+const EARLY_WARN = 20;
+
+const Timing = ({ t }) => <span className={'ktiming ' + t}>{TIMING[t]}</span>;
+
+/**
+ * Màn bếp: suất ăn hôm nay chia theo ĐỢT PHÁT (giờ ăn theo ca + số giờ OT).
+ *  - Ca Day, HC ăn sau ca; ca Night ăn trước ca
+ *  - Khung nổi bật: đợt đang phát (hoặc sắp phát) + đợt kế tiếp cần chuẩn bị
+ *  - Quét thẻ là phát suất; báo ca/đợt/món, cảnh báo nếu đến sớm
+ */
+export default function KitchenScreen({ toast }) {
+  const [data, setData] = useState(null);
+  const [flash, setFlash] = useState(null);
+  const [now, setNow] = useState(hhmm());
+  const [open, setOpen] = useState(null);   // đợt đang mở danh sách
+
+  const reload = useCallback(() => api.getKitchenToday().then(setData).catch((e) => toast(e.message, 'bad')), [toast]);
+  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => { const t = setInterval(() => setNow(hhmm()), 20000); return () => clearInterval(t); }, []);
+
+  const scan = async (code) => {
+    try {
+      const r = await api.pickup(code);
+      const who = `${code}${r.name ? ' · ' + r.name : ''}`;
+      const dish = r.choice === 'banh' ? 'Bánh mì + sữa' : data?.menu.main.name || 'Món chính';
+      const where = r.mealTime && `${r.shiftName} · ${fmtOt(r.otHours)} · đợt ${r.mealTime}`;
+      const early = r.mealTime ? toMin(r.mealTime) - toMin(hhmm()) : 0;
+      if (r.result === 'not_registered') setFlash({ tone: 'bad', code, who, text: 'Không đăng ký suất hôm nay' });
+      else if (r.result === 'already') setFlash({ tone: 'warn', code, who, text: `Đã lấy lúc ${r.pickedAt} · ${where}` });
+      // được nhận phần (kể cả đến sớm) → luôn màu xanh, chỉ ghi chú thêm
+      else if (early > EARLY_WARN) setFlash({ tone: 'ok', code, who, dish, text: `${where} — đến sớm ${fmtDur(early)}`, picked: true });
+      else setFlash({ tone: 'ok', code, who, dish, text: where, picked: true });
+      reload();
+    } catch (e) { toast(e.message, 'bad'); }
+  };
+  useScanner(scan);
+
+  /** Chỉ cho bản demo: xóa dữ liệu đã lưu trên trình duyệt, tạo lại dữ liệu mẫu */
+  const resetData = async () => {
+    await api.resetDemo();
+    setFlash(null); setOpen(null);
+    await reload();
+    toast('Đã đặt lại dữ liệu test');
+  };
+
+  if (!data) return <div className="empty">Đang tải dữ liệu bếp…</div>;
+
+  const { items, menu: m } = data;
+  const nowM = toMin(now);
+  const slots = data.slots.map((s) => {
+    const list = items.filter((x) => x.shift === s.shift && x.otHours === s.ot);
+    const done = list.filter((x) => x.pickedAt).length;
+    const t = toMin(s.time);
+    const status = !list.length ? 'empty' : done === list.length ? 'done' : t - OPEN_BEFORE <= nowM ? 'open' : 'soon';
+    return { ...s, key: s.shift + s.ot, list, total: list.length, done, remain: list.length - done,
+      nMain: list.filter((x) => x.choice === 'main').length, nBanh: list.filter((x) => x.choice === 'banh').length, t, status };
+  });
+  const openSlots = slots.filter((s) => s.status === 'open');
+  const soonSlots = slots.filter((s) => s.status === 'soon');
+  const cur = openSlots[openSlots.length - 1] || null;        // đợt mới nhất đã tới giờ
+  const hero = cur || soonSlots[0] || null;
+  const next = soonSlots.find((s) => s !== hero) || null;
+
+  const doneAll = items.filter((x) => x.pickedAt).length;
+  const nMain = items.filter((x) => x.choice === 'main').length;
+  const d = today();
+
+  const slotLabel = (s) => {
+    if (s.status === 'empty') return s.t < nowM ? 'Không có suất' : 'Chưa có đăng ký';
+    if (s.status === 'done') return 'Đã phát xong';
+    if (s === cur) return 'Đang phát';
+    if (s.status === 'open') return `Quá giờ · còn ${s.remain}`;
+    return `${fmtDur(s.t - nowM)} nữa`;
+  };
+  const tone = (s) => (s === cur ? 'now' : s.status === 'open' ? 'late' : s.status);
+
+  const waitingAll = items.filter((x) => !x.pickedAt);
+  const pickNow = () => {
+    const pool = (cur || hero)?.list.filter((x) => !x.pickedAt);
+    const src = pool?.length ? pool : waitingAll;
+    scan(src[Math.floor(Math.random() * src.length)].code);
+  };
+  const earlyPool = waitingAll.filter((x) => toMin(x.mealTime) - nowM > EARLY_WARN);
+
+  return <>
+    <div className="khead">
+      <div className="ktitle"><b>{WDL[d.getDay()]} {ddmm(d)}</b><span>Suất ăn tăng ca hôm nay</span></div>
+      <div className="kclock"><Icon d={I.clock} size={18} />{now}</div>
+    </div>
+
+    <div className="kstats2">
+      <div className="kst total">
+        <span className="kst-ic"><Icon d={I.pot} size={30} /></span>
+        <div><b>{items.length}</b><small>Tổng suất hôm nay</small></div>
+      </div>
+      <div className="kst main">
+        <span className="kst-img"><FoodArt item={m.main} /></span>
+        <div><b>{nMain}</b><small>Món chính</small><em>{m.main.name}</em></div>
+      </div>
+      <div className="kst banh">
+        <span className="kst-img"><FoodArt item={m.banh} /></span>
+        <div><b>{items.length - nMain}</b><small>Bánh mì + sữa</small><em>{m.banh.name}</em></div>
+      </div>
+      <div className="kst done">
+        <span className="kst-ic"><Icon d={I.check} size={30} w={3} /></span>
+        <div><b>{doneAll}<span>/{items.length}</span></b><small>Đã phát · còn {items.length - doneAll}</small>
+          <div className="kbar sm"><i style={{ width: (items.length ? (doneAll / items.length) * 100 : 0) + '%' }} /></div></div>
+      </div>
+    </div>
+
+    {hero && <section className={'khero' + (hero === cur ? '' : ' soon')}>
+      <div className="khero-top">
+        <span className="kbadge">{hero === cur ? 'Đang phát' : `Sắp phát · ${fmtDur(hero.t - nowM)} nữa`}</span>
+        <h2>Đợt {hero.time} · {hero.shiftName} · {fmtOt(hero.ot)}</h2>
+        <Timing t={hero.timing} />
+      </div>
+      <div className="khero-nums">
+        <div><b>{hero.nMain}</b><small>{m.main.name}</small></div>
+        <div><b>{hero.nBanh}</b><small>Bánh mì + sữa</small></div>
+        <div className="r"><b>{hero.remain}<span>/{hero.total}</span></b><small>Còn chưa lấy</small></div>
+      </div>
+      <div className="kbar"><i style={{ width: (hero.total ? (hero.done / hero.total) * 100 : 0) + '%' }} /></div>
+      {next
+        ? <div className="khero-next"><Icon d={I.pot} size={18} />Chuẩn bị đợt kế: <b>{next.time} · {next.shiftName} {fmtOt(next.ot)}</b> — {next.nMain} {m.main.name} · {next.nBanh} bánh mì ({fmtDur(next.t - nowM)} nữa)</div>
+        : <div className="khero-next"><Icon d={I.check} size={18} />Đây là đợt cuối có đăng ký hôm nay</div>}
+    </section>}
+    {!hero && <div className="flash idle2"><Icon d={I.check} size={24} />Đã phát hết các đợt hôm nay</div>}
+
+    {flash
+      ? <div className={'flash kflash ' + flash.tone}>
+          <Icon d={flash.tone === 'ok' ? I.check : I.alert} size={28} w={2.6} />
+          <div><b>{flash.who}</b>{flash.dish && <span className="kdish">{flash.dish}</span>}<small>{flash.text}</small></div>
+        </div>
+      : <div className="flash idle2"><Icon d={I.scan} size={24} />Quét thẻ nhân viên khi phát suất ăn</div>}
+
+    <div className="demo" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
+      <button className="btn" disabled={!waitingAll.length} onClick={pickNow}><Icon d={I.scan} />Giả lập: quét người đợt này</button>
+      <button className="btn" disabled={!earlyPool.length} onClick={() => scan(earlyPool[Math.floor(Math.random() * earlyPool.length)].code)}>Giả lập: quét người đến sớm</button>
+      <button className="btn" disabled={!doneAll} onClick={() => scan(items.find((x) => x.pickedAt).code)}>Giả lập: quét lại người đã lấy</button>
+      <button className="btn" onClick={() => scan('99990')}>Giả lập: quét người không đăng ký</button>
+      <button className="btn" style={{ marginLeft: 'auto' }} onClick={resetData}><Icon d={I.reset} />Đặt lại dữ liệu test</button>
+    </div>
+
+    <h3 className="ksub">Các đợt phát hôm nay</h3>
+    <div className="kslots">
+      {slots.map((s) => {
+        const isOpen = open === s.key && s.total > 0;
+        const wait = s.list.filter((x) => !x.pickedAt).sort((a, b) => a.code.localeCompare(b.code));
+        const got = s.list.filter((x) => x.pickedAt).sort((a, b) => b.pickedAt.localeCompare(a.pickedAt));
+        const Row = ({ x }) => (
+          <div className={'krow' + (flash?.picked && flash.code === x.code ? ' new' : '')}>
+            <span className="code">{x.code}</span><span className="nm">{x.name}</span>
+            <span className="tags">
+              <span className={'tag' + (x.choice === 'banh' ? ' banh' : '')}>{x.choice === 'banh' ? 'Bánh mì' : m.main.name}</span>
+              {x.pickedAt && <span className="tag ok">{x.pickedAt}</span>}
+            </span>
+          </div>);
+        return <div key={s.key} className={'kslot ' + tone(s)}>
+          <button className="kslot-row" onClick={() => setOpen(isOpen ? null : s.key)} aria-expanded={isOpen} disabled={!s.total}>
+            <div className="kslot-time"><b>{s.time}</b><small>{slotLabel(s)}</small></div>
+            <div className="kslot-who"><div><b>{s.shiftName} · {fmtOt(s.ot)}</b><Timing t={s.timing} /></div>
+              <small>{s.total ? `${m.main.name} ${s.nMain} · Bánh mì ${s.nBanh}` : '—'}</small></div>
+            <div className="kslot-prog"><div className="kbar sm"><i style={{ width: (s.total ? (s.done / s.total) * 100 : 0) + '%' }} /></div>
+              <small>{s.done}/{s.total} đã phát</small></div>
+            {s.total > 0 && <span className={'kchev' + (isOpen ? ' on' : '')}><Icon d={I.down} size={18} /></span>}
+          </button>
+          {isOpen && <div className="kcols kslot-cols">
+            <section className="kcol w"><h3>Chưa nhận<span>{wait.length}</span></h3>
+              <div className="klist">{wait.length ? wait.map((x) => <Row key={x.code} x={x} />) : <div className="empty">Đã phát hết đợt này</div>}</div></section>
+            <section className="kcol d"><h3>Đã nhận<span>{got.length}</span></h3>
+              <div className="klist">{got.length ? got.map((x) => <Row key={x.code} x={x} />) : <div className="empty">Chưa có ai nhận</div>}</div></section>
+          </div>}
+        </div>;
+      })}
+    </div>
+    <div className="klegend"><Timing t="after" /> Ca Day, HC <Timing t="before" /> Ca Night · Bấm vào đợt để xem danh sách</div>
+  </>;
+}
