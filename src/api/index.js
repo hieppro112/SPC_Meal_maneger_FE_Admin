@@ -17,15 +17,15 @@ export class ApiError extends Error {
 }
 
 /* ---------------- kho dữ liệu giả ---------------- */
-const STORE_KEY = 'otmeal-admin-demo-v3';
+const STORE_KEY = 'otmeal-admin-demo-v4';
 const LATENCY = 150; // giả lập độ trễ mạng (ms)
 
 let db = load();
 function fresh() {
   const s = seed();
   const now = `${hhmm()} · ${ddmm(new Date())}`;
-  // nhóm mẫu của quản lý 2111 để demo không bị trống
-  const team = ['23004', '23111', ...EXTRA_CODES.slice(0, 7)].map((code) => ({ code, addedAt: now }));
+  // nhóm mẫu của quản lý 2111: 30 người để demo gần thực tế
+  const team = ['23004', '23111', ...EXTRA_CODES.slice(0, 28)].map((code) => ({ code, addedAt: now }));
   // bắt đầu trống: chưa ai được đăng ký sẵn món nào
   return { day: keyOf(today()), menu: s.menu, regs: {}, members: { '2111': team } };
 }
