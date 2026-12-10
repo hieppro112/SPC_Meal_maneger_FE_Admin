@@ -28,7 +28,7 @@ const LOCK_MSG = 'Hôm nay đã chốt, không thay đổi được';
  *  - Tiêu đề từng ngày: ảnh + tên món chính, số suất Chính/Bánh, số suất trống; bấm để xem ảnh món phóng to
  *  - Lưu ngay mỗi lần bấm; danh sách nhân viên giữ lại cho lần sau
  */
-export default function TeamScreen({ user, slot, onExit, ask, toast, onReport }) {
+export default function TeamScreen({ user, slot, onExit, ask, toast, onReport, onSwitch }) {
   const [menuDays, setMenuDays] = useState(null);
   const [team, setTeam] = useState(null);
   const [sel, setSel] = useState(null);             // ngày đang chọn (0..13) · null = mọi ngày làm
@@ -277,6 +277,8 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, onReport })
         {last && <div key={last} className="savedchip"><Icon d={I.check} size={14} w={3} />Đã lưu {last.split(' · ')[0]}</div>}
       </div>
       {onReport && <button className="btn rpt-go" onClick={onReport}><Icon d={I.chart} size={18} w={2.6} />Báo cáo</button>}
+      {/* IT / admin từ Band 5 trở lên: chuyển sang trang Meal Manager (Nhân viên / Bếp / Thực đơn) */}
+      {onSwitch && <button className="btn ws-go" onClick={onSwitch}><Icon d={I.menu} size={18} w={2.6} />Meal Manager<Icon d={I.right} size={16} w={3} /></button>}
       <button className="btn xong" onClick={() => { setZoom(null); setBrush(null); setDone(true); }}><Icon d={I.check} size={20} w={3} />Xong</button>
     </div>
   );

@@ -5,28 +5,26 @@ import EmpScreen from './screens/EmpScreen';
 import KitchenScreen from './screens/KitchenScreen';
 import AdminScreen from './screens/AdminScreen';
 import TeamScreen from './screens/TeamScreen';
-import ChooseScreen from './screens/ChooseScreen';
 import ReportScreen from './screens/ReportScreen';
 import Modal from './components/Modal';
 import { Icon, I } from './components/Icon';
 import APPLOGO from './assets/app-logo.png';
 import { keep2 } from './utils/text';
-import { routeFor, isManager } from './utils/route';
+import { routeFor, canSwitch, isMealManager } from './utils/route';
 
 /**
  * BẢN DEMO 1 TRANG CHUNG (dữ liệu hard-code, không gọi BE): quét thẻ → vào màn theo Group + Band (utils/route.js)
  *  - Bếp (Cook) → màn bếp
- *  - IT (EM, PE IT) Band 1–5 → màn chọn: đăng ký cho nhân viên / trang quản lý
- *  - IT Band 6+ → trang quản lý Meal Manager (thanh chuyển Nhân viên / Bếp / IT · Thực đơn)
+ *  - IT (EM, PE IT) / Admin (7241) Band 1–5 → vào thẳng màn đăng ký cho nhóm (có Báo cáo); nút "Meal Manager"
+ *    cạnh Báo cáo để trượt sang trang Meal Manager (Nhân viên / Bếp / Thực đơn), bên đó có nút "Đăng ký cho nhóm" để trượt về
+ *  - IT / Admin Band 6+ → trang Meal Manager
  *  - Còn lại Band 1–5 → đăng ký cho nhân viên của mình
  *  - Còn lại Band 6+ → màn nhân viên
- *  - Admin (mã 7241, quyền admin) → như quản lý + nút Báo cáo ở màn đăng ký
- *    report: đăng ký / đã nhận / còn lại theo ca, số suất 13 ngày tới, biểu đồ (CHỈ ADMIN)
  */
-const IT_TABS = [['emp', 'Nhân viên', I.user], ['kitchen', 'Bếp', I.pot], ['admin', 'IT · Thực đơn', I.menu]];
-const TEAM_TAB = ['team', 'Nhóm của tôi', I.team];
-/** Màn tự có nút Thoát / Quay lại trong phần đầu của nó */
-const OWN_EXIT = ['home', 'emp', 'team', 'report'];
+
+/** 3 màn của trang Meal Manager (thanh tab cố định, không đổi vị trí khi chuyển màn) */
+const IT_TABS = [['emp', 'Nhân viên', I.user], ['kitchen', 'Bếp', I.pot], ['admin', 'Thực đơn', I.menu]];
+const IT_SCREENS = IT_TABS.map(([v]) => v);
 
 const TOAST_ICON = { ok: I.check, bad: I.alert, undo: I.undo, clr: I.x };
 /* 1 toast: tự mất sau 3 giây (lỗi 4,5 giây), chạm để tắt ngay */
@@ -42,19 +40,21 @@ function Toast({ t, onDone }) {
 }
 
 export default function App() {
-  const [screen, setScreen] = useState('home');   // home | choose | emp | team | kitchen | admin
+  const [screen, setScreen] = useState('home');   // home | team | report | emp | kitchen | admin
   const [user, setUser] = useState(null);
   const [modal, setModal] = useState(null);
   const [tsts, setTsts] = useState([]);           // toast góc trên phải: tối đa 3, tự mất
-  const [slot, setSlot] = useState(null);         // chỗ trên thanh đầu trang để màn nhân viên / nhóm gắn thông tin vào
+  const [slot, setSlot] = useState(null);         // chỗ trên thanh đầu trang để màn nhân viên / nhóm / báo cáo gắn thông tin vào
+  const [itTab, setItTab] = useState('admin');    // màn Meal Manager mở gần nhất → quay lại đúng màn đó
+  const [slide, setSlide] = useState(null);       // hiệu ứng chuyển khu: 'l' (trượt từ phải vào) | 'r' (từ trái vào) | null
 
   const seq = useRef(0);
   const toast = useCallback((msg, tone) => setTsts((l) => [...l, { msg, tone, id: ++seq.current }].slice(-3)), []);
   const dropToast = useCallback((id) => setTsts((l) => l.filter((x) => x.id !== id)), []);
 
   const closeModal = useCallback(() => setModal(null), []);
-  const login = useCallback((emp) => { setUser(emp); setScreen(routeFor(emp)); }, []);
-  const exit = useCallback(() => { setScreen('home'); setUser(null); setModal(null); }, []);
+  const login = useCallback((emp) => { setUser(emp); setSlide(null); setItTab('admin'); setScreen(routeFor(emp)); }, []);
+  const exit = useCallback(() => { setScreen('home'); setUser(null); setModal(null); setSlide(null); }, []);
   const switchUser = useCallback((code) => {
     api.login(code).then(login).catch((e) => toast(e.message, 'bad'));
   }, [login, toast]);
@@ -62,28 +62,49 @@ export default function App() {
     body: 'Đăng ký, nhóm nhân viên, thực đơn và suất đã phát về như ban đầu.', ok: 'Đặt lại', no: 'Thôi',
     onOk: () => api.resetDemo().then(() => toast('Đã đặt lại dữ liệu demo')) });
 
-  const isIT = user?.role === 'it';
-  const tabs = isIT && screen !== 'choose' ? (isManager(user) ? [...IT_TABS, TEAM_TAB] : IT_TABS) : null;
-  const withSlot = screen === 'emp' || screen === 'team' || screen === 'report';
-  return <>
-    <header className={'topbar' + (withSlot ? ' emp' : '')}><div className="wrap">
-      <div className="brand"><img src={APPLOGO} alt="" /><div>Suất ăn tăng ca<small>Phát theo đợt 16:50 – 19:10</small></div></div>
-      {withSlot && <div className="tb-slot" ref={setSlot} />}
-      {tabs && <nav className="tabs" aria-label="Chuyển màn hình (chỉ tài khoản IT)">
-        {tabs.map(([v, l, ic]) => <button key={v} aria-pressed={screen === v} onClick={() => setScreen(v)}><Icon d={ic} size={18} />{l}</button>)}
-      </nav>}
-      {screen === 'home' && <button className="btn sm" onClick={reset}><Icon d={I.reset} size={16} />Đặt lại demo</button>}
-      {!OWN_EXIT.includes(screen) && <button className="btn sm" onClick={exit}><Icon d={I.out} size={16} />Thoát</button>}
-    </div></header>
+  /* chuyển khu: Đăng ký cho nhóm ⇄ Meal Manager (trượt ngang) · chuyển tab trong Meal Manager: hiệu ứng thường */
+  const toIT = () => { setSlide('l'); setScreen(itTab); };
+  const toTeam = () => { setSlide('r'); setScreen('team'); };
+  const openTab = (v) => { setSlide(null); setItTab(v); setScreen(v); };
 
-    <main className="wrap"><div key={screen + (user?.code || '')} className="enter">
+  const both = canSwitch(user);                                   // IT / admin Band 1–5: có cả 2 khu
+  const inIT = isMealManager(user) && IT_SCREENS.includes(screen); // đang ở trang Meal Manager
+  const canReport = both;
+  const withSlot = screen === 'emp' || screen === 'team' || screen === 'report';
+  const anim = slide ? ' ws-in ' + slide : '';
+
+  return <>
+    {inIT ? (
+      /* Trang Meal Manager: hàng 1 cố định (logo | 3 tab ở giữa | nút chuyển + Thoát), hàng 2 chỉ có ở màn Nhân viên */
+      <header className="topbar it">
+        <div key={'h' + slide} className={'wrap itrow' + anim}>
+          <div className="brand"><img src={APPLOGO} alt="" /><div>Meal Manager<small>Suất ăn tăng ca</small></div></div>
+          <nav className="tabs fixed" aria-label="Chuyển màn hình Meal Manager">
+            {IT_TABS.map(([v, l, ic]) => <button key={v} aria-pressed={screen === v} onClick={() => openTab(v)}><Icon d={ic} size={18} />{l}</button>)}
+          </nav>
+          <div className="itrow-r">
+            {both && <button className="btn ws-go back" onClick={toTeam}><Icon d={I.left} size={16} w={3} /><Icon d={I.team} size={18} w={2.6} />Đăng ký cho nhóm</button>}
+            <button className="btn sm" onClick={exit}><Icon d={I.out} size={16} />Thoát</button>
+          </div>
+        </div>
+        {screen === 'emp' && <div className="wrap itslot"><div className="tb-slot" ref={setSlot} /></div>}
+      </header>
+    ) : (
+      <header className={'topbar' + (withSlot ? ' emp' : '')}><div key={'h' + slide} className={'wrap' + anim}>
+        <div className="brand"><img src={APPLOGO} alt="" /><div>Suất ăn tăng ca<small>Phát theo đợt 16:50 – 19:10</small></div></div>
+        {withSlot && <div className="tb-slot" ref={setSlot} />}
+        {screen === 'home' && <button className="btn sm" onClick={reset}><Icon d={I.reset} size={16} />Đặt lại demo</button>}
+        {screen === 'kitchen' && <button className="btn sm" onClick={exit}><Icon d={I.out} size={16} />Thoát</button>}
+      </div></header>
+    )}
+
+    <main className="wrap"><div key={screen + (user?.code || '')} className={'enter' + anim}>
       {screen === 'home' && <ScanHome onLogin={login} />}
-      {screen === 'choose' && user && <ChooseScreen user={user} onPick={setScreen} />}
       {screen === 'emp' && user && <EmpScreen user={user} slot={slot} onExit={exit} onSwitch={switchUser} ask={setModal} toast={toast} />}
-      {/* nút Báo cáo chỉ có khi là admin; quản lý thường không thấy */}
+      {/* nút Báo cáo: admin + IT quản lý · nút Meal Manager: chỉ IT quản lý */}
       {screen === 'team' && user && <TeamScreen user={user} slot={slot} onExit={exit} ask={setModal} toast={toast}
-        onReport={user.role === 'admin' ? () => setScreen('report') : null} />}
-      {screen === 'report' && user?.role === 'admin' && <ReportScreen user={user} slot={slot} toast={toast} onBack={() => setScreen('team')} />}
+        onReport={canReport ? () => { setSlide(null); setScreen('report'); } : null} onSwitch={both ? toIT : null} />}
+      {screen === 'report' && canReport && <ReportScreen user={user} slot={slot} toast={toast} onBack={() => { setSlide(null); setScreen('team'); }} />}
       {screen === 'kitchen' && <KitchenScreen toast={toast} />}
       {screen === 'admin' && <AdminScreen toast={toast} ask={setModal} />}
       {screen === 'home' && <p className="note" style={{ marginTop: 14 }}>Bản demo · toàn bộ là dữ liệu mẫu hard-code (lưu tạm trên trình duyệt)</p>}

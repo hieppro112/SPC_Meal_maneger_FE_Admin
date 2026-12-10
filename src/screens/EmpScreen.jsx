@@ -43,8 +43,8 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
     return () => { on = false; };
   }, [code, toast]);
 
-  /* người khác quét thẻ khi đang ở màn này → chuyển sang người đó (IT thì không) */
-  useScanner((c) => { if (user.role !== 'it' && c !== code) onSwitch(c); });
+  /* người khác quét thẻ khi đang ở màn này → chuyển sang người đó (IT / admin xem trong Meal Manager thì không) */
+  useScanner((c) => { if (user.role !== 'it' && user.role !== 'admin' && c !== code) onSwitch(c); });
 
   if (loadErr) return (
     <div className="empty">
