@@ -10,8 +10,9 @@
  *  - Ngày luôn là chuỗi 'yyyy-mm-dd'
  *  - choice: 'main' (món chính) | 'banh' (bánh mì + sữa) | null (không đăng ký)
  */
-import { EMPLOYEES, EXTRA_CODES, ROLE_BY_GROUP, SHIFTS, DAYS, MENU_DAYS, MEAL_SLOTS, otHours, mealTime, slotOf, seed } from '../data/mockData';
+import { EMPLOYEES, EXTRA_CODES, ROLE_BY_GROUP, ADMIN_CODES, SHIFTS, DAYS, MENU_DAYS, MEAL_SLOTS, OT_OPTIONS, otHours, mealTime, slotOf, seed } from '../data/mockData';
 import { addDays, keyOf, today, hhmm, ddmm } from '../utils/date';
+import { isManager } from '../utils/route';
 
 export class ApiError extends Error {
   constructor(code, message) { super(message); this.code = code; }
@@ -79,7 +80,8 @@ function employeeDto(code) {
   if (!e) return null;
   const s = SHIFTS[e.shift];
   return { code, name: e.name, title: e.title, band: e.band, dept: e.dept, group: e.group, date: e.date,
-    shift: { code: s.code, name: s.name, desc: s.desc }, role: ROLE_BY_GROUP[e.group] || 'employee' };
+    shift: { code: s.code, name: s.name, desc: s.desc },
+    role: ADMIN_CODES.includes(code) ? 'admin' : ROLE_BY_GROUP[e.group] || 'employee' };
 }
 
 /* ---------------- Đăng nhập ---------------- */
@@ -91,7 +93,14 @@ function employeeDto(code) {
  */
 export function login(code) {
   const dto = employeeDto(code);
-  return dto ? delay(dto) : fail('NOT_FOUND', `Không tìm thấy MSNV ${code}`);
+  if (!dto) return fail('NOT_FOUND', `Không tìm thấy MSNV ${code}`);
+  /* quản lý / admin lần đầu vào: tạo danh sách nhân viên rỗng + gắn Món chính mặc định cho ngày làm của chính người này */
+  if ((isManager(dto) || dto.role === 'admin') && !db.members[code]) {
+    db = { ...db, members: { ...db.members, [code]: [] } };
+    db = { ...db, ...withDefaults(db.regs, db.filled || {}, code) };
+    persist();
+  }
+  return delay(dto);
 }
 
 /* ---------------- Nhân viên ---------------- */
@@ -242,6 +251,48 @@ export function updateMenuItem(date, opt, patch) {
   db = { ...db, menu: { ...db.menu, [date]: { ...db.menu[date], [opt]: { ...db.menu[date][opt], ...patch } } } };
   persist();
   return delay(db.menu[date][opt]);
+}
+
+/* ---------------- Báo cáo ---------------- */
+
+/**
+ * Báo cáo suất ăn: hôm nay (đăng ký vs thực nhận) + kế hoạch 13 ngày tới.
+ * Phạm vi: mọi nhân viên đang có trong danh sách của các quản lý / admin + chính các quản lý / admin.
+ * Trả về:
+ *  - days[14]: { date, isToday, dish, working, main, banh, miss, byShift: { A|B|HC: { working, main, banh, miss } } }
+ *  - people[]: người có suất hôm nay { code, name, shift, slot ('18:00'|'19:00'), choice, pickedAt ('HH:MM'|null) }
+ * Giờ nhận suất (pickedAt) lấy từ lượt quét ở màn Bếp (pickup) trong cùng kho dữ liệu.
+ * slot: OT mức thấp ('18:00') / OT mức cao ('19:00') của ca đó — gom theo 2 mức OT để báo cáo.
+ * BE: GET /api/reports/meals?days=14
+ */
+export function getReport(manager) {
+  const t = today(), tk = keyOf(t);
+  void manager;   // BE: dùng để kiểm tra quyền xem báo cáo
+  const codes = [...new Set([...ADMIN_CODES, ...allCodes(db.members)])].filter((c) => EMPLOYEES[c]);
+  const days = Array.from({ length: DAYS }, (_, n) => {
+    const d = addDays(t, n), date = keyOf(d);
+    const byShift = Object.fromEntries(Object.keys(SHIFTS).map((s) => [s, { working: 0, main: 0, banh: 0, miss: 0 }]));
+    codes.forEach((c) => {
+      const s = EMPLOYEES[c].shift, b = byShift[s], ch = db.regs[c]?.[date], w = SHIFTS[s].works(d);
+      if (w) b.working++;
+      if (ch) b[ch]++; else if (w) b.miss++;
+    });
+    const sum = Object.values(byShift).reduce((a, b) => ({ working: a.working + b.working, main: a.main + b.main, banh: a.banh + b.banh, miss: a.miss + b.miss }),
+      { working: 0, main: 0, banh: 0, miss: 0 });
+    return { date, isToday: n === 0, dish: db.menu[date]?.main?.name || '—', ...sum, byShift };
+  });
+  const people = [];
+  codes.forEach((c) => {
+    const choice = db.regs[c]?.[tk];
+    if (!choice) return;
+    const e = EMPLOYEES[c], ot = otHours(c, t, e.shift);
+    const slot = (OT_OPTIONS[e.shift] || OT_OPTIONS.HC).indexOf(ot) > 0 ? '19:00' : '18:00';
+    people.push({ code: c, name: e.name, shift: e.shift, slot, choice, pickedAt: db.picked[tk]?.[c] || null });
+  });
+  return delay({
+    generatedAt: `${hhmm()} · ${ddmm(new Date())}`, scope: codes.length,
+    shifts: Object.values(SHIFTS).map(({ code, name, desc }) => ({ code, name, desc })), days, people,
+  });
 }
 
 /* ---------------- tiện ích demo ---------------- */

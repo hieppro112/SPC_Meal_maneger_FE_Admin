@@ -62,6 +62,10 @@ export const EXTRA_CODES = [
 /** Group → quyền (giống BE: EmployeeRules.RoleByGroup). Group khác = nhân viên thường */
 export const ROLE_BY_GROUP = { Cook: 'kitchen', 'PE IT': 'it', EM: 'it' };
 
+/** Admin mẫu (Band 4 + quyền admin): vào màn đăng ký như quản lý, có thêm nút Báo cáo. Sau này BE kiểm tra theo quyền admin. */
+EMPLOYEES['7241'] = { name: 'Trần Thị Trúc Linh', title: 'GA Admin', band: 'Band4', group: 'GA', dept: 'GA/Canteen', date: '01-Jan-27', shift: 'HC' };
+export const ADMIN_CODES = ['7241'];
+
 /** Thư mục ảnh trên server: mỗi món 1 thư mục "NN_Tên món" theo đúng thứ tự này (01 → 14); bánh mì là "00_" + tên BANH */
 export const DISHES = [
   { name: 'Cơm gà xối mỡ', kind: 'rice', c1: '#f0a53a', c2: '#b9531a', bg: '#fdf1dc' },

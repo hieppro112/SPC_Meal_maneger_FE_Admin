@@ -6,6 +6,7 @@ import KitchenScreen from './screens/KitchenScreen';
 import AdminScreen from './screens/AdminScreen';
 import TeamScreen from './screens/TeamScreen';
 import ChooseScreen from './screens/ChooseScreen';
+import ReportScreen from './screens/ReportScreen';
 import Modal from './components/Modal';
 import { Icon, I } from './components/Icon';
 import APPLOGO from './assets/app-logo.png';
@@ -19,11 +20,13 @@ import { routeFor, isManager } from './utils/route';
  *  - IT Band 6+ → trang quản lý Meal Manager (thanh chuyển Nhân viên / Bếp / IT · Thực đơn)
  *  - Còn lại Band 1–5 → đăng ký cho nhân viên của mình
  *  - Còn lại Band 6+ → màn nhân viên
+ *  - Admin (mã 7241, quyền admin) → như quản lý + nút Báo cáo ở màn đăng ký
+ *    report: đăng ký / đã nhận / còn lại theo ca, số suất 13 ngày tới, biểu đồ (CHỈ ADMIN)
  */
 const IT_TABS = [['emp', 'Nhân viên', I.user], ['kitchen', 'Bếp', I.pot], ['admin', 'IT · Thực đơn', I.menu]];
 const TEAM_TAB = ['team', 'Nhóm của tôi', I.team];
-/** Màn tự có nút Thoát trong phần đầu của nó */
-const OWN_EXIT = ['home', 'emp', 'team'];
+/** Màn tự có nút Thoát / Quay lại trong phần đầu của nó */
+const OWN_EXIT = ['home', 'emp', 'team', 'report'];
 
 const TOAST_ICON = { ok: I.check, bad: I.alert, undo: I.undo, clr: I.x };
 /* 1 toast: tự mất sau 3 giây (lỗi 4,5 giây), chạm để tắt ngay */
@@ -61,7 +64,7 @@ export default function App() {
 
   const isIT = user?.role === 'it';
   const tabs = isIT && screen !== 'choose' ? (isManager(user) ? [...IT_TABS, TEAM_TAB] : IT_TABS) : null;
-  const withSlot = screen === 'emp' || screen === 'team';
+  const withSlot = screen === 'emp' || screen === 'team' || screen === 'report';
   return <>
     <header className={'topbar' + (withSlot ? ' emp' : '')}><div className="wrap">
       <div className="brand"><img src={APPLOGO} alt="" /><div>Suất ăn tăng ca<small>Phát theo đợt 16:50 – 19:10</small></div></div>
@@ -77,7 +80,10 @@ export default function App() {
       {screen === 'home' && <ScanHome onLogin={login} />}
       {screen === 'choose' && user && <ChooseScreen user={user} onPick={setScreen} />}
       {screen === 'emp' && user && <EmpScreen user={user} slot={slot} onExit={exit} onSwitch={switchUser} ask={setModal} toast={toast} />}
-      {screen === 'team' && user && <TeamScreen user={user} slot={slot} onExit={exit} ask={setModal} toast={toast} />}
+      {/* nút Báo cáo chỉ có khi là admin; quản lý thường không thấy */}
+      {screen === 'team' && user && <TeamScreen user={user} slot={slot} onExit={exit} ask={setModal} toast={toast}
+        onReport={user.role === 'admin' ? () => setScreen('report') : null} />}
+      {screen === 'report' && user?.role === 'admin' && <ReportScreen user={user} slot={slot} toast={toast} onBack={() => setScreen('team')} />}
       {screen === 'kitchen' && <KitchenScreen toast={toast} />}
       {screen === 'admin' && <AdminScreen toast={toast} ask={setModal} />}
       {screen === 'home' && <p className="note" style={{ marginTop: 14 }}>Bản demo · toàn bộ là dữ liệu mẫu hard-code (lưu tạm trên trình duyệt)</p>}

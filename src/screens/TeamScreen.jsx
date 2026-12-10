@@ -28,7 +28,7 @@ const LOCK_MSG = 'Hôm nay đã chốt, không thay đổi được';
  *  - Tiêu đề từng ngày: ảnh + tên món chính, số suất Chính/Bánh, số suất trống; bấm để xem ảnh món phóng to
  *  - Lưu ngay mỗi lần bấm; danh sách nhân viên giữ lại cho lần sau
  */
-export default function TeamScreen({ user, slot, onExit, ask, toast }) {
+export default function TeamScreen({ user, slot, onExit, ask, toast, onReport }) {
   const [menuDays, setMenuDays] = useState(null);
   const [team, setTeam] = useState(null);
   const [sel, setSel] = useState(null);             // ngày đang chọn (0..13) · null = mọi ngày làm
@@ -271,11 +271,12 @@ export default function TeamScreen({ user, slot, onExit, ask, toast }) {
   const header = (
     <div className="ehead">
       <div className="eh-mid">
-        <div className="eh-who"><span className="eh-av" aria-hidden="true">{user.name.split(' ').slice(-1)[0][0]}<i><Icon d={I.check} size={9} w={4} /></i></span><div><b>{user.name}</b><span>MSNV {user.code} · {user.band} · Quản lý</span></div></div>
+        <div className="eh-who"><span className="eh-av" aria-hidden="true">{user.name.split(' ').slice(-1)[0][0]}<i><Icon d={I.check} size={9} w={4} /></i></span><div><b>{user.name}</b><span>MSNV {user.code} · {user.band} · {user.role === 'admin' ? 'Admin' : 'Quản lý'}</span></div></div>
         <div className="sumchip hl team"><span className="si"><Icon d={I.user} size={18} w={2.6} /></span><div><b><em>{team.filter((m) => !m.isSelf).length}</em> nhân viên</b><span>+ bạn ở đầu danh sách</span></div></div>
         <div className={'sumchip hl ' + (totalMiss ? 'warn' : 'ok')} role="status"><span className="si"><Icon d={totalMiss ? I.alert : I.check} size={18} w={2.8} /></span><div><b>{totalMiss ? <><em>{totalMiss}</em> suất còn trống</> : 'Đã đủ suất'}</b><span>ngày làm · 13 ngày tới</span></div></div>
         {last && <div key={last} className="savedchip"><Icon d={I.check} size={14} w={3} />Đã lưu {last.split(' · ')[0]}</div>}
       </div>
+      {onReport && <button className="btn rpt-go" onClick={onReport}><Icon d={I.chart} size={18} w={2.6} />Báo cáo</button>}
       <button className="btn xong" onClick={() => { setZoom(null); setBrush(null); setDone(true); }}><Icon d={I.check} size={20} w={3} />Xong</button>
     </div>
   );

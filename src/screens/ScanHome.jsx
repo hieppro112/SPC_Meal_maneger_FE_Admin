@@ -6,10 +6,11 @@ import LOGO from '../assets/misumi-logo.png';
 import { routeFor, SCREEN_NAME } from '../utils/route';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-/** Tài khoản mẫu: đủ 5 trường hợp vào màn (xem utils/route.js) + 1 mã sai */
+/** Tài khoản mẫu: đủ 5 trường hợp vào màn (xem utils/route.js) + admin + 1 mã sai */
 const DEMO = [
   ['23004', 'Nhân viên · Band 7'],
   ['2111', 'Quản lý · Band 4'],
+  ['7241', 'Admin'],
   ['23098', 'IT · Band 7'],
   ['2205', 'IT quản lý · Band 4'],
   ['22847', 'Bếp'],
@@ -83,7 +84,7 @@ export default function ScanHome({ onLogin }) {
       <div>
         <div className="ready"><b />Máy quét sẵn sàng · có thể nhập tay</div>
         <h1>Quét thẻ nhân viên để bắt đầu</h1>
-        <p>Đăng ký suất ăn tăng ca cho 2 tuần tới. Quản lý (Band 1–5) đăng ký được cho cả nhóm.</p>
+        <p>Đăng ký suất ăn tăng ca cho 2 tuần tới. Quản lý (Band 1–5) đăng ký được cho cả nhóm · Admin có thêm Báo cáo.</p>
         <div className="note" style={{ marginBottom: 10 }}>Giả lập quét (chỉ để xem thử):</div>
         <div className="demo">
           {DEMO.map(([c, l]) => <button key={c} className="btn" disabled={busy} onClick={() => demo(c)}><Icon d={I.scan} />{c} · {l}</button>)}
