@@ -669,3 +669,31 @@ body:has(.tlay.solo) #root>.topbar,main:has(.tlay.solo){width:100%;box-sizing:bo
 .brush>span{color:var(--ink);font-size:12.5px}
 .savedchip{animation:chipin .3s ease-out both}
 @keyframes chipin{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+
+/* ===== hôm nay đã chốt: ổ khóa trên từng ô, bấm vào thì rung ===== */
+.sq.t0{opacity:1;cursor:not-allowed;border-style:solid;border-color:var(--line);background:var(--panel)}
+.sq.t0 .foodimg{filter:grayscale(.35) brightness(.9)}
+.sq .lk{position:absolute;inset:0;display:grid;place-items:center;background:rgb(20 33 61/.38);color:#fff;font-style:normal;pointer-events:none}
+.sq:not(.main):not(.banh) .lk{background:transparent;color:var(--muted)}
+.tbl[class*=br-] .tbody .sq.t0{cursor:not-allowed}
+.shake{animation:shake .45s cubic-bezier(.36,.07,.19,.97) both}
+.shake .lk svg,.shake.dh2 .lk svg{animation:lockpop .45s ease both}
+@keyframes shake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(3px)}30%,50%,70%{transform:translateX(-5px)}40%,60%{transform:translateX(5px)}}
+@keyframes lockpop{0%,100%{transform:scale(1)}40%{transform:scale(1.35) rotate(-12deg)}70%{transform:scale(1.15) rotate(10deg)}}
+@media(prefers-reduced-motion:reduce){.shake,.shake .lk svg{animation:none}}
+.dh2.rich.t0{opacity:1;cursor:not-allowed}
+.dh2.rich.t0 .dimg .foodimg{filter:grayscale(.35)}
+
+/* ===== ô tìm nhân viên (tiêu đề cột tên) ===== */
+.hcol{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;min-width:0;align-self:center}
+.hcol .alldays{align-self:center;max-width:100%}
+.tsearch{display:flex;align-items:center;gap:5px;min-width:0;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:0 6px;height:32px;color:var(--muted);transition:border-color .15s,box-shadow .15s}
+.tsearch:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px rgb(29 58 143/.12);color:var(--brand)}
+.tsearch.on{border-color:var(--brand);color:var(--brand)}
+.tsearch input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink);padding:0}
+.tsearch input::-webkit-search-cancel-button{display:none}
+.tsearch input::placeholder{color:var(--muted);font-weight:500}
+.tsx{flex:none;width:20px;height:20px;border-radius:50%;border:0;background:var(--panel);color:var(--muted);display:grid;place-items:center;padding:0}
+.tsx:hover{background:var(--bad);color:#fff}
+.tsn{font-size:11px;font-weight:800;color:var(--brand);text-align:center;margin-top:-3px}
+@container tbl (max-width:780px){.tsearch{height:28px;padding:0 4px}.tsearch input{font-size:11px}.tsearch svg{display:none}}

@@ -6,6 +6,7 @@ export const I = {
   out: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
   scan: 'M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M17 9v6',
   lock: 'M7 11V8a5 5 0 0110 0v3M5 11h14v10H5z',
+  search: 'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4',
   fork: 'M7 3v7M5 3v4a2 2 0 004 0V3M7 10v11M17 3c-2 1-3 4-3 8h3v10',
   user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0',
   pot: 'M4 10h16v5a5 5 0 01-5 5H9a5 5 0 01-5-5v-5zM2 10h20M9 4c0 2 2 2 2 4M14 4c0 2 2 2 2 4',

@@ -85,6 +85,8 @@ IIS chỉ phục vụ file tĩnh, không có plugin Vite, nên cần tạo **th�
    - Nút **Chính | Bánh** trên 1 dòng: đổi cho người đó theo phạm vi; bấm lại để bỏ. Ở phạm vi "Mọi ngày làm" mỗi nút hiện **số ngày** Chính / Bánh của người đó, nút sáng khi có ≥ 1 ngày. Nền sọc = các ngày đang chọn khác nhau.
    - **Chọn nhiều** (cọ tô, tùy chọn, thanh công cụ): chọn **Chính / Bánh / Xóa**, rồi **bấm** 1 ô hoặc **kéo** qua nhiều ô (ngang = nhiều ngày, dọc = nhiều người, chéo = cả khối). **Bấm lại cọ đang chọn = về chuột thường.** Khi kéo, ô ngày nghỉ được bỏ qua; muốn đăng ký ngày nghỉ thì bấm riêng ô đó (có xác nhận). Hôm nay đã chốt.
    - **Bấm 1 ô** (không cầm cọ): món nhảy lần lượt trống → Chính → Bánh → trống; chỉ ô đó sáng viền vàng, không đổi ngày đang chọn.
+   - **Hôm nay đã chốt**: ô và tiêu đề ngày hôm nay có ổ khóa; bấm vào thì ổ khóa rung kèm thông báo "Hôm nay đã chốt, không thay đổi được".
+   - **Tìm nhân viên**: ô tìm ở đầu cột tên, gõ tên (có dấu hay không dấu đều được) hoặc MSNV. Đang lọc thì nút **Chọn tất cả** chỉ áp cho những người đang hiện; quét thêm người mới tự bỏ lọc.
    - Ô hiện ảnh món đã chọn; xám sọc = nghỉ; viền cam = đi làm chưa chọn.
    - Dữ liệu demo bắt đầu **trống** (chưa ai được đăng ký sẵn).
 4. **Thực đơn 14 ngày** bên phải: món chính từng ngày + số suất Chính / Bánh / còn trống; bấm để xem ngày đó.
