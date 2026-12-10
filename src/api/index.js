@@ -17,24 +17,39 @@ export class ApiError extends Error {
 }
 
 /* ---------------- kho dữ liệu giả ---------------- */
-const STORE_KEY = 'otmeal-admin-demo-v4';
+const STORE_KEY = 'otmeal-admin-demo-v5';
 const LATENCY = 150; // giả lập độ trễ mạng (ms)
 
 let db = load();
+/* demo: ngày hôm nay (đã chốt) gắn sẵn món ngẫu nhiên cho người đi làm → thấy ảnh + ổ khóa.
+   ~60% Món chính, ~30% Bánh, ~10% để trống. Chỉ gắn cho người chưa có lựa chọn hôm nay. */
+function seedToday(regs, members) {
+  const tk = keyOf(today());
+  const out = { ...regs };
+  const codes = Object.keys(members).concat(...Object.values(members).map((l) => l.map((m) => m.code)));
+  [...new Set(codes)].forEach((code) => {
+    const e = EMPLOYEES[code];
+    if (!e || out[code]?.[tk] || !SHIFTS[e.shift].works(today())) return;
+    const r = Math.random();
+    if (r < 0.1) return;
+    out[code] = { ...(out[code] || {}), [tk]: r < 0.7 ? 'main' : 'banh' };
+  });
+  return out;
+}
 function fresh() {
   const s = seed();
   const now = `${hhmm()} · ${ddmm(new Date())}`;
   // nhóm mẫu của quản lý 2111: 30 người để demo gần thực tế
   const team = ['23004', '23111', ...EXTRA_CODES.slice(0, 28)].map((code) => ({ code, addedAt: now }));
-  // bắt đầu trống: chưa ai được đăng ký sẵn món nào
-  return { day: keyOf(today()), menu: s.menu, regs: {}, members: { '2111': team } };
+  const members = { '2111': team };
+  return { day: keyOf(today()), menu: s.menu, regs: seedToday({}, members), members };
 }
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY));
     if (saved) {
       // qua ngày mới: làm mới thực đơn mẫu nhưng GIỮ danh sách nhân viên + đăng ký
-      if (saved.day !== keyOf(today())) return { ...saved, day: keyOf(today()), menu: seed().menu };
+      if (saved.day !== keyOf(today())) return { ...saved, day: keyOf(today()), menu: seed().menu, regs: seedToday(saved.regs || {}, saved.members || {}) };
       return saved;
     }
   } catch { /* bỏ qua */ }
