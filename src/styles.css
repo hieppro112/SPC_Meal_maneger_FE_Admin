@@ -624,6 +624,8 @@ h1,h2,h3,.modal h2{text-wrap:balance}
 }
 
 /* ===== màn danh sách: lề trái/phải/dưới chỉ chừa ít, phần giữa rộng tối đa ===== */
+/* màn bếp: giãn theo chiều rộng màn hình, chỉ chừa lề nhỏ 2 bên (không khóa ở 1760px) */
+body:has(.khead) .wrap{max-width:none;padding-left:max(1vw,10px,env(safe-area-inset-left,0px));padding-right:max(1vw,10px,env(safe-area-inset-right,0px))}
 body:has(.tlay.solo) .wrap{max-width:none;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
 main:has(.tlay.solo){padding-block:6px 8px}
 .tlay.solo{height:calc(100svh - 77px)}
