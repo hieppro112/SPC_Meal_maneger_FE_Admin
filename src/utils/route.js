@@ -39,6 +39,30 @@ export function routeFor(emp) {
   return isManager(emp) ? 'team' : 'emp';
 }
 
+/* ---------------- đường dẫn trên thanh địa chỉ (dạng #/…, chạy được trên máy chủ tĩnh) ---------------- */
+
+/** 3 màn của trang Meal Manager */
+export const IT_SCREENS = ['emp', 'kitchen', 'admin'];
+
+/** Màn → đường dẫn. Màn emp/kitchen của IT nằm dưới /meal-manager, của nhân viên/bếp thì không. */
+const PATH = { home: '/', team: '/nhom', report: '/bao-cao', emp: '/nhan-vien', kitchen: '/bep', admin: '/thuc-don' };
+export function pathFor(screen, emp) {
+  if (isMealManager(emp) && IT_SCREENS.includes(screen)) return '/meal-manager' + PATH[screen];
+  return PATH[screen] || '/';
+}
+/** Đường dẫn → màn ('' nếu không nhận ra) */
+export function screenOf(path) {
+  const p = String(path || '/').replace(/^#/, '').replace(/^\/meal-manager/, '').replace(/\/+$/, '') || '/';
+  return Object.keys(PATH).find((k) => PATH[k] === p) || '';
+}
+/** Người này có được mở màn đó không (chưa đăng nhập: chỉ trang chủ) */
+export function canOpen(emp, screen) {
+  if (!emp) return screen === 'home';
+  if (screen === routeFor(emp)) return true;
+  if (isMealManager(emp)) return IT_SCREENS.includes(screen) || (canSwitch(emp) && (screen === 'team' || screen === 'report'));
+  return false;
+}
+
 /** Tên màn để hiện "Đang vào màn hình …" */
 export const SCREEN_NAME = {
   emp: 'Nhân viên',
