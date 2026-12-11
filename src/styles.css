@@ -793,6 +793,23 @@ body:has(.tlay.solo) #root>.topbar,main:has(.tlay.solo){width:100%;box-sizing:bo
 .khero-mini .kbar{flex:1 1 160px}
 .kslot.hit{animation:khit 1.6s ease}
 @keyframes khit{0%,40%{box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 45%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
+/* hình món phóng to khi nhận suất */
+.kpop{--pop:2300ms;position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgb(20 33 61/.28);animation:kpopbg var(--pop) ease forwards;cursor:pointer}
+.kpop-pre{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+.kpop-card{--c:var(--brand);width:min(620px,90vw,calc((92vh - 200px) * 1.43));background:var(--card);border-radius:28px;padding:18px 18px 22px;text-align:center;border:6px solid var(--c);
+  box-shadow:0 30px 80px rgb(0 0 0/.35);animation:kpopin var(--pop) ease-out forwards;transform-origin:center}
+.kpop.banh .kpop-card{--c:var(--gold)}
+.kpop-img{border-radius:18px;overflow:hidden;aspect-ratio:10/7}
+.kpop-img .foodimg{height:100%;aspect-ratio:auto;animation:kpopimg var(--pop) ease forwards}
+.kpop-kind{margin-top:14px;font-size:clamp(30px,6vmin,56px);font-weight:900;letter-spacing:.02em;line-height:1.05;color:var(--c)}
+.kpop.banh .kpop-kind{color:var(--gold-ink)}
+.kpop-dish{font-size:clamp(16px,2.6vmin,22px);font-weight:700;color:var(--muted);margin-top:4px}
+.kpop-who{display:inline-block;margin-top:12px;font-size:clamp(16px,2.8vmin,24px);font-weight:800;background:var(--ok-bg);color:var(--ok);padding:6px 16px;border-radius:99px}
+/* Tỉ lệ theo --pop (POP_MS): 0–17% phóng lên · 17–87% đứng yên cho bếp nhìn · 87–100% mờ đi. Nền tối đi cùng nhịp với ảnh. */
+@keyframes kpopin{0%{transform:scale(.6);opacity:0}17%{transform:scale(1.02);opacity:1}22%,87%{transform:scale(1);opacity:1}100%{transform:scale(.96);opacity:0}}
+@keyframes kpopimg{0%{transform:scale(1.15)}40%,100%{transform:scale(1)}}
+@keyframes kpopbg{0%{opacity:0}17%,87%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.kpop,.kpop-card,.kpop-img .foodimg{animation-duration:.01s;animation-fill-mode:none}}
 .kvoice{border:1.5px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:12px}
 .kvoice-bar{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:8px 10px}
 .kv-toggle.on{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from '../api';
 import { Icon, I } from '../components/Icon';
 import FoodArt from '../components/FoodArt';
@@ -6,6 +6,9 @@ import useScanner from '../hooks/useScanner';
 import { WDL, ddmm, hhmm, today } from '../utils/date';
 import { voiceSupported, loadVoices, speak, chime, loadVoiceCfg, saveVoiceCfg, voiceDiag } from '../utils/voice';
 
+/** Hình món phóng to: hiện bao lâu (ms), và chờ bao lâu sau khi hiện mới phát tiếng */
+const POP_MS = 1000;   // tổng thời gian: ~0.17s phóng lên + ~0.7s đứng yên để nhìn + ~0.13s mờ đi
+const POP_LEAD = 450;
 const SAY_MODES =[['name-dish', 'Họ tên + loại suất'], ['dish', 'Chỉ loại suất'], ['chime', 'Chỉ âm báo']];
 /** Chọn xong ô select/thanh trượt thì bỏ focus, để máy quét (giả lập bàn phím) nhận mã tiếp */
 const blur = (e) => e.currentTarget.blur();
@@ -74,6 +77,16 @@ export default function KitchenScreen({ toast }) {
       if (cfg.say !== 'chime' && text) setTimeout(() => speak(text, cfg), wait);
     }, lead);
   };
+
+  /* ---- hình món phóng to khi nhận suất: NHÌN trước (hình), NGHE sau (ting ting + đọc) ---- */
+  const [pop, setPop] = useState(null);     // { n, choice, name, code }
+  const popTimer = useRef(0);
+  const showPop = (p) => {
+    clearTimeout(popTimer.current);
+    setPop((old) => ({ ...p, n: (old?.n || 0) + 1 }));
+    popTimer.current = setTimeout(() => setPop(null), POP_MS);
+  };
+  useEffect(() => () => clearTimeout(popTimer.current), []);
   const sayFor = (r) => {
     const dish = r.choice === 'banh' ? 'bánh' : 'món chính';   // chỉ đọc loại suất, không đọc tên món
     const nm = (r.name || '').trim();                          // đọc đủ họ và tên
@@ -85,7 +98,11 @@ export default function KitchenScreen({ toast }) {
   const scan = async (code) => {
     try {
       const r = await api.pickup(code);
-      announce(...sayFor(r));
+      const [kind, text] = sayFor(r);
+      if (r.result === 'ok') {
+        showPop({ choice: r.choice, name: r.name, code });
+        announce(kind, text, vc, POP_LEAD);   // hình phóng to xong mới ting ting + đọc
+      } else announce(kind, text);
       const who = `${code}${r.name ? ' · ' + r.name : ''}`;
       const dish = r.choice === 'banh' ? 'Bánh mì + sữa' : data?.menu.main.name || 'Món chính';
       const where = r.mealTime && `${r.shiftName} · ${fmtOt(r.otHours)} · đợt ${r.mealTime}`;
@@ -296,5 +313,16 @@ export default function KitchenScreen({ toast }) {
       })}
     </div>
     <div className="klegend"><Timing t="after" /> Ca Day, HC <Timing t="before" /> Ca Night · Bấm vào đợt để xem danh sách{mode === 'flex' && ' · Đợt vừa quét được đưa lên đầu'}</div>
+
+    {/* tải sẵn ảnh 2 món để khi quét ảnh hiện ngay, không phải chờ tải (trước đây nền tối hiện mà ảnh chưa kịp ra) */}
+    <div className="kpop-pre" aria-hidden="true"><FoodArt item={m.main} /><FoodArt item={m.banh} /></div>
+    {pop && <div key={pop.n} className={'kpop ' + (pop.choice === 'banh' ? 'banh' : 'main')} style={{ '--pop': POP_MS + 'ms' }} onClick={() => setPop(null)} role="status" aria-live="assertive">
+      <div className="kpop-card">
+        <div className="kpop-img"><FoodArt item={pop.choice === 'banh' ? m.banh : m.main} /></div>
+        <div className="kpop-kind">{pop.choice === 'banh' ? 'BÁNH MÌ + SỮA' : 'MÓN CHÍNH'}</div>
+        <div className="kpop-dish">{pop.choice === 'banh' ? m.banh.name : m.main.name}</div>
+        <div className="kpop-who">{pop.code}{pop.name ? ' · ' + pop.name : ''}</div>
+      </div>
+    </div>}
   </>;
 }
