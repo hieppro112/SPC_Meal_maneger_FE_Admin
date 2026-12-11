@@ -4,6 +4,11 @@ import { Icon, I } from '../components/Icon';
 import FoodArt from '../components/FoodArt';
 import useScanner from '../hooks/useScanner';
 import { WDL, ddmm, hhmm, today } from '../utils/date';
+import { voiceSupported, loadVoices, speak, chime, loadVoiceCfg, saveVoiceCfg, voiceDiag } from '../utils/voice';
+
+const SAY_MODES =[['name-dish', 'Họ tên + loại suất'], ['dish', 'Chỉ loại suất'], ['chime', 'Chỉ âm báo']];
+/** Chọn xong ô select/thanh trượt thì bỏ focus, để máy quét (giả lập bàn phím) nhận mã tiếp */
+const blur = (e) => e.currentTarget.blur();
 
 const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const fmtDur = (n) => (n >= 60 ? `${Math.floor(n / 60)} giờ${n % 60 ? ` ${n % 60} phút` : ''}` : `${n} phút`);
@@ -42,9 +47,45 @@ export default function KitchenScreen({ toast }) {
   useEffect(() => { reload(); }, [reload]);
   useEffect(() => { const t = setInterval(() => setNow(hhmm()), 20000); return () => clearInterval(t); }, []);
 
+  /* ---- giọng đọc ---- */
+  const [vc, setVc] = useState(loadVoiceCfg);
+  const [voices, setVoices] = useState([]);
+  const [vOpen, setVOpen] = useState(false);
+  const [, setDiagTick] = useState(0);
+  useEffect(() => {
+    loadVoices().then(setVoices);
+    // Android/Edge nạp giọng muộn (có khi vài giây) → cập nhật lại danh sách mỗi khi trình duyệt báo
+    const re = () => loadVoices().then(setVoices);
+    window.speechSynthesis?.addEventListener('voiceschanged', re);
+    return () => window.speechSynthesis?.removeEventListener('voiceschanged', re);
+  }, []);
+  useEffect(() => {   // cập nhật dòng chẩn đoán khi đang mở cài đặt
+    if (!vOpen) return;
+    const t = setInterval(() => setDiagTick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [vOpen]);
+  const setV = (patch) => setVc((c) => { const n = { ...c, ...patch }; saveVoiceCfg(n); return n; });
+  const viVoices = voices.filter((v) => v.vi);
+  /** Âm báo rồi đọc câu (kind: ok → "ting ting" | warn/bad → "tẹt tẹt"); lead = chờ bao lâu mới phát tiếng */
+  const announce = (kind, text, cfg = vc, lead = 0) => {
+    if (!cfg.on) return;
+    setTimeout(() => {
+      const wait = cfg.chime ? chime(kind, cfg.volume) : 0;
+      if (cfg.say !== 'chime' && text) setTimeout(() => speak(text, cfg), wait);
+    }, lead);
+  };
+  const sayFor = (r) => {
+    const dish = r.choice === 'banh' ? 'bánh' : 'món chính';   // chỉ đọc loại suất, không đọc tên món
+    const nm = (r.name || '').trim();                          // đọc đủ họ và tên
+    if (r.result === 'not_registered') return ['bad', 'Không có đăng ký'];
+    if (r.result === 'already') return ['warn', vc.say === 'name-dish' && nm ? `${nm}, đã nhận rồi` : 'Đã nhận rồi'];
+    return ['ok', vc.say === 'name-dish' && nm ? `${nm}, ${dish}` : dish];
+  };
+
   const scan = async (code) => {
     try {
       const r = await api.pickup(code);
+      announce(...sayFor(r));
       const who = `${code}${r.name ? ' · ' + r.name : ''}`;
       const dish = r.choice === 'banh' ? 'Bánh mì + sữa' : data?.menu.main.name || 'Món chính';
       const where = r.mealTime && `${r.shiftName} · ${fmtOt(r.otHours)} · đợt ${r.mealTime}`;
@@ -162,6 +203,45 @@ export default function KitchenScreen({ toast }) {
           <div><b>{flash.who}</b>{flash.dish && <span className="kdish">{flash.dish}</span>}<small>{flash.text}</small></div>
         </div>
       : <div className="flash idle2"><Icon d={I.scan} size={24} />Quét thẻ nhân viên khi phát suất ăn</div>}
+
+    {voiceSupported && <div className={'kvoice' + (vOpen ? ' open' : '')}>
+      <div className="kvoice-bar">
+        <button className={'btn sm kv-toggle' + (vc.on ? ' on' : '')} aria-pressed={vc.on} onClick={() => setV({ on: !vc.on })}>
+          <Icon d={vc.on ? I.sound : I.mute} size={18} />{vc.on ? 'Giọng đọc: bật' : 'Giọng đọc: tắt'}</button>
+        <span className="kv-sum">{SAY_MODES.find(([k]) => k === vc.say)?.[1]}
+          {vc.say !== 'chime' && ` · ${voices.find((v) => v.id === vc.voiceId)?.name || viVoices[0]?.name || 'giọng mặc định'}`}</span>
+        <button className="btn sm" onClick={() => announce('ok', vc.say === 'name-dish' ? 'Trần Thị Bình, món chính' : 'món chính', { ...vc, on: true })}>
+          <Icon d={I.sound} size={16} />Nghe thử</button>
+        <button className="btn sm" aria-expanded={vOpen} onClick={() => setVOpen(!vOpen)}>Cài đặt<Icon d={vOpen ? I.up : I.down} size={16} /></button>
+      </div>
+      {vOpen && <div className="kvoice-set">
+        <label>Đọc gì
+          <select value={vc.say} onChange={(e) => { setV({ say: e.target.value }); blur(e); }}>
+            {SAY_MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        <label>Giọng
+          <select value={vc.voiceId} onChange={(e) => { setV({ voiceId: e.target.value }); blur(e); }}>
+            <option value="">Tự chọn giọng tiếng Việt</option>
+            {voices.map((v) => <option key={v.id} value={v.id}>{v.vi ? '★ ' : ''}{v.name} ({v.lang}{v.local ? '' : ' · online'})</option>)}
+          </select></label>
+        <label>Tốc độ {vc.rate.toFixed(1)}×
+          <input type="range" min="0.6" max="1.6" step="0.1" value={vc.rate} onChange={(e) => setV({ rate: Number(e.target.value) })} onPointerUp={blur} /></label>
+        <label>Âm lượng {Math.round(vc.volume * 100)}%
+          <input type="range" min="0.1" max="1" step="0.1" value={vc.volume} onChange={(e) => setV({ volume: Number(e.target.value) })} onPointerUp={blur} /></label>
+        <label className="kv-check"><input type="checkbox" checked={vc.chime} onChange={(e) => { setV({ chime: e.target.checked }); blur(e); }} />Âm báo trước khi đọc</label>
+        <p className="kv-diag">
+          Thiết bị này: <b>{voices.length}</b> giọng, <b>{viVoices.length}</b> tiếng Việt
+          {' · '}Đã đọc: <b>{voiceDiag.spoke}</b> lần
+          {voiceDiag.lastVoice && <> · Giọng vừa dùng: <b>{voiceDiag.lastVoice}</b></>}
+          {voiceDiag.lastError && <> · <span className="bad">Lỗi: {voiceDiag.lastError === 'not-allowed'
+            ? 'trình duyệt chặn (chạm vào màn hình 1 lần rồi thử lại)'
+            : voiceDiag.lastError === 'synthesis-failed' || voiceDiag.lastError === 'language-unavailable' || voiceDiag.lastError === 'voice-unavailable'
+              ? `${voiceDiag.lastError} — máy chưa có giọng đọc phù hợp`
+              : voiceDiag.lastError}</span></>}
+        </p>
+        {!voices.length && <p className="kv-warn"><Icon d={I.alert} size={16} />Trình duyệt trên thiết bị này không có giọng đọc nào. Trên điện thoại Android: cài "Dịch vụ nhận dạng & tổng hợp lời nói của Google" và tải dữ liệu giọng Tiếng Việt trong Cài đặt → Chuyển văn bản thành giọng nói. Trên iPhone: Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Việt.</p>}
+        {!!voices.length && !viVoices.length && <p className="kv-warn"><Icon d={I.alert} size={16} />Máy này chưa có giọng tiếng Việt — sẽ đọc bằng giọng khác (sai dấu). Cài gói ngôn ngữ Tiếng Việt (có Speech) trong Windows, hoặc dùng Edge để có giọng "Online".</p>}
+      </div>}
+    </div>}
 
     <div className="demo" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
       <button className="btn" disabled={!waitingAll.length} onClick={pickNow}><Icon d={I.scan} />Giả lập: quét người đợt này</button>

@@ -793,6 +793,18 @@ body:has(.tlay.solo) #root>.topbar,main:has(.tlay.solo){width:100%;box-sizing:bo
 .khero-mini .kbar{flex:1 1 160px}
 .kslot.hit{animation:khit 1.6s ease}
 @keyframes khit{0%,40%{box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 45%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
+.kvoice{border:1.5px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:12px}
+.kvoice-bar{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:8px 10px}
+.kv-toggle.on{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.kv-sum{flex:1 1 160px;color:var(--muted);font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kvoice-set{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 16px;padding:10px 14px 14px;border-top:1px solid var(--line)}
+.kvoice-set label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)}
+.kvoice-set select{font:inherit;font-weight:600;color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card)}
+.kvoice-set input[type=range]{accent-color:var(--brand)}
+.kvoice-set .kv-check{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
+.kv-diag{grid-column:1/-1;margin:0;font-size:13px;color:var(--muted);font-weight:600}
+.kv-diag b{color:var(--ink)}.kv-diag .bad{color:var(--bad);font-weight:700}
+.kv-warn{grid-column:1/-1;display:flex;gap:8px;align-items:flex-start;margin:0;padding:8px 12px;border-radius:10px;background:var(--warn-bg);color:var(--warn);font-size:13px;font-weight:600}
 .ksubbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 8px}
 .ksubbar .ksub{margin:0}
 .khero-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 10px}
