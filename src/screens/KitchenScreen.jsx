@@ -1,9 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from '../api';
 import { Icon, I } from '../components/Icon';
 import FoodArt from '../components/FoodArt';
 import useScanner from '../hooks/useScanner';
 import { WDL, ddmm, hhmm, today } from '../utils/date';
+import { voiceSupported, loadVoices, speak, chime, loadVoiceCfg, saveVoiceCfg, voiceDiag } from '../utils/voice';
+
+/** Hình món phóng to: hiện bao lâu (ms), và chờ bao lâu sau khi hiện mới phát tiếng */
+const POP_MS = 1000;   // tổng thời gian: ~0.17s phóng lên + ~0.7s đứng yên để nhìn + ~0.13s mờ đi
+const POP_LEAD = 450;
+const SAY_MODES =[['name-dish', 'Họ tên + loại suất'], ['dish', 'Chỉ loại suất'], ['chime', 'Chỉ âm báo']];
+/** Chọn xong ô select/thanh trượt thì bỏ focus, để máy quét (giả lập bàn phím) nhận mã tiếp */
+const blur = (e) => e.currentTarget.blur();
 
 const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const fmtDur = (n) => (n >= 60 ? `${Math.floor(n / 60)} giờ${n % 60 ? ` ${n % 60} phút` : ''}` : `${n} phút`);
@@ -27,18 +35,83 @@ export default function KitchenScreen({ toast }) {
   const [flash, setFlash] = useState(null);
   const [now, setNow] = useState(hhmm());
   const [open, setOpen] = useState(null);   // đợt đang mở danh sách
+  const [hit, setHit] = useState(null);     // đợt của người vừa quét (nháy sáng + cuộn tới)
+  const [recent, setRecent] = useState([]); // thứ tự đợt vừa quét gần nhất (cho chế độ Linh động)
+  /** Sắp xếp đợt: 'time' = theo khung giờ; 'flex' = linh động, đợt vừa quét nhảy lên đầu */
+  const [mode, setMode] = useState(() => localStorage.getItem('kitchen-sort') || 'time');
+  const changeMode = (v) => { setMode(v); localStorage.setItem('kitchen-sort', v); };
+  useEffect(() => {
+    if (!hit) return;
+    const t = setTimeout(() => document.getElementById('slot-' + hit.key)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
+    return () => clearTimeout(t);
+  }, [hit]);
 
   const reload = useCallback(() => api.getKitchenToday().then(setData).catch((e) => toast(e.message, 'bad')), [toast]);
   useEffect(() => { reload(); }, [reload]);
   useEffect(() => { const t = setInterval(() => setNow(hhmm()), 20000); return () => clearInterval(t); }, []);
 
+  /* ---- giọng đọc ---- */
+  const [vc, setVc] = useState(loadVoiceCfg);
+  const [voices, setVoices] = useState([]);
+  const [vOpen, setVOpen] = useState(false);
+  const [, setDiagTick] = useState(0);
+  useEffect(() => {
+    loadVoices().then(setVoices);
+    // Android/Edge nạp giọng muộn (có khi vài giây) → cập nhật lại danh sách mỗi khi trình duyệt báo
+    const re = () => loadVoices().then(setVoices);
+    window.speechSynthesis?.addEventListener('voiceschanged', re);
+    return () => window.speechSynthesis?.removeEventListener('voiceschanged', re);
+  }, []);
+  useEffect(() => {   // cập nhật dòng chẩn đoán khi đang mở cài đặt
+    if (!vOpen) return;
+    const t = setInterval(() => setDiagTick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [vOpen]);
+  const setV = (patch) => setVc((c) => { const n = { ...c, ...patch }; saveVoiceCfg(n); return n; });
+  const viVoices = voices.filter((v) => v.vi);
+  /** Âm báo rồi đọc câu (kind: ok → "ting ting" | warn/bad → "tẹt tẹt"); lead = chờ bao lâu mới phát tiếng */
+  const announce = (kind, text, cfg = vc, lead = 0) => {
+    if (!cfg.on) return;
+    setTimeout(() => {
+      const wait = cfg.chime ? chime(kind, cfg.volume) : 0;
+      if (cfg.say !== 'chime' && text) setTimeout(() => speak(text, cfg), wait);
+    }, lead);
+  };
+
+  /* ---- hình món phóng to khi nhận suất: NHÌN trước (hình), NGHE sau (ting ting + đọc) ---- */
+  const [pop, setPop] = useState(null);     // { n, choice, name, code }
+  const popTimer = useRef(0);
+  const showPop = (p) => {
+    clearTimeout(popTimer.current);
+    setPop((old) => ({ ...p, n: (old?.n || 0) + 1 }));
+    popTimer.current = setTimeout(() => setPop(null), POP_MS);
+  };
+  useEffect(() => () => clearTimeout(popTimer.current), []);
+  const sayFor = (r) => {
+    const dish = r.choice === 'banh' ? 'bánh' : 'món chính';   // chỉ đọc loại suất, không đọc tên món
+    const nm = (r.name || '').trim();                          // đọc đủ họ và tên
+    if (r.result === 'not_registered') return ['bad', 'Không có đăng ký'];
+    if (r.result === 'already') return ['warn', vc.say === 'name-dish' && nm ? `${nm}, đã nhận rồi` : 'Đã nhận rồi'];
+    return ['ok', vc.say === 'name-dish' && nm ? `${nm}, ${dish}` : dish];
+  };
+
   const scan = async (code) => {
     try {
       const r = await api.pickup(code);
+      const [kind, text] = sayFor(r);
+      if (r.result === 'ok') {
+        showPop({ choice: r.choice, name: r.name, code });
+        announce(kind, text, vc, POP_LEAD);   // hình phóng to xong mới ting ting + đọc
+      } else announce(kind, text);
       const who = `${code}${r.name ? ' · ' + r.name : ''}`;
       const dish = r.choice === 'banh' ? 'Bánh mì + sữa' : data?.menu.main.name || 'Món chính';
       const where = r.mealTime && `${r.shiftName} · ${fmtOt(r.otHours)} · đợt ${r.mealTime}`;
       const early = r.mealTime ? toMin(r.mealTime) - toMin(hhmm()) : 0;
+      if (r.shift) {   // mở đợt của người vừa quét: hiện 2 cột Chưa nhận / Đã nhận
+        const key = r.shift + r.otHours;
+        setOpen(key); setHit((h) => ({ key, n: (h?.n || 0) + 1 }));
+        setRecent((rs) => [key, ...rs.filter((k) => k !== key)]);
+      }
       if (r.result === 'not_registered') setFlash({ tone: 'bad', code, who, text: 'Không đăng ký suất hôm nay' });
       else if (r.result === 'already') setFlash({ tone: 'warn', code, who, text: `Đã lấy lúc ${r.pickedAt} · ${where}` });
       // được nhận phần (kể cả đến sớm) → luôn màu xanh, chỉ ghi chú thêm
@@ -52,7 +125,7 @@ export default function KitchenScreen({ toast }) {
   /** Chỉ cho bản demo: xóa dữ liệu đã lưu trên trình duyệt, tạo lại dữ liệu mẫu */
   const resetData = async () => {
     await api.resetDemo();
-    setFlash(null); setOpen(null);
+    setFlash(null); setOpen(null); setHit(null); setRecent([]);
     await reload();
     toast('Đã đặt lại dữ liệu test');
   };
@@ -128,12 +201,13 @@ export default function KitchenScreen({ toast }) {
         <h2>Đợt {hero.time} · {hero.shiftName} · {fmtOt(hero.ot)}</h2>
         <Timing t={hero.timing} />
       </div>
-      <div className="khero-nums">
-        <div><b>{hero.nMain}</b><small>{m.main.name}</small></div>
-        <div><b>{hero.nBanh}</b><small>Bánh mì + sữa</small></div>
-        <div className="r"><b>{hero.remain}<span>/{hero.total}</span></b><small>Còn chưa lấy</small></div>
+      <div className="khero-mini">
+        <span>{m.main.name} <b>{hero.nMain}</b></span>
+        <span>Bánh mì + sữa <b>{hero.nBanh}</b></span>
+        <span>Đã phát <b>{hero.done}/{hero.total}</b></span>
+        <span className="r">Còn <b>{hero.remain}</b></span>
+        <div className="kbar sm"><i style={{ width: (hero.total ? (hero.done / hero.total) * 100 : 0) + '%' }} /></div>
       </div>
-      <div className="kbar"><i style={{ width: (hero.total ? (hero.done / hero.total) * 100 : 0) + '%' }} /></div>
       {next
         ? <div className="khero-next"><Icon d={I.pot} size={18} />Chuẩn bị đợt kế: <b>{next.time} · {next.shiftName} {fmtOt(next.ot)}</b> — {next.nMain} {m.main.name} · {next.nBanh} bánh mì ({fmtDur(next.t - nowM)} nữa)</div>
         : <div className="khero-next"><Icon d={I.check} size={18} />Đây là đợt cuối có đăng ký hôm nay</div>}
@@ -147,6 +221,45 @@ export default function KitchenScreen({ toast }) {
         </div>
       : <div className="flash idle2"><Icon d={I.scan} size={24} />Quét thẻ nhân viên khi phát suất ăn</div>}
 
+    {voiceSupported && <div className={'kvoice' + (vOpen ? ' open' : '')}>
+      <div className="kvoice-bar">
+        <button className={'btn sm kv-toggle' + (vc.on ? ' on' : '')} aria-pressed={vc.on} onClick={() => setV({ on: !vc.on })}>
+          <Icon d={vc.on ? I.sound : I.mute} size={18} />{vc.on ? 'Giọng đọc: bật' : 'Giọng đọc: tắt'}</button>
+        <span className="kv-sum">{SAY_MODES.find(([k]) => k === vc.say)?.[1]}
+          {vc.say !== 'chime' && ` · ${voices.find((v) => v.id === vc.voiceId)?.name || viVoices[0]?.name || 'giọng mặc định'}`}</span>
+        <button className="btn sm" onClick={() => announce('ok', vc.say === 'name-dish' ? 'Trần Thị Bình, món chính' : 'món chính', { ...vc, on: true })}>
+          <Icon d={I.sound} size={16} />Nghe thử</button>
+        <button className="btn sm" aria-expanded={vOpen} onClick={() => setVOpen(!vOpen)}>Cài đặt<Icon d={vOpen ? I.up : I.down} size={16} /></button>
+      </div>
+      {vOpen && <div className="kvoice-set">
+        <label>Đọc gì
+          <select value={vc.say} onChange={(e) => { setV({ say: e.target.value }); blur(e); }}>
+            {SAY_MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        <label>Giọng
+          <select value={vc.voiceId} onChange={(e) => { setV({ voiceId: e.target.value }); blur(e); }}>
+            <option value="">Tự chọn giọng tiếng Việt</option>
+            {voices.map((v) => <option key={v.id} value={v.id}>{v.vi ? '★ ' : ''}{v.name} ({v.lang}{v.local ? '' : ' · online'})</option>)}
+          </select></label>
+        <label>Tốc độ {vc.rate.toFixed(1)}×
+          <input type="range" min="0.6" max="1.6" step="0.1" value={vc.rate} onChange={(e) => setV({ rate: Number(e.target.value) })} onPointerUp={blur} /></label>
+        <label>Âm lượng {Math.round(vc.volume * 100)}%
+          <input type="range" min="0.1" max="1" step="0.1" value={vc.volume} onChange={(e) => setV({ volume: Number(e.target.value) })} onPointerUp={blur} /></label>
+        <label className="kv-check"><input type="checkbox" checked={vc.chime} onChange={(e) => { setV({ chime: e.target.checked }); blur(e); }} />Âm báo trước khi đọc</label>
+        <p className="kv-diag">
+          Thiết bị này: <b>{voices.length}</b> giọng, <b>{viVoices.length}</b> tiếng Việt
+          {' · '}Đã đọc: <b>{voiceDiag.spoke}</b> lần
+          {voiceDiag.lastVoice && <> · Giọng vừa dùng: <b>{voiceDiag.lastVoice}</b></>}
+          {voiceDiag.lastError && <> · <span className="bad">Lỗi: {voiceDiag.lastError === 'not-allowed'
+            ? 'trình duyệt chặn (chạm vào màn hình 1 lần rồi thử lại)'
+            : voiceDiag.lastError === 'synthesis-failed' || voiceDiag.lastError === 'language-unavailable' || voiceDiag.lastError === 'voice-unavailable'
+              ? `${voiceDiag.lastError} — máy chưa có giọng đọc phù hợp`
+              : voiceDiag.lastError}</span></>}
+        </p>
+        {!voices.length && <p className="kv-warn"><Icon d={I.alert} size={16} />Trình duyệt trên thiết bị này không có giọng đọc nào. Trên điện thoại Android: cài "Dịch vụ nhận dạng & tổng hợp lời nói của Google" và tải dữ liệu giọng Tiếng Việt trong Cài đặt → Chuyển văn bản thành giọng nói. Trên iPhone: Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Việt.</p>}
+        {!!voices.length && !viVoices.length && <p className="kv-warn"><Icon d={I.alert} size={16} />Máy này chưa có giọng tiếng Việt — sẽ đọc bằng giọng khác (sai dấu). Cài gói ngôn ngữ Tiếng Việt (có Speech) trong Windows, hoặc dùng Edge để có giọng "Online".</p>}
+      </div>}
+    </div>}
+
     <div className="demo" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
       <button className="btn" disabled={!waitingAll.length} onClick={pickNow}><Icon d={I.scan} />Giả lập: quét người đợt này</button>
       <button className="btn" disabled={!earlyPool.length} onClick={() => scan(earlyPool[Math.floor(Math.random() * earlyPool.length)].code)}>Giả lập: quét người đến sớm</button>
@@ -155,9 +268,20 @@ export default function KitchenScreen({ toast }) {
       <button className="btn" style={{ marginLeft: 'auto' }} onClick={resetData}><Icon d={I.reset} />Đặt lại dữ liệu test</button>
     </div>
 
-    <h3 className="ksub">Các đợt phát hôm nay</h3>
+    <div className="ksubbar">
+      <h3 className="ksub">Các đợt phát hôm nay</h3>
+      <div className="seg" role="group" aria-label="Sắp xếp các đợt">
+        <button aria-pressed={mode === 'time'} onClick={() => changeMode('time')}><Icon d={I.clock} size={14} />Theo khung giờ</button>
+        <button aria-pressed={mode === 'flex'} onClick={() => changeMode('flex')}><Icon d={I.scan} size={14} />Linh động</button>
+      </div>
+    </div>
     <div className="kslots">
-      {slots.map((s) => {
+      {(mode === 'flex'
+        ? [...slots].sort((a, b) => {   // đợt vừa quét lên đầu, còn lại theo giờ
+            const ia = recent.indexOf(a.key), ib = recent.indexOf(b.key);
+            return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.t - b.t;
+          })
+        : slots).map((s) => {
         const isOpen = open === s.key && s.total > 0;
         const wait = s.list.filter((x) => !x.pickedAt).sort((a, b) => a.code.localeCompare(b.code));
         const got = s.list.filter((x) => x.pickedAt).sort((a, b) => b.pickedAt.localeCompare(a.pickedAt));
@@ -169,7 +293,8 @@ export default function KitchenScreen({ toast }) {
               {x.pickedAt && <span className="tag ok">{x.pickedAt}</span>}
             </span>
           </div>);
-        return <div key={s.key} className={'kslot ' + tone(s)}>
+        const isHit = hit?.key === s.key;
+        return <div key={s.key + (isHit ? '#' + hit.n : '')} id={'slot-' + s.key} className={'kslot ' + tone(s) + (isHit ? ' hit' : '')}>
           <button className="kslot-row" onClick={() => setOpen(isOpen ? null : s.key)} aria-expanded={isOpen} disabled={!s.total}>
             <div className="kslot-time"><b>{s.time}</b><small>{slotLabel(s)}</small></div>
             <div className="kslot-who"><div><b>{s.shiftName} · {fmtOt(s.ot)}</b><Timing t={s.timing} /></div>
@@ -187,6 +312,17 @@ export default function KitchenScreen({ toast }) {
         </div>;
       })}
     </div>
-    <div className="klegend"><Timing t="after" /> Ca Day, HC <Timing t="before" /> Ca Night · Bấm vào đợt để xem danh sách</div>
+    <div className="klegend"><Timing t="after" /> Ca Day, HC <Timing t="before" /> Ca Night · Bấm vào đợt để xem danh sách{mode === 'flex' && ' · Đợt vừa quét được đưa lên đầu'}</div>
+
+    {/* tải sẵn ảnh 2 món để khi quét ảnh hiện ngay, không phải chờ tải (trước đây nền tối hiện mà ảnh chưa kịp ra) */}
+    <div className="kpop-pre" aria-hidden="true"><FoodArt item={m.main} /><FoodArt item={m.banh} /></div>
+    {pop && <div key={pop.n} className={'kpop ' + (pop.choice === 'banh' ? 'banh' : 'main')} style={{ '--pop': POP_MS + 'ms' }} onClick={() => setPop(null)} role="status" aria-live="assertive">
+      <div className="kpop-card">
+        <div className="kpop-img"><FoodArt item={pop.choice === 'banh' ? m.banh : m.main} /></div>
+        <div className="kpop-kind">{pop.choice === 'banh' ? 'BÁNH MÌ + SỮA' : 'MÓN CHÍNH'}</div>
+        <div className="kpop-dish">{pop.choice === 'banh' ? m.banh.name : m.main.name}</div>
+        <div className="kpop-who">{pop.code}{pop.name ? ' · ' + pop.name : ''}</div>
+      </div>
+    </div>}
   </>;
 }
