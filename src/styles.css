@@ -787,6 +787,14 @@ body:has(.tlay.solo) #root>.topbar,main:has(.tlay.solo){width:100%;box-sizing:bo
 .khero-top h2{margin:0;font-size:clamp(20px,2.4vw,28px);font-weight:800}
 .kbadge{background:var(--brand);color:#fff;font-weight:700;font-size:13px;padding:4px 12px;border-radius:99px}
 .khero.soon .kbadge{background:var(--gold);color:var(--ink)}
+.khero-mini{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px;margin:10px 0 2px;font-weight:600;color:var(--muted)}
+.khero-mini b{color:var(--ink);font-size:18px;font-weight:800;margin-left:2px}
+.khero-mini .r b{color:var(--warn)}
+.khero-mini .kbar{flex:1 1 160px}
+.kslot.hit{animation:khit 1.6s ease}
+@keyframes khit{0%,40%{box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 45%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
+.ksubbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 8px}
+.ksubbar .ksub{margin:0}
 .khero-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 10px}
 .khero-nums b{display:block;font-size:clamp(34px,5vw,56px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .khero-nums b span{font-size:.45em;color:var(--muted)}
