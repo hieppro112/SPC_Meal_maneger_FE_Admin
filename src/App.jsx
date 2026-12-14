@@ -10,7 +10,7 @@ import Modal from './components/Modal';
 import { Icon, I } from './components/Icon';
 import APPLOGO from './assets/app-logo.png';
 import { keep2 } from './utils/text';
-import { routeFor, canSwitch, isMealManager } from './utils/route';
+import { routeFor, canSwitch, isMealManager, IT_SCREENS, pathFor, screenOf, canOpen } from './utils/route';
 
 /**
  * BẢN DEMO 1 TRANG CHUNG (dữ liệu hard-code, không gọi BE): quét thẻ → vào màn theo Group + Band (utils/route.js)
@@ -24,7 +24,20 @@ import { routeFor, canSwitch, isMealManager } from './utils/route';
 
 /** 3 màn của trang Meal Manager (thanh tab cố định, không đổi vị trí khi chuyển màn) */
 const IT_TABS = [['emp', 'Nhân viên', I.user], ['kitchen', 'Bếp', I.pot], ['admin', 'Thực đơn', I.menu]];
-const IT_SCREENS = IT_TABS.map(([v]) => v);
+
+/**
+ * Giữ đăng nhập khi tải lại trang (F5): lưu người đang đăng nhập trong sessionStorage của tab này.
+ * Đóng tab hoặc bấm Thoát là mất → máy dùng chung (tablet bếp) nhớ bấm Thoát khi xong.
+ */
+const USER_KEY = 'otmeal-user';
+const loadUser = () => { try { return JSON.parse(sessionStorage.getItem(USER_KEY)) || null; } catch { return null; } };
+const saveUser = (u) => (u ? sessionStorage.setItem(USER_KEY, JSON.stringify(u)) : sessionStorage.removeItem(USER_KEY));
+/** Màn hợp lệ cho người này từ đường dẫn hiện tại; link sai quyền / không nhận ra → màn mặc định của họ */
+const resolveScreen = (u, hash) => {
+  const s = screenOf(hash);
+  if (s && canOpen(u, s)) return s;
+  return u ? routeFor(u) : 'home';
+};
 
 const TOAST_ICON = { ok: I.check, bad: I.alert, undo: I.undo, clr: I.x };
 /* 1 toast: tự mất sau 3 giây (lỗi 4,5 giây), chạm để tắt ngay */
@@ -40,21 +53,45 @@ function Toast({ t, onDone }) {
 }
 
 export default function App() {
-  const [screen, setScreen] = useState('home');   // home | team | report | emp | kitchen | admin
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(loadUser);
+  const [screen, setScreen] = useState(() => resolveScreen(loadUser(), location.hash));   // home | team | report | emp | kitchen | admin
   const [modal, setModal] = useState(null);
   const [tsts, setTsts] = useState([]);           // toast góc trên phải: tối đa 3, tự mất
   const [slot, setSlot] = useState(null);         // chỗ trên thanh đầu trang để màn nhân viên / nhóm / báo cáo gắn thông tin vào
-  const [itTab, setItTab] = useState('admin');    // màn Meal Manager mở gần nhất → quay lại đúng màn đó
+  const [itTab, setItTab] = useState(() => (IT_SCREENS.includes(screen) ? screen : 'admin'));   // màn Meal Manager mở gần nhất → quay lại đúng màn đó
   const [slide, setSlide] = useState(null);       // hiệu ứng chuyển khu: 'l' (trượt từ phải vào) | 'r' (từ trái vào) | null
+
+  /* ---- đồng bộ màn hình ⇄ đường dẫn #/… ---- */
+  const replaceNext = useRef(true);   // lần ghi đầu (mở trang) và lúc đăng nhập / thoát: thay link, không tạo bước Back
+  useEffect(() => { saveUser(user); }, [user]);
+  useEffect(() => {
+    const want = '#' + pathFor(screen, user);
+    if (location.hash !== want) {
+      if (replaceNext.current) history.replaceState(null, '', want);
+      else history.pushState(null, '', want);
+    }
+    replaceNext.current = false;
+  }, [screen, user]);
+  useEffect(() => {   // Back / Forward hoặc tự sửa link
+    const onNav = () => {
+      const s = resolveScreen(user, location.hash);
+      setSlide(null);
+      if (IT_SCREENS.includes(s) && isMealManager(user)) setItTab(s);
+      setScreen(s);
+      if ('#' + pathFor(s, user) !== location.hash) history.replaceState(null, '', '#' + pathFor(s, user));   // link sai quyền → sửa lại link
+    };
+    window.addEventListener('popstate', onNav);
+    window.addEventListener('hashchange', onNav);
+    return () => { window.removeEventListener('popstate', onNav); window.removeEventListener('hashchange', onNav); };
+  }, [user]);
 
   const seq = useRef(0);
   const toast = useCallback((msg, tone) => setTsts((l) => [...l, { msg, tone, id: ++seq.current }].slice(-3)), []);
   const dropToast = useCallback((id) => setTsts((l) => l.filter((x) => x.id !== id)), []);
 
   const closeModal = useCallback(() => setModal(null), []);
-  const login = useCallback((emp) => { setUser(emp); setSlide(null); setItTab('admin'); setScreen(routeFor(emp)); }, []);
-  const exit = useCallback(() => { setScreen('home'); setUser(null); setModal(null); setSlide(null); }, []);
+  const login = useCallback((emp) => { replaceNext.current = true; setUser(emp); setSlide(null); setItTab('admin'); setScreen(routeFor(emp)); }, []);
+  const exit = useCallback(() => { replaceNext.current = true; setScreen('home'); setUser(null); setModal(null); setSlide(null); }, []);
   const switchUser = useCallback((code) => {
     api.login(code).then(login).catch((e) => toast(e.message, 'bad'));
   }, [login, toast]);
