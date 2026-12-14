@@ -10,7 +10,7 @@
  *  - Ngày luôn là chuỗi 'yyyy-mm-dd'
  *  - choice: 'main' (món chính) | 'banh' (bánh mì + sữa) | null (không đăng ký)
  */
-import { EMPLOYEES, EXTRA_CODES, ROLE_BY_GROUP, ADMIN_CODES, SHIFTS, DAYS, MENU_DAYS, MEAL_SLOTS, OT_OPTIONS, otHours, mealTime, slotOf, seed } from '../data/mockData';
+import { EMPLOYEES, EXTRA_CODES, ROLE_BY_GROUP, ADMIN_CODES, SHIFTS, DAYS, MENU_DAYS, MEAL_SLOTS, OT_OPTIONS, otHours, mealTime, slotOf, seed, DISHES, BANH } from '../data/mockData';
 import { addDays, keyOf, today, hhmm, ddmm } from '../utils/date';
 import { isManager } from '../utils/route';
 
@@ -52,18 +52,45 @@ function fresh() {
     '2111': ['23004', '23111', ...EXTRA_CODES.slice(0, 28)].map((code) => ({ code, addedAt: now })),
     '2205': ['23098', ...EXTRA_CODES.slice(0, 5)].map((code) => ({ code, addedAt: now })),
   };
-  return fillAll({ day: keyOf(today()), lastSaved: {}, ...seed(), members, filled: {} });
+  return withDishes(fillAll({ day: keyOf(today()), lastSaved: {}, ...seed(), members, filled: {} }));
+}
+
+/* KHO MÓN: IT khai báo món (tên + ảnh) 1 lần ở db.dishes, mỗi ngày chỉ chọn món từ kho.
+   db.menu[ngày].main/banh vẫn giữ bản sao món (kèm dishId) để các màn khác đọc như cũ.
+   Sửa món trong kho → cập nhật luôn mọi ngày đang dùng món đó. */
+const DISH_KEYS = ['name', 'kind', 'c1', 'c2', 'bg', 'img'];
+const dishCopy = (d) => ({ ...Object.fromEntries(DISH_KEYS.map((k) => [k, d[k] ?? null])), dishId: d.id });
+function defaultDishes() {
+  return [...DISHES.map((d, i) => ({ id: 'm' + (i + 1), type: 'main', ...d, img: null })), { id: 'b1', type: 'banh', ...BANH, img: null }];
+}
+/** Bảo đảm có kho món và mọi ngày trong thực đơn đều trỏ tới 1 món trong kho (dữ liệu cũ: khớp theo tên, không có thì thêm vào kho) */
+function withDishes(state) {
+  const dishes = state.dishes ? [...state.dishes] : defaultDishes();
+  const menu = {};
+  Object.entries(state.menu || {}).forEach(([date, day]) => {
+    const fix = (opt) => {
+      const it = day[opt];
+      if (!it) return it;
+      let d = (it.dishId && dishes.find((x) => x.id === it.dishId)) || dishes.find((x) => x.type === opt && x.name === it.name);
+      if (!d) { d = { id: 'u' + dishes.length + Date.now().toString(36), type: opt, ...it }; delete d.dishId; dishes.push(d); }
+      else if (it.img && !d.img && !it.dishId) d = Object.assign(d, { img: it.img });   // ảnh đã đổi riêng trước đây → đưa vào kho
+      return dishCopy(d);
+    };
+    menu[date] = { main: fix('main'), banh: fix('banh') };
+  });
+  return { ...state, dishes, menu };
 }
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY));
     if (saved) {
-      // qua ngày mới: làm mới thực đơn + suất hôm nay nhưng GIỮ danh sách nhóm + đăng ký các ngày tới
+      // qua ngày mới: suất hôm nay làm mới; GIỮ danh sách nhóm, đăng ký, kho món và món đã chọn cho các ngày còn trong 15 ngày
       if (saved.day !== keyOf(today())) {
         const s = seed();
-        return fillAll({ ...saved, day: keyOf(today()), menu: s.menu, picked: s.picked, regs: { ...s.regs, ...saved.regs } });
+        const keep = Object.fromEntries(Object.keys(s.menu).filter((k) => saved.menu?.[k]).map((k) => [k, saved.menu[k]]));
+        return withDishes(fillAll({ ...saved, day: keyOf(today()), menu: { ...s.menu, ...keep }, picked: s.picked, regs: { ...s.regs, ...saved.regs } }));
       }
-      return saved;
+      return withDishes(saved);
     }
   } catch { /* bỏ qua */ }
   return fresh();
@@ -251,6 +278,71 @@ export function updateMenuItem(date, opt, patch) {
   db = { ...db, menu: { ...db.menu, [date]: { ...db.menu[date], [opt]: { ...db.menu[date][opt], ...patch } } } };
   persist();
   return delay(db.menu[date][opt]);
+}
+
+/** Kho món: [{ id, type: 'main'|'banh', name, img, kind, c1, c2, bg }].  BE: GET /api/dishes */
+export function getDishes() {
+  return delay(db.dishes);
+}
+
+/**
+ * Thêm món (không có id) hoặc sửa món (có id) trong kho. Sửa → mọi ngày đang dùng món này cập nhật theo.
+ * BE: POST /api/dishes · PUT /api/dishes/{id}  (ảnh: upload multipart)
+ */
+export function saveDish(dish) {
+  const name = (dish.name || '').trim();
+  if (!name) return fail('INVALID', 'Chưa nhập tên món');
+  const dup = db.dishes.find((d) => d.type === (dish.type || 'main') && d.name.toLowerCase() === name.toLowerCase() && d.id !== dish.id);
+  if (dup) return fail('DUPLICATE', `Đã có món "${name}" trong kho`);
+  let saved;
+  if (dish.id) {
+    const old = db.dishes.find((d) => d.id === dish.id);
+    if (!old) return fail('NOT_FOUND', 'Không tìm thấy món');
+    saved = { ...old, ...dish, name };
+    const menu = Object.fromEntries(Object.entries(db.menu).map(([k, day]) => [k, {
+      main: day.main?.dishId === saved.id ? dishCopy(saved) : day.main,
+      banh: day.banh?.dishId === saved.id ? dishCopy(saved) : day.banh,
+    }]));
+    db = { ...db, dishes: db.dishes.map((d) => (d.id === saved.id ? saved : d)), menu };
+  } else {
+    const look = DISHES[db.dishes.length % DISHES.length];   // màu cho ảnh minh họa khi chưa có ảnh thật
+    saved = { kind: dish.type === 'banh' ? 'bread' : look.kind, c1: look.c1, c2: look.c2, bg: look.bg, img: null,
+      ...dish, name, type: dish.type || 'main', id: 'u' + Date.now().toString(36) };
+    db = { ...db, dishes: [...db.dishes, saved] };
+  }
+  persist();
+  return delay(saved);
+}
+
+/** Số ngày (từ hôm nay) đang dùng từng món: { [dishId]: n } */
+function dishUse() {
+  const tk = keyOf(today()), use = {};
+  Object.entries(db.menu).forEach(([k, day]) => {
+    if (k < tk) return;
+    ['main', 'banh'].forEach((o) => { const id = day[o]?.dishId; if (id) use[id] = (use[id] || 0) + 1; });
+  });
+  return use;
+}
+
+/** Xóa món khỏi kho — không cho xóa khi còn ngày đang dùng.  BE: DELETE /api/dishes/{id} */
+export function deleteDish(id) {
+  const n = dishUse()[id] || 0;
+  if (n) return fail('IN_USE', `Món đang được chọn cho ${n} ngày — đổi món các ngày đó trước khi xóa`);
+  db = { ...db, dishes: db.dishes.filter((d) => d.id !== id) };
+  persist();
+  return delay(true);
+}
+
+/** Chọn món trong kho cho 1 hoặc nhiều ngày.  BE: PUT /api/menu/{opt}  { dates, dishId } */
+export function setMenuDish(dates, opt, dishId) {
+  const d = db.dishes.find((x) => x.id === dishId);
+  if (!d) return fail('NOT_FOUND', 'Không tìm thấy món trong kho');
+  if (d.type !== opt) return fail('INVALID', 'Món không đúng loại');
+  const menu = { ...db.menu };
+  [].concat(dates).forEach((k) => { if (menu[k]) menu[k] = { ...menu[k], [opt]: dishCopy(d) }; });
+  db = { ...db, menu };
+  persist();
+  return delay(dishCopy(d));
 }
 
 /* ---------------- Báo cáo ---------------- */
