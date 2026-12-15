@@ -28,7 +28,7 @@ const LOCK_MSG = 'Hôm nay đã chốt, không thay đổi được';
  *  - Tiêu đề từng ngày: ảnh + tên món chính, số suất Chính/Bánh, số suất trống; bấm để xem ảnh món phóng to
  *  - Lưu ngay mỗi lần bấm; danh sách nhân viên giữ lại cho lần sau
  */
-export default function TeamScreen({ user, slot, onExit, ask, toast, onReport, onSwitch }) {
+export default function TeamScreen({ user, slot, onExit, ask, toast, onReport, onSwitch, onStats }) {
   const [menuDays, setMenuDays] = useState(null);
   const [team, setTeam] = useState(null);
   const [sel, setSel] = useState(null);             // ngày đang chọn (0..13) · null = mọi ngày làm
@@ -67,6 +67,14 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, onReport, o
     api.getMenuDays().then(setMenuDays);
     api.getTeam(user.code).then((t) => setTeam(sortTeam(t))).catch((e) => toast(e.message, 'bad'));
   }, [user.code, toast]);
+  /* số suất đã đăng ký nhưng không nhận trong 7 ngày qua → hiện trên nút "Thống kê nhóm" để quản lý biết sớm */
+  const [noShow7, setNoShow7] = useState(0);
+  const teamSize = team?.length || 0;
+  const hasStats = !!onStats;
+  useEffect(() => {
+    if (!hasStats) return;
+    api.getTeamStats(user.code, 7).then((s) => setNoShow7(s.people.reduce((a, p) => a + p.noShow, 0))).catch(() => {});
+  }, [user.code, teamSize, hasStats]);
   /* không tự focus ô MSNV (tablet sẽ bật bàn phím ảo che màn hình); máy quét vẫn thêm được nhân viên nhờ nghe phím nền */
   const addRef = useRef(null);
   useEffect(() => {
@@ -276,6 +284,10 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, onReport, o
         <div className={'sumchip hl ' + (totalMiss ? 'warn' : 'ok')} role="status"><span className="si"><Icon d={totalMiss ? I.alert : I.check} size={18} w={2.8} /></span><div><b>{totalMiss ? <><em>{totalMiss}</em> suất còn trống</> : 'Đã đủ suất'}</b><span>ngày làm · 13 ngày tới</span></div></div>
         {last && <div key={last} className="savedchip"><Icon d={I.check} size={14} w={3} />Đã lưu {last.split(' · ')[0]}</div>}
       </div>
+      {onStats && <button className={'btn ts-go' + (noShow7 ? ' alert' : '')} onClick={onStats}
+        title={noShow7 ? `${noShow7} suất đã đăng ký nhưng không nhận trong 7 ngày qua · xem chi tiết` : 'Tỉ lệ đăng ký, tỉ lệ nhận suất và ngày chưa đăng ký của từng nhân viên'}>
+        <Icon d={I.chart} size={18} w={2.6} />Thống kê nhóm
+        {noShow7 > 0 && <span className="ts-badge" aria-label={`${noShow7} suất không nhận trong 7 ngày qua`}><b>{noShow7}</b>suất không nhận</span>}</button>}
       {onReport && <button className="btn rpt-go" onClick={onReport}><Icon d={I.chart} size={18} w={2.6} />Báo cáo</button>}
       {/* IT / admin từ Band 5 trở lên: chuyển sang trang Meal Manager (Nhân viên / Bếp / Thực đơn) */}
       {onSwitch && <button className="btn ws-go" onClick={onSwitch}><Icon d={I.menu} size={18} w={2.6} />Meal Manager<Icon d={I.right} size={16} w={3} /></button>}

@@ -6,6 +6,7 @@ import KitchenScreen from './screens/KitchenScreen';
 import AdminScreen from './screens/AdminScreen';
 import TeamScreen from './screens/TeamScreen';
 import ReportScreen from './screens/ReportScreen';
+import TeamStatsScreen from './screens/TeamStatsScreen';
 import Modal from './components/Modal';
 import { Icon, I } from './components/Icon';
 import APPLOGO from './assets/app-logo.png';
@@ -107,7 +108,7 @@ export default function App() {
   const both = canSwitch(user);                                   // IT / admin Band 1–5: có cả 2 khu
   const inIT = isMealManager(user) && IT_SCREENS.includes(screen); // đang ở trang Meal Manager
   const canReport = both;
-  const withSlot = screen === 'emp' || screen === 'team' || screen === 'report';
+  const withSlot = screen === 'emp' || screen === 'team' || screen === 'report' || screen === 'teamStats';
   const anim = slide ? ' ws-in ' + slide : '';
 
   return <>
@@ -140,7 +141,9 @@ export default function App() {
       {screen === 'emp' && user && <EmpScreen user={user} slot={slot} onExit={exit} onSwitch={switchUser} ask={setModal} toast={toast} />}
       {/* nút Báo cáo: admin + IT quản lý · nút Meal Manager: chỉ IT quản lý */}
       {screen === 'team' && user && <TeamScreen user={user} slot={slot} onExit={exit} ask={setModal} toast={toast}
-        onReport={canReport ? () => { setSlide(null); setScreen('report'); } : null} onSwitch={both ? toIT : null} />}
+        onReport={canReport ? () => { setSlide(null); setScreen('report'); } : null} onSwitch={both ? toIT : null}
+        onStats={() => { setSlide(null); setScreen('teamStats'); }} />}
+      {screen === 'teamStats' && user && <TeamStatsScreen user={user} slot={slot} toast={toast} onBack={() => { setSlide(null); setScreen('team'); }} />}
       {screen === 'report' && canReport && <ReportScreen user={user} slot={slot} toast={toast} onBack={() => { setSlide(null); setScreen('team'); }} />}
       {screen === 'kitchen' && <KitchenScreen toast={toast} />}
       {screen === 'admin' && <AdminScreen toast={toast} ask={setModal} />}

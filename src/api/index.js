@@ -388,6 +388,73 @@ export function getReport(manager) {
   });
 }
 
+/* ---------------- Quản lý: tình hình nhóm ---------------- */
+
+/** Số giả ngẫu nhiên 0..1 cố định theo chuỗi (cùng người + cùng ngày → luôn ra cùng kết quả) */
+function rnd(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 10000) / 10000;
+}
+/**
+ * LỊCH SỬ MẪU 1 ngày đã qua của 1 người (bản demo chưa lưu lịch sử thật).
+ * Mỗi người có "thói quen" riêng: tỉ lệ đăng ký và tỉ lệ đến lấy khác nhau → có người hay bỏ suất / hay quên đăng ký.
+ * BE: lấy từ bảng đăng ký + bảng lượt quét nhận suất.
+ */
+function pastDay(code, date, works) {
+  // đa số đều đặn; khoảng 1/5 hay quên đăng ký, 1/5 hay bỏ suất
+  const regP = rnd(code + 'qr') < 0.2 ? 0.65 + rnd(code + 'r') * 0.15 : 0.9 + rnd(code + 'r') * 0.1;
+  const gotP = rnd(code + 'qg') < 0.2 ? 0.65 + rnd(code + 'g') * 0.15 : 0.92 + rnd(code + 'g') * 0.08;
+  const reg = rnd(code + date + 'a') < (works ? regP : 0.03);
+  if (!reg) return { choice: null, pickedAt: null };
+  const choice = rnd(code + date + 'c') < 0.2 + rnd(code + 'b') * 0.3 ? 'banh' : 'main';
+  const got = rnd(code + date + 'p') < gotP;
+  return { choice, pickedAt: got ? addMinStr('18:00', Math.floor(rnd(code + date + 't') * 70)) : null };
+}
+const addMinStr = (t, n) => { const m = Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) + n; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+
+/**
+ * Tình hình suất ăn của nhân viên trong nhóm (không gồm chính quản lý):
+ *  - past: `span` ngày đã qua (không gồm hôm nay) — ngày làm, đăng ký, đã nhận, bỏ suất (ĐK mà không lấy), không ĐK
+ *  - today: đăng ký / đã nhận hôm nay (đang phát)
+ *  - next: 13 ngày tới — ngày làm chưa đăng ký
+ * Trả về { span, days[], people[], generatedAt }
+ *  days[i]   = { date, working, reg, got, noShow, noReg }                      (span ngày đã qua, cũ → mới)
+ *  people[i] = { code, name, shift, working, reg, got, noShow, noReg, main, banh, cal[], today, next }
+ *    cal[i]  = { date, st: 'got' | 'noshow' | 'noreg' | 'off' | 'extra' (ĐK ngày nghỉ, đã lấy), choice, pickedAt }
+ * BE: GET /api/managers/{code}/team-stats?days=30
+ */
+export function getTeamStats(manager, span = 30) {
+  const t = today(), tk = keyOf(t);
+  const codes = (db.members[manager] || []).map((m) => m.code).filter((c) => c !== manager && EMPLOYEES[c]);
+  const past = Array.from({ length: span }, (_, i) => addDays(t, i - span));
+  const days = past.map((d) => ({ date: keyOf(d), working: 0, reg: 0, got: 0, noShow: 0, noReg: 0 }));
+  const people = codes.map((c) => {
+    const e = EMPLOYEES[c], s = SHIFTS[e.shift];
+    const p = { code: c, name: e.name, shift: { code: s.code, name: s.name }, working: 0, reg: 0, got: 0, noShow: 0, noReg: 0, main: 0, banh: 0, cal: [] };
+    past.forEach((d, i) => {
+      const date = keyOf(d), works = s.works(d), h = pastDay(c, date, works), day = days[i];
+      let st = 'off';
+      if (works) { p.working++; day.working++; }
+      if (h.choice) {
+        p.reg++; day.reg++; p[h.choice]++;
+        if (h.pickedAt) { p.got++; day.got++; st = works ? 'got' : 'extra'; } else { p.noShow++; day.noShow++; st = 'noshow'; }
+      } else if (works) { p.noReg++; day.noReg++; st = 'noreg'; }
+      p.cal.push({ date, st, choice: h.choice, pickedAt: h.pickedAt });
+    });
+    p.today = { isOff: !s.works(t), choice: db.regs[c]?.[tk] || null, pickedAt: db.picked[tk]?.[c] || null };
+    const next = { working: 0, reg: 0, miss: [] };
+    for (let n = 1; n < DAYS; n++) {
+      const d = addDays(t, n), k = keyOf(d), w = s.works(d), ch = db.regs[c]?.[k];
+      if (w) next.working++;
+      if (ch) next.reg++; else if (w) next.miss.push(k);
+    }
+    p.next = next;
+    return p;
+  });
+  return delay({ span, days, people, generatedAt: `${hhmm()} · ${ddmm(new Date())}` });
+}
+
 /* ---------------- tiện ích demo ---------------- */
 
 /** Đưa dữ liệu demo về ban đầu — chỉ có ở bản mock */
