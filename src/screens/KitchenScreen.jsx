@@ -25,12 +25,15 @@ const EARLY_WARN = 20;
 const Timing = ({ t }) => <span className={'ktiming ' + t}>{TIMING[t]}</span>;
 
 /**
- * Màn bếp: suất ăn hôm nay chia theo ĐỢT PHÁT (giờ ăn theo ca + số giờ OT).
- *  - Ca Day, HC ăn sau ca; ca Night ăn trước ca
- *  - Khung nổi bật: đợt đang phát (hoặc sắp phát) + đợt kế tiếp cần chuẩn bị
- *  - Quét thẻ là phát suất; báo ca/đợt/món, cảnh báo nếu đến sớm
+ * Màn bếp — 2 màn, chuyển bằng nút (máy quét thẻ chạy ở cả 2 màn):
+ *  1. Màn quét (mặc định): chỉ chờ quét thẻ → hình món phóng to + âm báo / giọng đọc + kết quả người vừa quét
+ *  2. Màn thống kê (bấm "Thống kê"): số suất, đợt đang phát / sắp phát, danh sách từng đợt
+ *     - Ca A1, B1 (làm ngày), HC ăn sau ca; ca A2, B2 (làm đêm) ăn trước ca
  */
+const VIEW_KEY = 'kitchen-view';
 export default function KitchenScreen({ toast }) {
+  const [view, setView] = useState(() => sessionStorage.getItem(VIEW_KEY) || 'scan');   // 'scan' | 'stats' (giữ khi F5)
+  const goView = (v) => { setView(v); sessionStorage.setItem(VIEW_KEY, v); window.scrollTo(0, 0); };
   const [data, setData] = useState(null);
   const [flash, setFlash] = useState(null);
   const [now, setNow] = useState(hhmm());
@@ -107,20 +110,47 @@ export default function KitchenScreen({ toast }) {
       const dish = r.choice === 'banh' ? 'Bánh mì + sữa' : data?.menu.main.name || 'Món chính';
       const where = r.mealTime && `${r.shiftName} · ${fmtOt(r.otHours)} · đợt ${r.mealTime}`;
       const early = r.mealTime ? toMin(r.mealTime) - toMin(hhmm()) : 0;
-      if (r.shift) {   // mở đợt của người vừa quét: hiện 2 cột Chưa nhận / Đã nhận
-        const key = r.shift + r.otHours;
+      if (r.group) {   // mở đợt của người vừa quét: hiện 2 cột Chưa nhận / Đã nhận
+        const key = r.group + r.otHours;
         setOpen(key); setHit((h) => ({ key, n: (h?.n || 0) + 1 }));
         setRecent((rs) => [key, ...rs.filter((k) => k !== key)]);
       }
-      if (r.result === 'not_registered') setFlash({ tone: 'bad', code, who, text: 'Không đăng ký suất hôm nay' });
-      else if (r.result === 'already') setFlash({ tone: 'warn', code, who, text: `Đã lấy lúc ${r.pickedAt} · ${where}` });
+      const n = (flash?.n || 0) + 1;   // đổi key → khung kết quả chạy lại hiệu ứng mỗi lần quét
+      const choice = r.choice === 'banh' ? 'banh' : 'main';
+      if (r.result === 'not_registered') setFlash({ n, tone: 'bad', code, who, text: 'Không đăng ký suất hôm nay' });
+      else if (r.result === 'already') setFlash({ n, tone: 'warn', code, who, choice, dish, text: `Đã lấy lúc ${r.pickedAt} · ${where}` });
       // được nhận phần (kể cả đến sớm) → luôn màu xanh, chỉ ghi chú thêm
-      else if (early > EARLY_WARN) setFlash({ tone: 'ok', code, who, dish, text: `${where} — đến sớm ${fmtDur(early)}`, picked: true });
-      else setFlash({ tone: 'ok', code, who, dish, text: where, picked: true });
+      else if (early > EARLY_WARN) setFlash({ n, tone: 'ok', code, who, choice, dish, text: `${where} — đến sớm ${fmtDur(early)}`, picked: true });
+      else setFlash({ n, tone: 'ok', code, who, choice, dish, text: where, picked: true });
       reload();
     } catch (e) { toast(e.message, 'bad'); }
   };
-  useScanner(scan);
+  useScanner(scan);   // khi ô quét không có con trỏ (vd. đang ở màn thống kê) vẫn nhận mã từ máy quét
+
+  /* ---- ô quét mã trên màn quét: luôn giữ con trỏ ---- */
+  const scanRef = useRef(null);
+  const [scanVal, setScanVal] = useState('');
+  const [scanFocus, setScanFocus] = useState(false);
+  const submitScan = (e) => {
+    e.preventDefault();
+    const c = scanVal.trim();
+    setScanVal('');
+    if (c.length >= 4) scan(c);
+  };
+  /** Rời ô quét → đưa con trỏ về lại, trừ khi đang chỉnh ô khác (cài đặt giọng đọc) */
+  const isField = (el) => !!el?.matches?.('input,select,textarea') && el !== scanRef.current;
+  const keepFocus = () => {
+    setScanFocus(false);
+    setTimeout(() => { if (!isField(document.activeElement)) scanRef.current?.focus({ preventScroll: true }); }, 0);
+  };
+  useEffect(() => {
+    if (view !== 'scan' || !data) return;
+    scanRef.current?.focus({ preventScroll: true });
+    const t = setInterval(() => {   // phòng trường hợp mất focus (chuyển tab, chạm ra ngoài…)
+      if (document.hasFocus() && !isField(document.activeElement) && document.activeElement !== scanRef.current) scanRef.current?.focus({ preventScroll: true });
+    }, 800);
+    return () => clearInterval(t);
+  }, [view, data]);
 
   /** Chỉ cho bản demo: xóa dữ liệu đã lưu trên trình duyệt, tạo lại dữ liệu mẫu */
   const resetData = async () => {
@@ -135,11 +165,11 @@ export default function KitchenScreen({ toast }) {
   const { items, menu: m } = data;
   const nowM = toMin(now);
   const slots = data.slots.map((s) => {
-    const list = items.filter((x) => x.shift === s.shift && x.otHours === s.ot);
+    const list = items.filter((x) => x.group === s.group && x.otHours === s.ot);
     const done = list.filter((x) => x.pickedAt).length;
     const t = toMin(s.time);
     const status = !list.length ? 'empty' : done === list.length ? 'done' : t - OPEN_BEFORE <= nowM ? 'open' : 'soon';
-    return { ...s, key: s.shift + s.ot, list, total: list.length, done, remain: list.length - done,
+    return { ...s, key: s.group + s.ot, list, total: list.length, done, remain: list.length - done,
       nMain: list.filter((x) => x.choice === 'main').length, nBanh: list.filter((x) => x.choice === 'banh').length, t, status };
   });
   const openSlots = slots.filter((s) => s.status === 'open');
@@ -168,58 +198,75 @@ export default function KitchenScreen({ toast }) {
     scan(src[Math.floor(Math.random() * src.length)].code);
   };
   const earlyPool = waitingAll.filter((x) => toMin(x.mealTime) - nowM > EARLY_WARN);
+  const stats = view === 'stats';
 
-  return <>
-    <div className="khead">
-      <div className="ktitle"><b>{WDL[d.getDay()]} {ddmm(d)}</b><span>Suất ăn tăng ca hôm nay</span></div>
+  /* ---- phần dùng chung 2 màn ---- */
+  const head = <div className="khead">
+    <div className="ktitle"><b>{WDL[d.getDay()]} {ddmm(d)}</b><span>{stats ? 'Thống kê suất ăn hôm nay' : 'Suất ăn tăng ca hôm nay'}</span></div>
+    <div className="khead-r">
+      {stats
+        ? <button className="btn xong" onClick={() => goView('scan')}><Icon d={I.left} size={18} w={3} />Về màn quét</button>
+        : <button className="btn kgo-stats" onClick={() => goView('stats')}><Icon d={I.chart} size={18} />Thống kê<em>{doneAll}/{items.length}</em></button>}
       <div className="kclock"><Icon d={I.clock} size={18} />{now}</div>
     </div>
+  </div>;
+  const demo = <div className="demo" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
+    <button className="btn" disabled={!waitingAll.length} onClick={pickNow}><Icon d={I.scan} />Giả lập: quét người đợt này</button>
+    <button className="btn" disabled={!earlyPool.length} onClick={() => scan(earlyPool[Math.floor(Math.random() * earlyPool.length)].code)}>Giả lập: quét người đến sớm</button>
+    <button className="btn" disabled={!doneAll} onClick={() => scan(items.find((x) => x.pickedAt).code)}>Giả lập: quét lại người đã lấy</button>
+    <button className="btn" onClick={() => scan('99990')}>Giả lập: quét người không đăng ký</button>
+    <button className="btn" style={{ marginLeft: 'auto' }} onClick={resetData}><Icon d={I.reset} />Đặt lại dữ liệu test</button>
+  </div>;
+  /* tải sẵn ảnh 2 món để khi quét ảnh hiện ngay + hình món phóng to (hiện ở cả 2 màn) */
+  const popLayer = <>
+    <div className="kpop-pre" aria-hidden="true"><FoodArt item={m.main} /><FoodArt item={m.banh} /></div>
+    {pop && <div key={pop.n} className={'kpop ' + (pop.choice === 'banh' ? 'banh' : 'main')} style={{ '--pop': POP_MS + 'ms' }} onClick={() => setPop(null)} role="status" aria-live="assertive">
+      <div className="kpop-card">
+        <div className="kpop-img"><FoodArt item={pop.choice === 'banh' ? m.banh : m.main} /></div>
+        <div className="kpop-kind">{pop.choice === 'banh' ? 'BÁNH MÌ + SỮA' : 'MÓN CHÍNH'}</div>
+        <div className="kpop-dish">{pop.choice === 'banh' ? m.banh.name : m.main.name}</div>
+        <div className="kpop-who">{pop.code}{pop.name ? ' · ' + pop.name : ''}</div>
+      </div>
+    </div>}
+  </>;
 
-    <div className="kstats2">
-      <div className="kst total">
-        <span className="kst-ic"><Icon d={I.pot} size={30} /></span>
-        <div><b>{items.length}</b><small>Tổng suất hôm nay</small></div>
-      </div>
-      <div className="kst main">
-        <span className="kst-img"><FoodArt item={m.main} /></span>
-        <div><b>{nMain}</b><small>Món chính</small><em>{m.main.name}</em></div>
-      </div>
-      <div className="kst banh">
-        <span className="kst-img"><FoodArt item={m.banh} /></span>
-        <div><b>{items.length - nMain}</b><small>Bánh mì + sữa</small><em>{m.banh.name}</em></div>
-      </div>
-      <div className="kst done">
-        <span className="kst-ic"><Icon d={I.check} size={30} w={3} /></span>
-        <div><b>{doneAll}<span>/{items.length}</span></b><small>Đã phát · còn {items.length - doneAll}</small>
-          <div className="kbar sm"><i style={{ width: (items.length ? (doneAll / items.length) * 100 : 0) + '%' }} /></div></div>
-      </div>
-    </div>
+  /* ================= 1. MÀN QUÉT ================= */
+  if (!stats) return <>
+    {head}
+    {/* ô quét mã: luôn giữ con trỏ ở đây (inputMode none → tablet không bật bàn phím ảo) */}
+    <form className={'kscan' + (scanFocus ? ' on' : '')} onSubmit={submitScan} onClick={() => scanRef.current?.focus()}>
+      <span className="kscan-ic"><Icon d={I.scan} size={30} /></span>
+      <label className="kscan-f">
+        <small>{scanFocus ? 'Sẵn sàng · quét thẻ nhân viên' : 'Bấm vào đây để quét thẻ'}</small>
+        <input ref={scanRef} value={scanVal} onChange={(e) => setScanVal(e.target.value.replace(/\s/g, ''))}
+          onFocus={() => setScanFocus(true)} onBlur={keepFocus} inputMode="none" autoComplete="off" spellCheck="false"
+          placeholder="Quét thẻ hoặc gõ MSNV rồi Enter" aria-label="Quét mã thẻ nhân viên" />
+      </label>
+      <span className={'kscan-dot' + (scanFocus ? ' on' : '')}>{scanFocus ? 'Đang chờ quét' : 'Chưa sẵn sàng'}</span>
+    </form>
 
-    {hero && <section className={'khero' + (hero === cur ? '' : ' soon')}>
-      <div className="khero-top">
-        <span className="kbadge">{hero === cur ? 'Đang phát' : `Sắp phát · ${fmtDur(hero.t - nowM)} nữa`}</span>
-        <h2>Đợt {hero.time} · {hero.shiftName} · {fmtOt(hero.ot)}</h2>
-        <Timing t={hero.timing} />
-      </div>
-      <div className="khero-mini">
-        <span>{m.main.name} <b>{hero.nMain}</b></span>
-        <span>Bánh mì + sữa <b>{hero.nBanh}</b></span>
-        <span>Đã phát <b>{hero.done}/{hero.total}</b></span>
-        <span className="r">Còn <b>{hero.remain}</b></span>
-        <div className="kbar sm"><i style={{ width: (hero.total ? (hero.done / hero.total) * 100 : 0) + '%' }} /></div>
-      </div>
-      {next
-        ? <div className="khero-next"><Icon d={I.pot} size={18} />Chuẩn bị đợt kế: <b>{next.time} · {next.shiftName} {fmtOt(next.ot)}</b> — {next.nMain} {m.main.name} · {next.nBanh} bánh mì ({fmtDur(next.t - nowM)} nữa)</div>
-        : <div className="khero-next"><Icon d={I.check} size={18} />Đây là đợt cuối có đăng ký hôm nay</div>}
-    </section>}
-    {!hero && <div className="flash idle2"><Icon d={I.check} size={24} />Đã phát hết các đợt hôm nay</div>}
-
+    {/* kết quả: MÓN ĂN là chính (to, ở trên) · người nhận ghi nhỏ bên dưới */}
     {flash
-      ? <div className={'flash kflash ' + flash.tone}>
-          <Icon d={flash.tone === 'ok' ? I.check : I.alert} size={28} w={2.6} />
-          <div><b>{flash.who}</b>{flash.dish && <span className="kdish">{flash.dish}</span>}<small>{flash.text}</small></div>
-        </div>
-      : <div className="flash idle2"><Icon d={I.scan} size={24} />Quét thẻ nhân viên khi phát suất ăn</div>}
+      ? <section key={flash.n} className={'kres ' + flash.tone + (flash.choice ? ' ' + flash.choice : '')}>
+          {flash.choice
+            ? <div className="kres-img"><FoodArt item={flash.choice === 'banh' ? m.banh : m.main} /></div>
+            : <div className="kres-img none"><Icon d={I.alert} size={72} w={2.2} /></div>}
+          <div className="kres-body">
+            <span className="kres-tag"><Icon d={flash.tone === 'ok' ? I.check : I.alert} size={18} w={3} />
+              {flash.tone === 'ok' ? 'Phát suất' : flash.tone === 'warn' ? 'Đã nhận rồi · không phát thêm' : 'Không phát suất'}</span>
+            <b className="kres-kind">{flash.choice ? (flash.choice === 'banh' ? 'BÁNH MÌ + SỮA' : 'MÓN CHÍNH') : 'KHÔNG CÓ SUẤT'}</b>
+            {flash.choice && <span className="kres-dish">{flash.choice === 'banh' ? m.banh.name : m.main.name}</span>}
+            <div className="kres-who"><Icon d={I.user} size={18} /><b>{flash.who}</b><span>{flash.text}</span></div>
+          </div>
+        </section>
+      : <section className="kres idle">
+          <div className="kres-two">
+            <div className="kres-opt main"><div className="kres-img"><FoodArt item={m.main} /></div><b>MÓN CHÍNH</b><span>{m.main.name}</span></div>
+            <div className="kres-opt banh"><div className="kres-img"><FoodArt item={m.banh} /></div><b>BÁNH MÌ + SỮA</b><span>{m.banh.name}</span></div>
+          </div>
+          <p className="kres-hint">Quét thẻ → món người đó đăng ký hiện to ở đây</p>
+        </section>}
+    {hero && <div className="kwait-call"><Icon d={I.clock} size={16} />{hero === cur ? 'Đang phát' : 'Sắp phát'} đợt <b>{hero.time}</b> · {hero.shiftName} · {fmtOt(hero.ot)}</div>}
 
     {voiceSupported && <div className={'kvoice' + (vOpen ? ' open' : '')}>
       <div className="kvoice-bar">
@@ -260,13 +307,54 @@ export default function KitchenScreen({ toast }) {
       </div>}
     </div>}
 
-    <div className="demo" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
-      <button className="btn" disabled={!waitingAll.length} onClick={pickNow}><Icon d={I.scan} />Giả lập: quét người đợt này</button>
-      <button className="btn" disabled={!earlyPool.length} onClick={() => scan(earlyPool[Math.floor(Math.random() * earlyPool.length)].code)}>Giả lập: quét người đến sớm</button>
-      <button className="btn" disabled={!doneAll} onClick={() => scan(items.find((x) => x.pickedAt).code)}>Giả lập: quét lại người đã lấy</button>
-      <button className="btn" onClick={() => scan('99990')}>Giả lập: quét người không đăng ký</button>
-      <button className="btn" style={{ marginLeft: 'auto' }} onClick={resetData}><Icon d={I.reset} />Đặt lại dữ liệu test</button>
+    {demo}
+    {popLayer}
+  </>;
+
+  /* ================= 2. MÀN THỐNG KÊ ================= */
+  return <>
+    {head}
+
+    <div className="kstats2">
+      <div className="kst total">
+        <span className="kst-ic"><Icon d={I.pot} size={30} /></span>
+        <div><b>{items.length}</b><small>Tổng suất hôm nay</small></div>
+      </div>
+      <div className="kst main">
+        <span className="kst-img"><FoodArt item={m.main} /></span>
+        <div><b>{nMain}</b><small>Món chính</small><em>{m.main.name}</em></div>
+      </div>
+      <div className="kst banh">
+        <span className="kst-img"><FoodArt item={m.banh} /></span>
+        <div><b>{items.length - nMain}</b><small>Bánh mì + sữa</small><em>{m.banh.name}</em></div>
+      </div>
+      <div className="kst done">
+        <span className="kst-ic"><Icon d={I.check} size={30} w={3} /></span>
+        <div><b>{doneAll}<span>/{items.length}</span></b><small>Đã phát · còn {items.length - doneAll}</small>
+          <div className="kbar sm"><i style={{ width: (items.length ? (doneAll / items.length) * 100 : 0) + '%' }} /></div></div>
+      </div>
     </div>
+
+    {hero && <section className={'khero' + (hero === cur ? '' : ' soon')}>
+      <div className="khero-top">
+        <span className="kbadge">{hero === cur ? 'Đang phát' : `Sắp phát · ${fmtDur(hero.t - nowM)} nữa`}</span>
+        <h2>Đợt {hero.time} · {hero.shiftName} · {fmtOt(hero.ot)}</h2>
+        <Timing t={hero.timing} />
+      </div>
+      <div className="khero-mini">
+        <span>{m.main.name} <b>{hero.nMain}</b></span>
+        <span>Bánh mì + sữa <b>{hero.nBanh}</b></span>
+        <span>Đã phát <b>{hero.done}/{hero.total}</b></span>
+        <span className="r">Còn <b>{hero.remain}</b></span>
+        <div className="kbar sm"><i style={{ width: (hero.total ? (hero.done / hero.total) * 100 : 0) + '%' }} /></div>
+      </div>
+      {next
+        ? <div className="khero-next"><Icon d={I.pot} size={18} />Chuẩn bị đợt kế: <b>{next.time} · {next.shiftName} {fmtOt(next.ot)}</b> — {next.nMain} {m.main.name} · {next.nBanh} bánh mì ({fmtDur(next.t - nowM)} nữa)</div>
+        : <div className="khero-next"><Icon d={I.check} size={18} />Đây là đợt cuối có đăng ký hôm nay</div>}
+    </section>}
+    {!hero && <div className="flash idle2"><Icon d={I.check} size={24} />Đã phát hết các đợt hôm nay</div>}
+
+    {demo}
 
     <div className="ksubbar">
       <h3 className="ksub">Các đợt phát hôm nay</h3>
@@ -289,6 +377,7 @@ export default function KitchenScreen({ toast }) {
           <div className={'krow' + (flash?.picked && flash.code === x.code ? ' new' : '')}>
             <span className="code">{x.code}</span><span className="nm">{x.name}</span>
             <span className="tags">
+              {x.group !== 'HC' && <span className="tag sh">{x.shift}</span>}
               <span className={'tag' + (x.choice === 'banh' ? ' banh' : '')}>{x.choice === 'banh' ? 'Bánh mì' : m.main.name}</span>
               {x.pickedAt && <span className="tag ok">{x.pickedAt}</span>}
             </span>
@@ -312,17 +401,8 @@ export default function KitchenScreen({ toast }) {
         </div>;
       })}
     </div>
-    <div className="klegend"><Timing t="after" /> Ca Day, HC <Timing t="before" /> Ca Night · Bấm vào đợt để xem danh sách{mode === 'flex' && ' · Đợt vừa quét được đưa lên đầu'}</div>
+    <div className="klegend"><Timing t="after" /> Ca A1, B1 (làm ngày), HC <Timing t="before" /> Ca A2, B2 (làm đêm) · Bấm vào đợt để xem danh sách{mode === 'flex' && ' · Đợt vừa quét được đưa lên đầu'}</div>
 
-    {/* tải sẵn ảnh 2 món để khi quét ảnh hiện ngay, không phải chờ tải (trước đây nền tối hiện mà ảnh chưa kịp ra) */}
-    <div className="kpop-pre" aria-hidden="true"><FoodArt item={m.main} /><FoodArt item={m.banh} /></div>
-    {pop && <div key={pop.n} className={'kpop ' + (pop.choice === 'banh' ? 'banh' : 'main')} style={{ '--pop': POP_MS + 'ms' }} onClick={() => setPop(null)} role="status" aria-live="assertive">
-      <div className="kpop-card">
-        <div className="kpop-img"><FoodArt item={pop.choice === 'banh' ? m.banh : m.main} /></div>
-        <div className="kpop-kind">{pop.choice === 'banh' ? 'BÁNH MÌ + SỮA' : 'MÓN CHÍNH'}</div>
-        <div className="kpop-dish">{pop.choice === 'banh' ? m.banh.name : m.main.name}</div>
-        <div className="kpop-who">{pop.code}{pop.name ? ' · ' + pop.name : ''}</div>
-      </div>
-    </div>}
+    {popLayer}
   </>;
 }

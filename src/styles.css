@@ -148,6 +148,7 @@ padding-top:calc(var(--pad) + 6px)!important;border-radius:16px;overflow:hidden;
 .krow .tag{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--panel);white-space:nowrap}
 .krow .tag.banh{background:var(--brand-bg);color:var(--brand)}
 .krow .tags{display:flex;gap:6px}
+.krow .tag.sh{background:var(--ink);color:#fff;min-width:34px;text-align:center}
 /* màn nhân viên: thanh đầu trang (nền trắng, sọc navy/vàng) */
 .topbar.emp .wrap{flex-wrap:nowrap;padding-block:8px;gap:12px}
 .topbar.emp .brand{margin-right:0}
@@ -887,6 +888,58 @@ body:has(.tlay.solo) #root>.topbar,main:has(.tlay.solo){width:100%;box-sizing:bo
 .kflash>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
 .kflash small{flex-basis:100%;font-size:15px;font-weight:600;opacity:.9}
 .kdish{background:rgb(255 255 255/.7);padding:2px 10px;border-radius:99px;font-size:16px}
+/* bếp · 2 màn: nút chuyển */
+.khead-r{display:flex;align-items:center;gap:10px}
+.kgo-stats em{font-style:normal;font-size:13px;font-weight:800;background:var(--brand-bg);color:var(--brand);padding:1px 8px;border-radius:99px;margin-left:2px;font-variant-numeric:tabular-nums}
+/* bếp · màn quét: ô quét mã (luôn focus) */
+.kscan{display:flex;align-items:center;gap:14px;background:var(--card);border:2.5px solid var(--line);border-radius:18px;padding:10px 16px;margin-bottom:14px;cursor:text;transition:border-color .2s,box-shadow .2s}
+.kscan.on{border-color:var(--brand);box-shadow:0 0 0 5px color-mix(in srgb,var(--brand) 16%,transparent)}
+.kscan-ic{width:54px;height:54px;flex:none;border-radius:14px;display:grid;place-items:center;background:var(--brand-bg);color:var(--brand)}
+.kscan.on .kscan-ic{animation:kwaitpulse 2s ease-in-out infinite}
+.kscan-f{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.kscan-f small{font-size:13px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.kscan.on .kscan-f small{color:var(--brand)}
+.kscan-f input{border:0;outline:0;background:transparent;font:inherit;font-size:clamp(22px,2.6vw,32px);font-weight:800;letter-spacing:.06em;color:var(--ink);padding:0;width:100%;caret-color:var(--brand)}
+.kscan-f input::placeholder{color:#a3adc2;font-weight:600;letter-spacing:0;font-size:.62em}
+.kscan-dot{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:14px;font-weight:800;color:var(--warn);background:var(--warn-bg);padding:6px 12px;border-radius:99px}
+.kscan-dot::before{content:'';width:10px;height:10px;border-radius:50%;background:currentColor}
+.kscan-dot.on{color:var(--ok);background:var(--ok-bg)}
+.kscan-dot.on::before{animation:kdot 1.2s ease-in-out infinite}
+@keyframes kdot{50%{opacity:.25}}
+@keyframes kwaitpulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--brand) 30%,transparent)}50%{box-shadow:0 0 0 10px transparent}}
+/* bếp · màn quét: kết quả — món ăn to ở trên, người nhận nhỏ ở dưới */
+.kres{--c:var(--brand);--bg:var(--card);display:flex;align-items:stretch;gap:clamp(16px,2.4vw,32px);min-height:clamp(240px,42vh,460px);
+  border:3px solid var(--c);border-radius:24px;background:var(--bg);padding:clamp(14px,2vw,24px);margin-bottom:10px;animation:kresin .35s ease-out}
+.kres.ok.main{--c:#e8620c;--bg:#fff3eb}.kres.ok.banh{--c:var(--gold);--bg:var(--gold-bg)}
+.kres.warn{--c:var(--warn);--bg:var(--warn-bg)}.kres.bad{--c:var(--bad);--bg:var(--bad-bg)}
+@keyframes kresin{from{transform:scale(.98);opacity:.4}to{transform:none;opacity:1}}
+.kres-img{flex:0 0 clamp(240px,42%,620px);border-radius:18px;overflow:hidden;box-shadow:0 8px 24px rgb(0 0 0/.16);background:#fff}
+.kres-img .foodimg{width:100%;height:100%;aspect-ratio:auto;object-fit:cover}
+.kres-img.none{display:grid;place-items:center;color:var(--c);background:#fff;box-shadow:none;border:2px dashed color-mix(in srgb,var(--c) 40%,transparent)}
+.kres.warn .kres-img{filter:grayscale(.55);opacity:.8}
+.kres-body{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.kres-tag{align-self:flex-start;display:flex;align-items:center;gap:6px;font-size:clamp(14px,1.4vw,17px);font-weight:800;color:#fff;background:var(--c);padding:5px 14px;border-radius:99px}
+.kres.ok.banh .kres-tag{color:var(--ink)}
+.kres.ok .kres-tag{background:var(--ok);color:#fff}
+.kres-kind{font-size:clamp(40px,6.4vw,84px);font-weight:900;line-height:1;letter-spacing:.01em;color:var(--c);margin-top:6px}
+.kres.ok.banh .kres-kind{color:var(--gold-ink)}
+.kres-dish{font-size:clamp(20px,2.4vw,30px);font-weight:800;color:var(--ink)}
+.kres-who{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:auto;padding-top:14px;border-top:1px solid color-mix(in srgb,var(--c) 25%,transparent);color:var(--muted);font-size:clamp(14px,1.4vw,17px);font-weight:600}
+.kres-who b{color:var(--ink);font-size:clamp(16px,1.6vw,20px);font-weight:800}
+.kres.bad .kres-who span,.kres.warn .kres-who span{color:var(--c);font-weight:700}
+/* chưa quét: 2 món hôm nay */
+.kres.idle{--c:var(--line);flex-direction:column;border-style:dashed;border-width:2.5px}
+.kres-two{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,2vw,24px)}
+.kres-opt{display:flex;flex-direction:column;gap:4px;min-width:0}
+.kres-opt .kres-img{flex:1;min-height:140px;max-height:34vh}
+.kres-opt b{margin-top:8px;font-size:clamp(20px,2.4vw,30px);font-weight:900;color:#e8620c}
+.kres-opt.banh b{color:var(--gold-ink)}
+.kres-opt span{font-size:clamp(15px,1.6vw,19px);font-weight:700;color:var(--muted)}
+.kres-hint{margin:12px 0 0;text-align:center;font-weight:700;color:var(--muted)}
+.kwait-call{display:flex;align-items:center;justify-content:flex-end;gap:6px;font-weight:600;color:var(--muted);font-size:14px;margin:0 4px 14px}
+.kwait-call b{color:var(--ink)}
+@media(max-width:720px){.kres{flex-direction:column}.kres-img{flex-basis:auto;aspect-ratio:10/7}.kres-opt .kres-img{aspect-ratio:auto}}
+@media(prefers-reduced-motion:reduce){.kscan.on .kscan-ic,.kscan-dot.on::before,.kres{animation:none}}
 .ksub{margin:6px 0 8px;font-size:17px}
 .kslots{display:flex;flex-direction:column;gap:8px}
 .kslot{border:1.5px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
