@@ -10,7 +10,7 @@
  *  - Ngày luôn là chuỗi 'yyyy-mm-dd'
  *  - choice: 'main' (món chính) | 'banh' (bánh mì + sữa) | null (không đăng ký)
  */
-import { EMPLOYEES, EXTRA_CODES, ROLE_BY_GROUP, ADMIN_CODES, SHIFTS, DAYS, MENU_DAYS, MEAL_SLOTS, OT_OPTIONS, otHours, mealTime, slotOf, seed, DISHES, BANH } from '../data/mockData';
+import { EMPLOYEES, EXTRA_CODES, ROLE_BY_GROUP, ADMIN_CODES, SHIFTS, DAYS, MENU_DAYS, MEAL_SLOTS, SHIFT_GROUPS, otOptions, otHours, mealTime, slotOf, seed, DISHES, BANH } from '../data/mockData';
 import { addDays, keyOf, today, hhmm, ddmm } from '../utils/date';
 import { isManager } from '../utils/route';
 
@@ -235,7 +235,8 @@ export function saveRegistrations(manager, changes) {
 function mealInfo(code, d) {
   const p = EMPLOYEES[code], shift = SHIFTS[p?.shift] ? p.shift : 'HC', ot = otHours(code, d, shift);
   const slot = slotOf(shift, ot);
-  return { shift, shiftName: SHIFTS[shift].name, otHours: ot, mealTime: slot?.time || mealTime(shift, ot), timing: slot?.timing || 'after' };
+  // shift: ca thật (A1/B1/A2/B2/HC) · group: nhóm giờ ăn (DAY = A1, B1 · NIGHT = A2, B2 · HC) — màn bếp gom đợt theo group
+  return { shift, group: SHIFTS[shift].group, shiftName: SHIFTS[shift].name, otHours: ot, mealTime: slot?.time || mealTime(shift, ot), timing: slot?.timing || 'after' };
 }
 
 /** Danh sách suất hôm nay + trạng thái đã lấy.  BE: GET /api/kitchen/today */
@@ -245,7 +246,7 @@ export function getKitchenToday() {
     code: c, name: EMPLOYEES[c].name, choice: db.regs[c][date],
     ...mealInfo(c, d), pickedAt: picked[c] || null,
   }));
-  const slots = MEAL_SLOTS.map((s) => ({ ...s, shiftName: SHIFTS[s.shift].name }));
+  const slots = MEAL_SLOTS.map((s) => ({ ...s, shiftName: SHIFT_GROUPS[s.group].name }));
   return delay({ date, menu: db.menu[date], slots, items });
 }
 
@@ -378,7 +379,7 @@ export function getReport(manager) {
     const choice = db.regs[c]?.[tk];
     if (!choice) return;
     const e = EMPLOYEES[c], ot = otHours(c, t, e.shift);
-    const slot = (OT_OPTIONS[e.shift] || OT_OPTIONS.HC).indexOf(ot) > 0 ? '19:00' : '18:00';
+    const slot = otOptions(e.shift).indexOf(ot) > 0 ? '19:00' : '18:00';
     people.push({ code: c, name: e.name, shift: e.shift, slot, choice, pickedAt: db.picked[tk]?.[c] || null });
   });
   return delay({

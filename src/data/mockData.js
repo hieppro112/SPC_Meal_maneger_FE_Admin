@@ -15,26 +15,41 @@ const addMin = (t, n) => {
 const ANCHOR = new Date(2026, 11, 1);
 export const dayIdx = (d) => Math.round((d - ANCHOR) / 864e5);
 
+/**
+ * Ca làm việc: HC (hành chính) · A1, B1 = làm NGÀY · A2, B2 = làm ĐÊM.
+ * group: nhóm giờ ăn — DAY (A1, B1) | NIGHT (A2, B2) | HC. Ca cùng nhóm ăn cùng đợt.
+ * works: lịch làm mẫu (4 làm – 2 nghỉ, mỗi ca lệch nhau) — sau này lấy từ lịch ca thật.
+ */
 export const SHIFTS = {
-  HC: { code: 'HC', name: 'Ca HC', desc: 'Làm T2–T7', works: (d) => d.getDay() !== 0 },
-  DAY: { code: 'DAY', name: 'Ca Day', desc: 'Làm 4 nghỉ 2', works: (d) => mod(dayIdx(d), 6) < 4 },
-  NIGHT: { code: 'NIGHT', name: 'Ca Night', desc: 'Làm 4 nghỉ 2', works: (d) => mod(dayIdx(d) + 3, 6) < 4 },
+  HC: { code: 'HC', name: 'Ca HC', group: 'HC', desc: 'Hành chính · làm T2–T7', works: (d) => d.getDay() !== 0 },
+  A1: { code: 'A1', name: 'Ca A1', group: 'DAY', desc: 'Làm ngày · 4 làm 2 nghỉ', works: (d) => mod(dayIdx(d), 6) < 4 },
+  B1: { code: 'B1', name: 'Ca B1', group: 'DAY', desc: 'Làm ngày · 4 làm 2 nghỉ', works: (d) => mod(dayIdx(d) + 2, 6) < 4 },
+  A2: { code: 'A2', name: 'Ca A2', group: 'NIGHT', desc: 'Làm đêm · 4 làm 2 nghỉ', works: (d) => mod(dayIdx(d) + 3, 6) < 4 },
+  B2: { code: 'B2', name: 'Ca B2', group: 'NIGHT', desc: 'Làm đêm · 4 làm 2 nghỉ', works: (d) => mod(dayIdx(d) + 5, 6) < 4 },
 };
+/** Nhóm giờ ăn: tên hiện ở màn bếp */
+export const SHIFT_GROUPS = {
+  DAY: { name: 'Ca A1, B1', desc: 'Làm ngày' },
+  NIGHT: { name: 'Ca A2, B2', desc: 'Làm đêm' },
+  HC: { name: 'Ca HC', desc: 'Hành chính' },
+};
+/** Ca (A1/B1/A2/B2/HC) hoặc nhóm (DAY/NIGHT/HC) → nhóm giờ ăn */
+export const groupOf = (shift) => SHIFTS[shift]?.group || (SHIFT_GROUPS[shift] ? shift : 'HC');
 
 /**
- * Giờ ăn theo ca + số giờ OT (theo quy định bếp):
- *  - Ca Day, HC: ăn SAU ca     - Ca Night: ăn TRƯỚC ca
+ * Giờ ăn theo nhóm ca + số giờ OT (theo quy định bếp):
+ *  - Ca A1, B1 (làm ngày), HC: ăn SAU ca     - Ca A2, B2 (làm đêm): ăn TRƯỚC ca
  * Mỗi dòng là một "đợt phát" ở màn bếp.
  */
 export const MEAL_SLOTS = [
-  { shift: 'DAY', ot: 1.25, time: '16:50', timing: 'after' },
-  { shift: 'DAY', ot: 2.25, time: '17:50', timing: 'after' },
-  { shift: 'HC', ot: 1, time: '18:00', timing: 'after' },
-  { shift: 'NIGHT', ot: 2.25, time: '18:10', timing: 'before' },
-  { shift: 'HC', ot: 2, time: '19:00', timing: 'after' },
-  { shift: 'NIGHT', ot: 1.25, time: '19:10', timing: 'before' },
+  { group: 'DAY', ot: 1.25, time: '16:50', timing: 'after' },
+  { group: 'DAY', ot: 2.25, time: '17:50', timing: 'after' },
+  { group: 'HC', ot: 1, time: '18:00', timing: 'after' },
+  { group: 'NIGHT', ot: 2.25, time: '18:10', timing: 'before' },
+  { group: 'HC', ot: 2, time: '19:00', timing: 'after' },
+  { group: 'NIGHT', ot: 1.25, time: '19:10', timing: 'before' },
 ];
-export const slotOf = (shift, ot) => MEAL_SLOTS.find((s) => s.shift === shift && s.ot === ot) || null;
+export const slotOf = (shift, ot) => MEAL_SLOTS.find((s) => s.group === groupOf(shift) && s.ot === ot) || null;
 
 /**
  * Nhân viên mẫu (giống cột của bảng DATASPC): group = cột Group, band = cột Bnd.
@@ -44,9 +59,9 @@ export const EMPLOYEES = {
   '23098': { name: 'Nguyễn Văn An', title: 'IT staff', band: 'Band7', group: 'PE IT', dept: 'KCommon/PE IT', date: '06-Apr-26', shift: 'HC' },
   '2205': { name: 'Lê Hoàng Quân', title: 'IT Manager', band: 'Band4', group: 'EM', dept: 'KCommon/EM', date: '12-May-24', shift: 'HC' },
   '2111': { name: 'Phạm Thanh Tùng', title: 'Supervisor', band: 'Band4', group: 'KM Assy', dept: 'Production/Assembly', date: '10-Feb-26', shift: 'HC' },
-  '23004': { name: 'Trần Thị Bình', title: 'Operator', band: 'Band7', group: 'KM Assy', dept: 'Production/Assembly', date: '15-Jan-27', shift: 'DAY' },
+  '23004': { name: 'Trần Thị Bình', title: 'Operator', band: 'Band7', group: 'KM Assy', dept: 'Production/Assembly', date: '15-Jan-27', shift: 'A1' },
   '22847': { name: 'Tổ bếp', title: 'Kitchen staff', band: 'Band7', group: 'Cook', dept: 'GA/Canteen', date: '01-Mar-27', shift: 'HC' },
-  '23111': { name: 'Lê Minh Châu', title: 'Warehouse staff', band: 'Band7', group: 'SCM WH', dept: 'SCM/Warehouse', date: '20-Aug-26', shift: 'NIGHT' },
+  '23111': { name: 'Lê Minh Châu', title: 'Warehouse staff', band: 'Band7', group: 'SCM WH', dept: 'SCM/Warehouse', date: '20-Aug-26', shift: 'A2' },
 };
 export const EXTRA_CODES = [
   'Phạm Quốc Dũng', 'Võ Thị Hà', 'Đặng Minh Khoa', 'Bùi Thu Lan', 'Hoàng Gia Long', 'Ngô Thanh Mai', 'Đỗ Hữu Nam',
@@ -55,7 +70,7 @@ export const EXTRA_CODES = [
   'La Thị Kim', 'Quách Bảo Duy', 'Lưu Hoài Thương', 'Huỳnh Tấn Phát', 'Mạc Thị Nhung', 'Thái Đình Khang', 'Từ Ngọc Diệp',
 ].map((name, i) => {
   const code = String(23010 + i * 7);
-  EMPLOYEES[code] = { name, title: 'Operator', band: 'Band8', group: 'KM Assy', dept: 'Production', date: '01-Jan-27', shift: ['DAY', 'NIGHT', 'HC'][i % 3] };
+  EMPLOYEES[code] = { name, title: 'Operator', band: 'Band8', group: 'KM Assy', dept: 'Production', date: '01-Jan-27', shift: ['A1', 'A2', 'HC', 'B1', 'B2'][i % 5] };
   return code;
 });
 
@@ -90,10 +105,12 @@ export const DAYS = 14;
 /** Số ngày IT quản lý thực đơn */
 export const MENU_DAYS = 15;
 
-/** Mức OT theo ca: HC 1h/2h; Day, Night 1.25h/2.25h */
+/** Mức OT theo nhóm ca: HC 1h/2h; A1, B1, A2, B2 1.25h/2.25h */
 export const OT_OPTIONS = { HC: [1, 2], DAY: [1.25, 2.25], NIGHT: [1.25, 2.25] };
+/** Các mức OT của 1 ca (A1/B1/A2/B2/HC) */
+export const otOptions = (shift) => OT_OPTIONS[groupOf(shift)] || OT_OPTIONS.HC;
 /** Số giờ OT mẫu theo nhân viên + ngày + ca (sau này lấy từ DB) */
-export const otHours = (code, d, shift = 'HC') => (OT_OPTIONS[shift] || OT_OPTIONS.HC)[mod(Number(code) + dayIdx(d) * 3, 5) % 2];
+export const otHours = (code, d, shift = 'HC') => otOptions(shift)[mod(Number(code) + dayIdx(d) * 3, 5) % 2];
 /** Giờ ăn theo ca + số giờ OT (xem MEAL_SLOTS) */
 export const mealTime = (shift, ot) => slotOf(shift, ot)?.time || '18:00';
 
