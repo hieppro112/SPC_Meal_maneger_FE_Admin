@@ -45,7 +45,7 @@ export function routeFor(emp) {
 export const IT_SCREENS = ['emp', 'kitchen', 'admin'];
 
 /** Màn → đường dẫn. Màn emp/kitchen của IT nằm dưới /meal-manager, của nhân viên/bếp thì không. */
-const PATH = { home: '/', team: '/nhom', report: '/bao-cao', emp: '/nhan-vien', kitchen: '/bep', admin: '/thuc-don' };
+const PATH = { home: '/', team: '/nhom', teamStats: '/nhom/thong-ke', report: '/bao-cao', emp: '/nhan-vien', kitchen: '/bep', admin: '/thuc-don' };
 export function pathFor(screen, emp) {
   if (isMealManager(emp) && IT_SCREENS.includes(screen)) return '/meal-manager' + PATH[screen];
   return PATH[screen] || '/';
@@ -59,6 +59,7 @@ export function screenOf(path) {
 export function canOpen(emp, screen) {
   if (!emp) return screen === 'home';
   if (screen === routeFor(emp)) return true;
+  if (screen === 'teamStats') return canOpen(emp, 'team');   // "Thống kê nhóm": ai có màn đăng ký cho nhóm thì xem được
   if (isMealManager(emp)) return IT_SCREENS.includes(screen) || (canSwitch(emp) && (screen === 'team' || screen === 'report'));
   return false;
 }
@@ -69,4 +70,5 @@ export const SCREEN_NAME = {
   kitchen: 'Bếp',
   admin: 'Quản lý Meal Manager',
   team: 'Đăng ký cho nhân viên',
+  teamStats: 'Thống kê suất ăn nhóm',
 };
