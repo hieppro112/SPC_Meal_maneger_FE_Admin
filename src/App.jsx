@@ -91,7 +91,7 @@ export default function App() {
 
   const closeModal = useCallback(() => setModal(null), []);
   const login = useCallback((emp) => { replaceNext.current = true; setUser(emp); setSlide(null); setItTab('admin'); setScreen(routeFor(emp)); }, []);
-  const exit = useCallback(() => { replaceNext.current = true; setScreen('home'); setUser(null); setModal(null); setSlide(null); }, []);
+  const exit = useCallback(() => { replaceNext.current = true; sessionStorage.removeItem('kitchen-view'); setScreen('home'); setUser(null); setModal(null); setSlide(null); }, []);
   const switchUser = useCallback((code) => {
     api.login(code).then(login).catch((e) => toast(e.message, 'bad'));
   }, [login, toast]);
