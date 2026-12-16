@@ -452,7 +452,17 @@ export function getTeamStats(manager, span = 30) {
     p.next = next;
     return p;
   });
-  return delay({ span, days, people, generatedAt: `${hhmm()} · ${ddmm(new Date())}` });
+  /* kỳ trước (cùng độ dài, ngay trước kỳ này) để so sánh tăng / giảm */
+  const prev = { working: 0, reg: 0, got: 0, noShow: 0, noReg: 0 };
+  codes.forEach((c) => {
+    const s = SHIFTS[EMPLOYEES[c].shift];
+    for (let i = 0; i < span; i++) {
+      const d = addDays(t, i - 2 * span), works = s.works(d), h = pastDay(c, keyOf(d), works);
+      if (works) prev.working++;
+      if (h.choice) { prev.reg++; if (h.pickedAt) prev.got++; else prev.noShow++; } else if (works) prev.noReg++;
+    }
+  });
+  return delay({ span, days, people, prev, generatedAt: `${hhmm()} · ${ddmm(new Date())}` });
 }
 
 /* ---------------- tiện ích demo ---------------- */
