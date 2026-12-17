@@ -107,7 +107,7 @@ export default function KitchenScreen({ toast }) {
         announce(kind, text, vc, POP_LEAD);   // hình phóng to xong mới ting ting + đọc
       } else announce(kind, text);
       const who = `${code}${r.name ? ' · ' + r.name : ''}`;
-      const dish = r.choice === 'banh' ? 'Bánh mì + sữa' : data?.menu.main.name || 'Món chính';
+      const dish = r.choice === 'banh' ? 'Bánh ngọt' : data?.menu.main.name || 'Món chính';
       const where = r.mealTime && `${r.shiftName} · ${fmtOt(r.otHours)} · đợt ${r.mealTime}`;
       const early = r.mealTime ? toMin(r.mealTime) - toMin(hhmm()) : 0;
       if (r.group) {   // mở đợt của người vừa quét: hiện 2 cột Chưa nhận / Đã nhận
@@ -223,7 +223,7 @@ export default function KitchenScreen({ toast }) {
     {pop && <div key={pop.n} className={'kpop ' + (pop.choice === 'banh' ? 'banh' : 'main')} style={{ '--pop': POP_MS + 'ms' }} onClick={() => setPop(null)} role="status" aria-live="assertive">
       <div className="kpop-card">
         <div className="kpop-img"><FoodArt item={pop.choice === 'banh' ? m.banh : m.main} /></div>
-        <div className="kpop-kind">{pop.choice === 'banh' ? 'BÁNH MÌ + SỮA' : 'MÓN CHÍNH'}</div>
+        <div className="kpop-kind">{pop.choice === 'banh' ? 'BÁNH NGỌT' : 'MÓN CHÍNH'}</div>
         <div className="kpop-dish">{pop.choice === 'banh' ? m.banh.name : m.main.name}</div>
         <div className="kpop-who">{pop.code}{pop.name ? ' · ' + pop.name : ''}</div>
       </div>
@@ -254,7 +254,7 @@ export default function KitchenScreen({ toast }) {
           <div className="kres-body">
             <span className="kres-tag"><Icon d={flash.tone === 'ok' ? I.check : I.alert} size={18} w={3} />
               {flash.tone === 'ok' ? 'Phát suất' : flash.tone === 'warn' ? 'Đã nhận rồi · không phát thêm' : 'Không phát suất'}</span>
-            <b className="kres-kind">{flash.choice ? (flash.choice === 'banh' ? 'BÁNH MÌ + SỮA' : 'MÓN CHÍNH') : 'KHÔNG CÓ SUẤT'}</b>
+            <b className="kres-kind">{flash.choice ? (flash.choice === 'banh' ? 'BÁNH NGỌT' : 'MÓN CHÍNH') : 'KHÔNG CÓ SUẤT'}</b>
             {flash.choice && <span className="kres-dish">{flash.choice === 'banh' ? m.banh.name : m.main.name}</span>}
             <div className="kres-who"><Icon d={I.user} size={18} /><b>{flash.who}</b><span>{flash.text}</span></div>
           </div>
@@ -262,7 +262,7 @@ export default function KitchenScreen({ toast }) {
       : <section className="kres idle">
           <div className="kres-two">
             <div className="kres-opt main"><div className="kres-img"><FoodArt item={m.main} /></div><b>MÓN CHÍNH</b><span>{m.main.name}</span></div>
-            <div className="kres-opt banh"><div className="kres-img"><FoodArt item={m.banh} /></div><b>BÁNH MÌ + SỮA</b><span>{m.banh.name}</span></div>
+            <div className="kres-opt banh"><div className="kres-img"><FoodArt item={m.banh} /></div><b>BÁNH NGỌT</b><span>{m.banh.name}</span></div>
           </div>
           <p className="kres-hint">Quét thẻ → món người đó đăng ký hiện to ở đây</p>
         </section>}
@@ -326,7 +326,7 @@ export default function KitchenScreen({ toast }) {
       </div>
       <div className="kst banh">
         <span className="kst-img"><FoodArt item={m.banh} /></span>
-        <div><b>{items.length - nMain}</b><small>Bánh mì + sữa</small><em>{m.banh.name}</em></div>
+        <div><b>{items.length - nMain}</b><small>Bánh ngọt</small><em>{m.banh.name}</em></div>
       </div>
       <div className="kst done">
         <span className="kst-ic"><Icon d={I.check} size={30} w={3} /></span>
@@ -343,13 +343,13 @@ export default function KitchenScreen({ toast }) {
       </div>
       <div className="khero-mini">
         <span>{m.main.name} <b>{hero.nMain}</b></span>
-        <span>Bánh mì + sữa <b>{hero.nBanh}</b></span>
+        <span>Bánh ngọt <b>{hero.nBanh}</b></span>
         <span>Đã phát <b>{hero.done}/{hero.total}</b></span>
         <span className="r">Còn <b>{hero.remain}</b></span>
         <div className="kbar sm"><i style={{ width: (hero.total ? (hero.done / hero.total) * 100 : 0) + '%' }} /></div>
       </div>
       {next
-        ? <div className="khero-next"><Icon d={I.pot} size={18} />Chuẩn bị đợt kế: <b>{next.time} · {next.shiftName} {fmtOt(next.ot)}</b> — {next.nMain} {m.main.name} · {next.nBanh} bánh mì ({fmtDur(next.t - nowM)} nữa)</div>
+        ? <div className="khero-next"><Icon d={I.pot} size={18} />Chuẩn bị đợt kế: <b>{next.time} · {next.shiftName} {fmtOt(next.ot)}</b> — {next.nMain} {m.main.name} · {next.nBanh} bánh ngọt ({fmtDur(next.t - nowM)} nữa)</div>
         : <div className="khero-next"><Icon d={I.check} size={18} />Đây là đợt cuối có đăng ký hôm nay</div>}
     </section>}
     {!hero && <div className="flash idle2"><Icon d={I.check} size={24} />Đã phát hết các đợt hôm nay</div>}
@@ -378,7 +378,7 @@ export default function KitchenScreen({ toast }) {
             <span className="code">{x.code}</span><span className="nm">{x.name}</span>
             <span className="tags">
               {x.group !== 'HC' && <span className="tag sh">{x.shift}</span>}
-              <span className={'tag' + (x.choice === 'banh' ? ' banh' : '')}>{x.choice === 'banh' ? 'Bánh mì' : m.main.name}</span>
+              <span className={'tag' + (x.choice === 'banh' ? ' banh' : '')}>{x.choice === 'banh' ? 'Bánh ngọt' : m.main.name}</span>
               {x.pickedAt && <span className="tag ok">{x.pickedAt}</span>}
             </span>
           </div>);
@@ -387,7 +387,7 @@ export default function KitchenScreen({ toast }) {
           <button className="kslot-row" onClick={() => setOpen(isOpen ? null : s.key)} aria-expanded={isOpen} disabled={!s.total}>
             <div className="kslot-time"><b>{s.time}</b><small>{slotLabel(s)}</small></div>
             <div className="kslot-who"><div><b>{s.shiftName} · {fmtOt(s.ot)}</b><Timing t={s.timing} /></div>
-              <small>{s.total ? `${m.main.name} ${s.nMain} · Bánh mì ${s.nBanh}` : '—'}</small></div>
+              <small>{s.total ? `${m.main.name} ${s.nMain} · Bánh ngọt ${s.nBanh}` : '—'}</small></div>
             <div className="kslot-prog"><div className="kbar sm"><i style={{ width: (s.total ? (s.done / s.total) * 100 : 0) + '%' }} /></div>
               <small>{s.done}/{s.total} đã phát</small></div>
             {s.total > 0 && <span className={'kchev' + (isOpen ? ' on' : '')}><Icon d={I.down} size={18} /></span>}

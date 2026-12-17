@@ -30,7 +30,7 @@ export default function DayCard({ day, onChoose, onCancel }) {
         {day.choice || day.isToday ? <>
           <div className={'chosenbox' + (day.choice ? '' : ' none')}>
             {day.choice
-              ? <><Icon d={I.check} size={18} w={3} /><span className="one">{day.choice === 'banh' ? 'Bánh mì + sữa' : item.name}</span></>
+              ? <><Icon d={I.check} size={18} w={3} /><span className="one">{day.choice === 'banh' ? 'Bánh ngọt' : item.name}</span></>
               : <span className="one">Không đăng ký</span>}
           </div>
           {day.isToday
@@ -41,7 +41,7 @@ export default function DayCard({ day, onChoose, onCancel }) {
             </div>}
         </> : <>
           <button className="optbtn main" onClick={() => onChoose(day, 'main')}><span className="one">{day.menu.main.name}</span><Icon d={I.right} size={18} /></button>
-          <button className="optbtn banh" onClick={() => onChoose(day, 'banh')}><span className="one">Bánh mì + sữa</span><Icon d={I.right} size={18} /></button>
+          <button className="optbtn banh" onClick={() => onChoose(day, 'banh')}><span className="one">Bánh ngọt</span><Icon d={I.right} size={18} /></button>
         </>}
       </div>
     </article>

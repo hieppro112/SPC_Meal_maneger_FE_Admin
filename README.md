@@ -1,6 +1,6 @@
 # Meal Manager FE · Admin — Quản lý đăng ký suất ăn cho nhân viên
 
-Bản dành cho **quản lý Band 4 trở lên**: quản lý danh sách nhân viên của mình và đăng ký Món chính / Bánh mì cho từng ngày.
+Bản dành cho **quản lý Band 4 trở lên**: quản lý danh sách nhân viên của mình và đăng ký Món chính / Bánh ngọt cho từng ngày.
 Giao diện dùng chung phong cách với `MealManeger_FE`. Hiện dùng **dữ liệu mẫu hard-code**, chưa nối backend.
 
 ## Chạy
@@ -26,7 +26,7 @@ Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + �
 Ảnh lấy từ thư mục dùng chung `\\192.168.122.2\Soft F2\Application\HIEPTEST\meal_img`. Mỗi món một thư mục `NN_Tên món`, đúng thứ tự `DISHES` trong `src/data/mockData.js`:
 
 ```
-00_Bánh mì thịt + sữa đậu nành   (phần Bánh, dùng mọi ngày — tên khớp BANH)
+00_Bánh ngọt                    (phần Bánh, dùng mọi ngày — tên khớp BANH)
 01_Cơm gà xối mỡ   02_Bún bò Huế        03_Cơm sườn nướng    04_Phở bò tái
 05_Cơm cá kho tộ   06_Hủ tiếu Nam Vang  07_Cơm thịt kho trứng 08_Mì xào hải sản
 09_Cơm chiên Dương Châu  10_Bún thịt nướng  11_Cơm bò lúc lắc  12_Bánh canh cua
@@ -67,7 +67,7 @@ Các trình phục vụ file tĩnh khác (`npx serve`, `http-server`, Python…)
 
 IIS chỉ phục vụ file tĩnh, không có plugin Vite, nên cần tạo **thư mục ảo** để IIS tự lấy ảnh từ server ảnh:
 
-1. `npm run build`, copy **toàn bộ** `dist` lên site, kể cả `web.config` (cho phép liệt kê thư mục `meal-img`, ảnh `.webp`, dấu `+` trong tên thư mục bánh mì).
+1. `npm run build`, copy **toàn bộ** `dist` lên site, kể cả `web.config` (cho phép liệt kê thư mục `meal-img`, ảnh `.webp`, dấu `+` nếu có trong tên thư mục).
 2. IIS Manager → chuột phải site → **Add Virtual Directory**:
    - Alias: `meal-img`
    - Physical path: `\\192.168.122.2\Soft F2\Application\HIEPTEST\meal_img`
