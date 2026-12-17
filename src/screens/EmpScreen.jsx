@@ -83,7 +83,7 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
   const bulk = (opt) => {
     const ts = work.filter((x) => x.choice !== opt);
     if (!ts.length) return toast('Các ngày làm đã chọn món này rồi');
-    save(ts.map((x) => x.date), opt, `Đã chọn ${opt === 'main' ? 'món chính' : 'Bánh + Sữa'} cho ${ts.length} ngày làm`);
+    save(ts.map((x) => x.date), opt, `Đã chọn ${opt === 'main' ? 'món chính' : 'Bánh ngọt'} cho ${ts.length} ngày làm`);
   };
   const clearAll = () => {
     const ts = future.filter((x) => x.choice);
@@ -101,7 +101,7 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
         <div className="eh-next">
           <span className="circ">{tItem ? <FoodArt item={tItem} /> : <Icon d={I.x} size={20} />}</span>
           <div><small><Icon d={I.lock} size={11} />Hôm nay · đã chốt · ăn {t.mealTime}</small>
-            <b>{tItem ? (t.choice === 'banh' ? 'Bánh + Sữa' : tItem.name) : 'Không đăng ký suất'}</b></div>
+            <b>{tItem ? (t.choice === 'banh' ? 'Bánh ngọt' : tItem.name) : 'Không đăng ký suất'}</b></div>
         </div>
         <div className="eh-ring"><Ring pct={pct} /><div><b>{doneWork}/{work.length} ngày làm</b>
           <span className={full ? 'ok' : 'warn'}><Icon d={full ? I.check : I.alert} size={13} w={3} />
@@ -123,7 +123,7 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
       </div>
       <div className="bulk">
         <button className="chipbtn" onClick={() => bulk('main')}><span className="circ"><FoodArt item={DISHES[0]} /></span>Tất cả món chính</button>
-        <button className="chipbtn" onClick={() => bulk('banh')}><span className="circ"><FoodArt item={BANH} /></span>Tất cả Bánh + Sữa</button>
+        <button className="chipbtn" onClick={() => bulk('banh')}><span className="circ"><FoodArt item={BANH} /></span>Tất cả Bánh ngọt</button>
         <button className="chipbtn plain" onClick={clearAll}>Bỏ chọn</button>
       </div>
     </div>

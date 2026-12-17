@@ -8,7 +8,7 @@
  *
  * Quy ước dữ liệu:
  *  - Ngày luôn là chuỗi 'yyyy-mm-dd'
- *  - choice: 'main' (món chính) | 'banh' (bánh mì + sữa) | null (không đăng ký)
+ *  - choice: 'main' (món chính) | 'banh' (bánh ngọt) | null (không đăng ký)
  */
 import { EMPLOYEES, EXTRA_CODES, ROLE_BY_GROUP, ADMIN_CODES, SHIFTS, DAYS, MENU_DAYS, MEAL_SLOTS, SHIFT_GROUPS, otOptions, otHours, mealTime, slotOf, seed, DISHES, BANH } from '../data/mockData';
 import { addDays, keyOf, today, hhmm, ddmm } from '../utils/date';
@@ -58,6 +58,7 @@ function fresh() {
 /* KHO MÓN: IT khai báo món (tên + ảnh) 1 lần ở db.dishes, mỗi ngày chỉ chọn món từ kho.
    db.menu[ngày].main/banh vẫn giữ bản sao món (kèm dishId) để các màn khác đọc như cũ.
    Sửa món trong kho → cập nhật luôn mọi ngày đang dùng món đó. */
+const OLD_BANH = ['Bánh mì thịt + sữa đậu nành'];
 const DISH_KEYS = ['name', 'kind', 'c1', 'c2', 'bg', 'img'];
 const dishCopy = (d) => ({ ...Object.fromEntries(DISH_KEYS.map((k) => [k, d[k] ?? null])), dishId: d.id });
 function defaultDishes() {
@@ -65,11 +66,13 @@ function defaultDishes() {
 }
 /** Bảo đảm có kho món và mọi ngày trong thực đơn đều trỏ tới 1 món trong kho (dữ liệu cũ: khớp theo tên, không có thì thêm vào kho) */
 function withDishes(state) {
-  const dishes = state.dishes ? [...state.dishes] : defaultDishes();
+  // tên cũ của phần bánh → tên mới (dữ liệu đã lưu trên máy)
+  const rename = (x) => (x && OLD_BANH.includes(x.name) ? { ...x, name: BANH.name } : x);
+  const dishes = state.dishes ? state.dishes.map((d) => (d.type === 'banh' ? rename(d) : d)) : defaultDishes();
   const menu = {};
   Object.entries(state.menu || {}).forEach(([date, day]) => {
     const fix = (opt) => {
-      const it = day[opt];
+      const it = opt === 'banh' ? rename(day[opt]) : day[opt];
       if (!it) return it;
       let d = (it.dishId && dishes.find((x) => x.id === it.dishId)) || dishes.find((x) => x.type === opt && x.name === it.name);
       if (!d) { d = { id: 'u' + dishes.length + Date.now().toString(36), type: opt, ...it }; delete d.dishId; dishes.push(d); }

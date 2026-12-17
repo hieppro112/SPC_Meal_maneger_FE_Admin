@@ -50,7 +50,7 @@ export default function Celebrate({ sum, onHome, onStay }) {
         <p>Đã lưu suất ăn tăng ca cho <b>{sum.people} người</b> · 13 ngày tới</p>
         <div className="cel-cnt">
           <span className="dm"><b>{sum.main}</b>Món chính</span>
-          <span className="db"><b>{sum.banh}</b>Bánh mì</span>
+          <span className="db"><b>{sum.banh}</b>Bánh ngọt</span>
         </div>
         {sum.miss > 0 && <p className="cel-warn"><Icon d={I.alert} size={15} w={2.6} />Còn {sum.miss} suất ngày làm chưa chọn món</p>}
         <div className="cel-act">

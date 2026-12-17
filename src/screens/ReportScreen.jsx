@@ -68,7 +68,7 @@ function DayChart({ days, hl, setHl }) {
   const cw = Math.min(24, band * 0.56);
   return (
     <div ref={ref} className="rchart" onMouseLeave={() => { hide(); setHl(null); }}>
-      {w > 0 && <svg width={w} height={H} role="img" aria-label="Số suất Món chính và Bánh mì từng ngày">
+      {w > 0 && <svg width={w} height={H} role="img" aria-label="Số suất Món chính và Bánh ngọt từng ngày">
         {ticks.map((t) => <g key={t}>
           <line x1={L} x2={w - R} y1={y(t)} y2={y(t)} className="rgl" />
           <text x={L - 8} y={y(t) + 4} className="rtick" textAnchor="end">{t}</text>
@@ -90,7 +90,7 @@ function DayChart({ days, hl, setHl }) {
                 <b>{dayLabel(dd)}{d.isToday && ' · đã chốt'}</b>
                 <small>{d.dish}</small>
                 <span><i className="k main" />Món chính<em>{d.main}</em></span>
-                <span><i className="k banh" />Bánh mì<em>{d.banh}</em></span>
+                <span><i className="k banh" />Bánh ngọt<em>{d.banh}</em></span>
                 <span className="tot">Tổng suất<em>{tot}</em></span>
                 <span className="mut">Đi làm {d.working} · chưa chọn {d.miss}</span>
               </>); }} />
@@ -224,7 +224,7 @@ export default function ReportScreen({ user, slot, onBack, toast }) {
 
       {/* 1. hôm nay */}
       <section className="rsec">
-        <h2><i>1</i>Hôm nay · {WD[d0.getDay()]} {ddmm(d0)}<span className="rdish"><i className="k main" />{day0.dish}<i className="k banh" />Bánh mì + sữa</span><span className="rtag"><Icon d={I.lock} size={11} w={3} />đã chốt</span><em>{scopeName}</em></h2>
+        <h2><i>1</i>Hôm nay · {WD[d0.getDay()]} {ddmm(d0)}<span className="rdish"><i className="k main" />{day0.dish}<i className="k banh" />Bánh ngọt</span><span className="rtag"><Icon d={I.lock} size={11} w={3} />đã chốt</span><em>{scopeName}</em></h2>
         <div className="rkpis">
           <div className="rkpi"><b>{tot.r}</b><div><small>Đăng ký</small><span><i className="k main" />Chính {tot.reg.main}<i className="k banh" />Bánh {tot.reg.banh}</span></div></div>
           <div className="rkpi"><b>{tot.g}</b><div><small>Đã nhận (thực tế) · {pct(tot.g, tot.r)}%</small><Meter got={tot.g} reg={tot.r} /></div></div>
@@ -283,7 +283,7 @@ export default function ReportScreen({ user, slot, onBack, toast }) {
             <span className={sum.miss ? 'warn' : ''}>{sum.miss > 0 && <Icon d={I.alert} size={12} w={2.8} />}Chưa chọn <b>{sum.miss}</b></span>
           </span><em>{scopeName}</em></h2>
         <div className="rcard">
-          <div className="rlegend"><span><i className="k main" />Món chính</span><span><i className="k banh" />Bánh mì + sữa</span><span><i className="k miss" />Số người đi làm chưa chọn (dưới ngày)</span><small>Trỏ vào cột để xem chi tiết</small></div>
+          <div className="rlegend"><span><i className="k main" />Món chính</span><span><i className="k banh" />Bánh ngọt</span><span><i className="k miss" />Số người đi làm chưa chọn (dưới ngày)</span><small>Trỏ vào cột để xem chi tiết</small></div>
           <DayChart days={all14} hl={hl} setHl={setHl} />
           <div className="rtw"><table className="rtbl days grid">
             <thead>

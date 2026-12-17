@@ -9,9 +9,9 @@ import useScanner from '../hooks/useScanner';
 import Celebrate from '../components/Celebrate';
 import { keep2 } from '../utils/text';
 
-const OPT_NAME = { main: 'Món chính', banh: 'Bánh mì' };
+const OPT_NAME = { main: 'Món chính', banh: 'Bánh ngọt' };
 const NEXT = { null: 'main', main: 'banh', banh: null };
-const BRUSH_NAME = { main: 'Món chính', banh: 'Bánh mì', clear: 'Xóa' };
+const BRUSH_NAME = { main: 'Món chính', banh: 'Bánh ngọt', clear: 'Xóa' };
 /* sắp xếp: theo Ca A–Z (Ca A, Ca B, Ca HC), cùng ca thì theo tên (chữ cuối, kiểu danh sách Việt Nam), rồi họ tên đầy đủ, rồi MSNV */
 const given = (n) => n.trim().split(/\s+/).pop();
 const byName = (a, b) => (b.isSelf ? 1 : 0) - (a.isSelf ? 1 : 0) || a.shift.name.localeCompare(b.shift.name, 'vi', { numeric: true }) || given(a.name).localeCompare(given(b.name), 'vi') || a.name.localeCompare(b.name, 'vi') || a.code.localeCompare(b.code);
@@ -392,7 +392,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, onReport, o
               })}
           </div>
           <div className="tfoot">
-            <span><i className="sq main"><FoodArt item={menuDays[sel || 1].menu.main} /></i>Món chính</span><span><i className="sq banh"><FoodArt item={BANH} /></i>Bánh mì + sữa đậu nành (mỗi ngày)</span>
+            <span><i className="sq main"><FoodArt item={menuDays[sel || 1].menu.main} /></i>Món chính</span><span><i className="sq banh"><FoodArt item={BANH} /></i>Bánh ngọt (mỗi ngày)</span>
             <span><i className="sq" />Đi làm · chưa chọn</span><span><i className="sq off" />Nghỉ</span>
             <span className="hint">Bấm ô = đổi món: trống → Chính → Bánh → trống · Chọn nhiều: kéo qua nhiều ô</span>
           </div>

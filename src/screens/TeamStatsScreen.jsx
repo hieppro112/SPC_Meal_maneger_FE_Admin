@@ -9,7 +9,7 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const fold = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
 const short = (k) => { const d = fromKey(k); return `${WD[d.getDay()]} ${ddmm(d)}`; };
 const ST_NAME = { got: 'Đã nhận', noshow: 'Đã đăng ký nhưng không nhận', noreg: 'Ngày làm việc chưa đăng ký', off: 'Ngày nghỉ', extra: 'Ngày nghỉ · có nhận suất' };
-const CH_NAME = { main: 'Món chính', banh: 'Bánh mì' };
+const CH_NAME = { main: 'Món chính', banh: 'Bánh ngọt' };
 
 /* ---- mục tiêu & mức đánh giá ----
  * hi = true: càng cao càng tốt · hi = false: càng thấp càng tốt · lệch mục tiêu không quá 5 điểm % = "Gần đạt" */
@@ -291,7 +291,7 @@ export default function TeamStatsScreen({ user, slot, onBack, toast }) {
                           <dt className="next">13 ngày tới · chưa đăng ký ({p.next.miss.length})</dt>
                           <dd>{p.next.miss.length ? p.next.miss.map((k) => <span key={k}>{short(k)}</span>) : <i>Đã đăng ký đủ {p.next.working} ngày làm việc</i>}</dd>
                           <dt className="mix">Món đã chọn</dt>
-                          <dd><span>Món chính {p.main}</span><span>Bánh mì {p.banh}</span></dd>
+                          <dd><span>Món chính {p.main}</span><span>Bánh ngọt {p.banh}</span></dd>
                         </dl>
                       </div>
                     </td></tr>,

@@ -81,7 +81,7 @@ export const ROLE_BY_GROUP = { Cook: 'kitchen', 'PE IT': 'it', EM: 'it' };
 EMPLOYEES['7241'] = { name: 'Trần Thị Trúc Linh', title: 'GA Admin', band: 'Band4', group: 'GA', dept: 'GA/Canteen', date: '01-Jan-27', shift: 'HC' };
 export const ADMIN_CODES = ['7241'];
 
-/** Thư mục ảnh trên server: mỗi món 1 thư mục "NN_Tên món" theo đúng thứ tự này (01 → 14); bánh mì là "00_" + tên BANH */
+/** Thư mục ảnh trên server: mỗi món 1 thư mục "NN_Tên món" theo đúng thứ tự này (01 → 14); bánh ngọt là "00_" + tên BANH */
 export const DISHES = [
   { name: 'Cơm gà xối mỡ', kind: 'rice', c1: '#f0a53a', c2: '#b9531a', bg: '#fdf1dc' },
   { name: 'Bún bò Huế', kind: 'bowl', c1: '#d9542b', c2: '#7a2e1c', bg: '#fde6dc' },
@@ -98,7 +98,7 @@ export const DISHES = [
   { name: 'Cơm tấm bì chả', kind: 'rice', c1: '#d98a3a', c2: '#f3d27a', bg: '#fcf0dc' },
   { name: 'Miến gà', kind: 'bowl', c1: '#f4e6c4', c2: '#c98a3c', bg: '#faf3e3' },
 ];
-export const BANH = { name: 'Bánh mì thịt + sữa đậu nành', kind: 'bread', c1: '#e7ad58', c2: '#a96523', bg: '#eef4e6' };
+export const BANH = { name: 'Bánh ngọt', kind: 'bread', c1: '#e7ad58', c2: '#a96523', bg: '#eef4e6' };
 
 /** Số ngày hiển thị cho nhân viên: hôm nay (đã chốt) + 13 ngày tới */
 export const DAYS = 14;
