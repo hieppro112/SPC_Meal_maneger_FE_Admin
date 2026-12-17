@@ -266,6 +266,31 @@ export function pickup(code) {
   return delay({ result: 'ok', code, name, choice, ...info, pickedAt });
 }
 
+/**
+ * KẾ HOẠCH BẾP 14 ngày (hôm nay + 13 ngày tới): số suất từng ngày, chia theo đợt ăn, món của ngày.
+ * Ngày tới còn thay đổi (nhân viên / quản lý sửa được tới hết ngày hôm trước); hôm nay đã chốt.
+ * BE: GET /api/kitchen/plan?days=14
+ */
+export function getKitchenPlan() {
+  const t = today(), codes = Object.keys(EMPLOYEES).filter((c) => EMPLOYEES[c].group !== 'Cook');
+  const days = Array.from({ length: DAYS }, (_, n) => {
+    const d = addDays(t, n), date = keyOf(d);
+    const slots = MEAL_SLOTS.map((s) => ({ ...s, shiftName: SHIFT_GROUPS[s.group].name, main: 0, banh: 0 }));
+    let main = 0, banh = 0, working = 0, miss = 0;
+    codes.forEach((c) => {
+      const ch = db.regs[c]?.[date], sh = SHIFTS[EMPLOYEES[c].shift] ? EMPLOYEES[c].shift : 'HC', w = SHIFTS[sh].works(d);
+      if (w) working++;
+      if (!ch) { if (w) miss++; return; }
+      if (ch === 'banh') banh++; else main++;
+      const info = mealInfo(c, d), s = slots.find((x) => x.group === info.group && x.ot === info.otHours);
+      if (s) s[ch === 'banh' ? 'banh' : 'main']++;
+    });
+    return { date, isToday: n === 0, menu: db.menu[date] || null, main, banh, total: main + banh, working, miss, slots };
+  });
+  const picked = Object.keys(db.picked[keyOf(t)] || {}).length;
+  return delay({ generatedAt: hhmm(), days, picked });
+}
+
 /* ---------------- IT: thực đơn ---------------- */
 
 /** Thực đơn 15 ngày.  BE: GET /api/menu?from=&days=15 */

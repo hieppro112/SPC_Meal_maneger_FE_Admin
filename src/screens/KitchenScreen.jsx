@@ -3,6 +3,7 @@ import * as api from '../api';
 import { Icon, I } from '../components/Icon';
 import FoodArt from '../components/FoodArt';
 import useScanner from '../hooks/useScanner';
+import KitchenPlan from './KitchenPlan';
 import { WDL, ddmm, hhmm, today } from '../utils/date';
 import { voiceSupported, loadVoices, speak, chime, loadVoiceCfg, saveVoiceCfg, voiceDiag } from '../utils/voice';
 
@@ -25,14 +26,16 @@ const EARLY_WARN = 20;
 const Timing = ({ t }) => <span className={'ktiming ' + t}>{TIMING[t]}</span>;
 
 /**
- * Màn bếp — 2 màn, chuyển bằng nút (máy quét thẻ chạy ở cả 2 màn):
- *  1. Màn quét (mặc định): chỉ chờ quét thẻ → hình món phóng to + âm báo / giọng đọc + kết quả người vừa quét
- *  2. Màn thống kê (bấm "Thống kê"): số suất, đợt đang phát / sắp phát, danh sách từng đợt
+ * Màn bếp — 3 màn, chuyển bằng nút:
+ *  0. Chuẩn bị suất ăn (MẶC ĐỊNH, KitchenPlan): số suất các ngày tới, chia theo đợt, gợi ý mua thực phẩm
+ *  1. Phát suất (màn phụ, nút "Phát suất hôm nay"): chờ quét thẻ → hình món phóng to + âm báo / giọng đọc
+ *  2. Thống kê hôm nay (từ màn phát suất): số suất, đợt đang phát / sắp phát, danh sách từng đợt
  *     - Ca A1, B1 (làm ngày), HC ăn sau ca; ca A2, B2 (làm đêm) ăn trước ca
+ *  Quét thẻ khi đang ở màn Chuẩn bị → tự chuyển sang màn Phát suất và phát luôn (không mất lượt quét).
  */
 const VIEW_KEY = 'kitchen-view';
 export default function KitchenScreen({ toast }) {
-  const [view, setView] = useState(() => sessionStorage.getItem(VIEW_KEY) || 'scan');   // 'scan' | 'stats' (giữ khi F5)
+  const [view, setView] = useState(() => sessionStorage.getItem(VIEW_KEY) || 'plan');   // 'plan' | 'scan' | 'stats' (giữ khi F5)
   const goView = (v) => { setView(v); sessionStorage.setItem(VIEW_KEY, v); window.scrollTo(0, 0); };
   const [data, setData] = useState(null);
   const [flash, setFlash] = useState(null);
@@ -125,7 +128,8 @@ export default function KitchenScreen({ toast }) {
       reload();
     } catch (e) { toast(e.message, 'bad'); }
   };
-  useScanner(scan);   // khi ô quét không có con trỏ (vd. đang ở màn thống kê) vẫn nhận mã từ máy quét
+  // khi ô quét không có con trỏ (vd. đang ở màn thống kê / chuẩn bị) vẫn nhận mã từ máy quét
+  useScanner((c) => { if (view === 'plan') goView('scan'); scan(c); });
 
   /* ---- ô quét mã trên màn quét: luôn giữ con trỏ ---- */
   const scanRef = useRef(null);
@@ -160,6 +164,7 @@ export default function KitchenScreen({ toast }) {
     toast('Đã đặt lại dữ liệu test');
   };
 
+  if (view === 'plan') return <KitchenPlan toast={toast} onScan={() => goView('scan')} />;
   if (!data) return <div className="empty">Đang tải dữ liệu bếp…</div>;
 
   const { items, menu: m } = data;
@@ -204,6 +209,7 @@ export default function KitchenScreen({ toast }) {
   const head = <div className="khead">
     <div className="ktitle"><b>{WDL[d.getDay()]} {ddmm(d)}</b><span>{stats ? 'Thống kê suất ăn hôm nay' : 'Suất ăn tăng ca hôm nay'}</span></div>
     <div className="khead-r">
+      <button className="btn kgo-plan" onClick={() => goView('plan')}><Icon d={I.menu} size={18} />Chuẩn bị suất ăn</button>
       {stats
         ? <button className="btn xong" onClick={() => goView('scan')}><Icon d={I.left} size={18} w={3} />Về màn quét</button>
         : <button className="btn kgo-stats" onClick={() => goView('stats')}><Icon d={I.chart} size={18} />Thống kê<em>{doneAll}/{items.length}</em></button>}
