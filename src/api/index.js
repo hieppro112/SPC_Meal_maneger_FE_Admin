@@ -196,12 +196,12 @@ export function saveChoices(code, dates, choice) {
 
 /* ---------------- Quản lý: đăng ký cho nhân viên của mình ---------------- */
 
-/** 14 ngày của 1 nhân viên: ngày nghỉ theo ca của chính nhân viên + lựa chọn hiện tại */
+/** 14 ngày của 1 nhân viên: ngày nghỉ theo ca của chính nhân viên + lựa chọn hiện tại + số giờ OT và giờ ăn ngày đó (như getSchedule) */
 function daysOf(code) {
   const s = SHIFTS[EMPLOYEES[code].shift], mine = db.regs[code] || {};
   return Array.from({ length: DAYS }, (_, n) => {
-    const date = keyOf(addDays(today(), n));
-    return { date, isOff: !s.works(addDays(today(), n)), choice: mine[date] || null };
+    const d = addDays(today(), n), date = keyOf(d), ot = otHours(code, d, s.code);
+    return { date, isOff: !s.works(d), choice: mine[date] || null, otHours: ot, mealTime: mealTime(s.code, ot) };
   });
 }
 const memberDto = (m) => (EMPLOYEES[m.code] ? { ...employeeDto(m.code), addedAt: m.addedAt, days: daysOf(m.code) } : null);

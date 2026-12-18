@@ -11,7 +11,9 @@ import DishSkip from '../components/DishSkip';
 import DishStats from '../components/DishStats';
 import SkipWhen from '../components/SkipWhen';
 import PeopleList from '../components/PeopleList';
-import { ST_NAME, byName, pct, blank, addMeal, sumOf, ateRate, leftover, findOdd } from '../utils/mealStats';
+import PersonDetail from '../components/PersonDetail';
+import Bars from '../components/Bars';
+import { ST_NAME, ODD, byName, pct, blank, addMeal, sumOf, ateRate, leftover, findOdd, facts } from '../utils/mealStats';
 import { WD, ddmm, dayLabel, fromKey } from '../utils/date';
 
 /**
@@ -21,7 +23,7 @@ import { WD, ddmm, dayLabel, fromKey } from '../utils/date';
  *  2. CẦN CHÚ Ý (Attention): tối đa 3 nơi / người, nặng nhất đứng đầu, bấm → trang chi tiết (OddDetail)
  *     Số chính: bếp cần nấu, đã ăn, không ăn, ăn thêm, nấu dư / thiếu (bấm "không ăn" / "không đăng ký" → danh sách tên)
  *  3. Biểu đồ theo NGÀY và theo GIỜ ĂN, bấm 1 cột = lọc (bấm 1 ngày → biểu đồ giờ là của ngày đó)
- *  4. Bảng tổng hợp theo xưởng | bộ phận | ca | giờ ăn | ngày + 2 biểu đồ tròn (suất bỏ là của ai, chính / bánh) · bảng ĐIỂM BẤT THƯỜNG (OddTable) · danh sách nhân viên (PeopleList, chia trang)
+ *  4. Bảng tổng hợp theo xưởng | bộ phận | ca | giờ ăn | ngày + 2 biểu đồ tròn (suất bỏ là của ai, chính / bánh) · bảng ĐIỂM BẤT THƯỜNG (OddTable) · danh sách nhân viên (PeopleList, chia trang; bấm 1 dòng → PersonDetail)
  * Bố cục: 1–3 và bảng tổng hợp nằm gọn trong MỘT màn hình (.ov-one, biểu đồ tự cao thấp theo màn hình, bảng KHÔNG cuộn trong khung: quá TOP_ROWS dòng thì hiện trước chừng đó + nút "Xem tất cả");
  * danh sách nhân viên ở dưới, cuộn xuống mới thấy.
  * Theo dõi từng người trong nhóm của mình: màn TeamStatsScreen ("Nhóm của tôi").
@@ -48,101 +50,6 @@ const NO_FILTER = { plant: '', dept: '', shift: '', slot: '', date: '' };
 /** Suất có khớp bộ lọc f không (skip = bỏ qua 1 bộ lọc) */
 const match = (f, p, m, skip) => DIM_KEYS.every((k) => k === skip || !f[k] || DIMS[k][1](p, m) === f[k]);
 
-/* ---------- biểu đồ ---------- */
-/** Bước chia trục tròn (1/2/5 × 10ⁿ, tối thiểu 1) → ~4 vạch */
-function niceTicks(max, n = 4) {
-  const raw = Math.max(max, 1) / n, p = 10 ** Math.floor(Math.log10(raw));
-  const step = Math.max(1, [1, 2, 5, 10].map((k) => k * p).find((s) => s >= raw));
-  const top = Math.max(step, Math.ceil(max / step) * step);
-  return Array.from({ length: top / step + 1 }, (_, i) => i * step);
-}
-/** Cột: bo 4px ở đầu dữ liệu, vuông ở đường gốc */
-const colPath = (x, top, bot, w, r) => {
-  const h = bot - top;
-  if (h <= 0) return '';
-  r = Math.min(r, h, w / 2);
-  return `M${x},${bot}V${top + r}Q${x},${top} ${x + r},${top}H${x + w - r}Q${x + w},${top} ${x + w},${top + r}V${bot}Z`;
-};
-/** Kích thước khung chứa [ref, rộng, cao] — biểu đồ vẽ vừa khít khung */
-function useSize() {
-  const ref = useRef(null);
-  const [z, setZ] = useState([0, 0]);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    const read = () => setZ((o) => (o[0] === el.clientWidth && o[1] === el.clientHeight ? o : [el.clientWidth, el.clientHeight]));
-    read();
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, ...z];
-}
-
-/**
- * Cột theo ngày / giờ / xưởng. Mỗi mốc: cột chính = SỐ ĐĂNG KÝ (chồng theo stack, số ghi trên đầu cột)
- * và cột hẹp bên cạnh = không đăng ký mà ăn (side, '' = không có). Xem theo món (không có side) thì số Chính / Bánh ghi ngay trong cột.
- * rows[i] = { k, l1, l2, title, ...số liệu } · bấm 1 cột = lọc
- */
-function Bars({ rows, stack, side, sel, onPick, name, total }) {
-  const [ref, w, h] = useSize();
-  const [tip, setTip] = useState(null);   // { x, y, flip, up, k }
-  const H = Math.max(120, h || 230), L = 34, R = 6, T = 22, B = 38;
-  const ticks = niceTicks(Math.max(...rows.map((r) => Math.max(r.reg, side ? r[side] : 0))));
-  const top = ticks[ticks.length - 1];
-  const y = (v) => T + (H - T - B) * (1 - v / top);
-  const band = w > 0 ? (w - L - R) / rows.length : 0;
-  const cw = Math.min(side ? 24 : 38, band * (side ? 0.5 : 0.65)), sw = side ? Math.min(12, band * 0.25) : 0, full = cw + (side ? sw + 2 : 0);
-  const every = band < 36 ? Math.ceil(36 / Math.max(band, 1)) : 1;   // màn hẹp: bớt nhãn cho khỏi đè nhau
-  const move = (e, k) => {
-    const r = ref.current.getBoundingClientRect(), x = e.clientX - r.left;
-    setTip({ x, y: e.clientY - r.top, flip: x > r.width / 2, up: e.clientY - r.top > H * 0.4, k });
-  };
-  const td = tip && rows.find((r) => r.k === tip.k);
-  return (
-    <div ref={ref} className="rchart fit" onMouseLeave={() => setTip(null)}>
-      {w > 0 && <svg width={w} height={H} role="img" aria-label={name}>
-        {ticks.map((t) => <g key={t}>
-          <line x1={L} x2={w - R} y1={y(t)} y2={y(t)} className="rgl" />
-          <text x={L - 8} y={y(t) + 4} className="rtick" textAnchor="end">{t}</text>
-        </g>)}
-        {rows.map((r, i) => {
-          const x0 = L + i * band, cx = x0 + band / 2, x = cx - full / 2, label = i % every === 0;
-          const parts = stack.filter((s) => r[s] > 0);
-          let base = 0;
-          return <g key={r.k} className={sel && sel !== r.k ? 'dim' : ''}>
-            {(sel === r.k || td?.k === r.k) && <rect x={x0 + 1} y={4} width={Math.max(0, band - 2)} height={H - B - 4} rx="8" className="rband" />}
-            {parts.map((s, n) => {
-              const bot = y(base) - (n ? 2 : 0);
-              base += r[s];
-              return <path key={s} d={colPath(x, Math.min(y(base), bot - 1), bot, cw, n === parts.length - 1 ? 4 : 0)} className={'m-' + s} />;
-            })}
-            {!side && cw >= 24 && parts.map((s, n) => {   // số trong cột: chỉ ghi khi đủ chỗ
-              const from = parts.slice(0, n).reduce((a, k) => a + r[k], 0), a = y(from + r[s]), b = y(from);
-              return b - a >= 15 && <text key={s} x={x + cw / 2} y={(a + b) / 2 + 4} textAnchor="middle" className={'rin ' + s}>{r[s]}</text>;
-            })}
-            {r.reg > 0 && label && <text x={x + cw / 2} y={y(r.reg) - 6} textAnchor="middle" className="rcap">{r.reg}</text>}
-            {side && r[side] > 0 && <path d={colPath(x + cw + 2, y(r[side]), y(0), sw, 4)} className={'m-' + side} />}
-            {side && r[side] > 0 && band >= 44 && <text x={x + cw + 2 + sw / 2} y={y(r[side]) - 5} textAnchor="middle" className="rcap">{r[side]}</text>}
-            {label && <text x={cx} y={H - B + 16} textAnchor="middle" className={'rxl' + (sel === r.k ? ' b' : '')}>{r.l1}</text>}
-            {label && <text x={cx} y={H - B + 31} textAnchor="middle" className="rxs">{r.l2}</text>}
-            <rect x={x0} y={0} width={band} height={H} fill="transparent" className="rhit" onMouseMove={(e) => move(e, r.k)} onClick={() => onPick(r.k)} />
-          </g>;
-        })}
-        <line x1={L} x2={w - R} y1={y(0)} y2={y(0)} className="raxis" />
-      </svg>}
-      {td && <div className={'rtip' + (tip.flip ? ' flip' : '') + (tip.up ? ' up' : '')} style={{ left: tip.x, top: tip.y }}>
-        <b>{td.title}</b>
-        <span className="tot">{total}<em>{td.reg}</em></span>
-        {side && <span className="mut">Món chính {td.main} · Bánh ngọt {td.banh}</span>}
-        {stack.map((s) => (s !== 'wait' || td.wait > 0) && <span key={s}><i className={'k ' + s} />{ST_NAME[s]}<em>{td[s]}</em></span>)}
-        {side && <span className="tot"><i className={'k ' + side} />{ST_NAME[side]}<em>{td[side]}</em></span>}
-        <span className="mut">Làm theo ca {td.working} · chưa đăng ký {td.miss}{td.offReg > 0 && ` · đi làm ngày nghỉ ${td.offReg}`}</span>
-      </div>}
-    </div>
-  );
-}
-
 /** ▲▼ so với kỳ trước; up = 'bad' | 'good': tăng là xấu hay tốt */
 const Delta = ({ n, unit = '', up, than }) => (n === 0 ? <span className="dl">Bằng {than}</span>
   : <span className={'dl ' + ((n > 0) === (up === 'good') ? 'good' : 'bad')}>{n > 0 ? '▲' : '▼'} {Math.abs(n)}{unit} so với {than}</span>);
@@ -164,6 +71,8 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   const [dish, setDish] = useState(false);           // biểu đồ: false = tình trạng ăn, true = số món chính / bánh
   const [trail, setTrail] = useState([]);            // trang chi tiết đang mở: [{ dim, v, kind }, …], cuối = đang xem, trước đó = để quay lại
   const [hist, setHist] = useState(null);            // 28 ngày đã qua, tải khi mở trang chi tiết lần đầu
+  const [who, setWho] = useState('');                // MSNV đang mở popup chi tiết nhân viên ('' = đóng)
+  const [next13, setNext13] = useState(null);        // 13 ngày tới, tải khi mở popup chi tiết nhân viên lần đầu
   const [cmd, setCmd] = useState(null);              // lệnh cho danh sách nhân viên: { tab, q }
   const [busy, setBusy] = useState(false);
 
@@ -211,7 +120,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   }, [rep, f]);
   /* trang chi tiết */
   const at = trail[trail.length - 1];
-  const needHist = !!at && !hist;
+  const needHist = (!!at || !!who) && !hist;
   useEffect(() => {
     if (!needHist) return undefined;
     let on = true;
@@ -220,6 +129,14 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   }, [needHist, user.code, toast]);
   const keep = useCallback((p, m, past, all) => match({ ...NO_FILTER, shift: all ? '' : f.shift, slot: f.slot, date: past ? '' : f.date }, p, m), [f.shift, f.slot, f.date]);
   const closeDetail = useCallback(() => setTrail([]), []);
+  const closeWho = useCallback(() => setWho(''), []);
+  const needNext = !!who && !next13;
+  useEffect(() => {
+    if (!needNext) return undefined;
+    let on = true;
+    api.getReport(user.code, 1, 13).then((r) => { if (on) setNext13(r); }).catch((e) => toast(e.message, 'bad'));
+    return () => { on = false; };
+  }, [needNext, user.code, toast]);
 
   const pickPeriod = (k) => { setPeriod(k); setF((x) => ({ ...x, date: '' })); if (k === 'today' || k === 'tmr') setBy((b) => (b === 'date' ? 'plant' : b)); };
   const toggle = (dim, v) => setF((x) => ({ ...x, [dim]: x[dim] === v ? '' : v }));
@@ -276,7 +193,10 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   });
   const charts = (multi ? ['date', 'slot'] : ['slot', 'plant']).map((k) => [k, series(k)]);
   const byDish = future || dish;                                    // ngày tới chưa có ai ăn → luôn xem theo món
-  const stack = byDish ? ['main', 'banh'] : ['ate', 'skip', 'wait'], side = byDish ? '' : 'walk';
+  /* CỘT CHỒNG 1 cột / mốc, số ghi trong từng phần (giống màn nhóm):
+   *  theo món / ngày tới: Chính · Bánh → số trên cột = suất bếp cần nấu (giữ nguyên, bếp cần số này)
+   *  tình trạng ăn: đã ăn · không ăn · chưa nhận (= đăng ký) + không ĐK mà ăn ở trên cùng → số trên cột = đã đăng ký + không ĐK mà ăn */
+  const stack = byDish ? ['main', 'banh'] : ['ate', 'skip', 'wait', 'walk'], side = '';
   const filters = Object.keys(DIMS).filter((k) => f[k]);
   const when = day ? dayLabel(fromKey(day.date)) : `${dayShort(rep.days[0].date)} → ${dayShort(rep.days[rep.days.length - 1].date)}`;
   const where = filters.filter((k) => k !== 'date').map((k) => label(k, f[k])).join(' · ') || 'toàn bộ nhân viên';
@@ -305,6 +225,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   const coAll = company(), allAvg = future ? { n: coAll.miss, of: coAll.working } : { n: coAll.skip, of: coAll.ate + coAll.skip };
   const dishes = ['main', 'banh'].map((k) => { const l = persons.flatMap((p) => p.a.list.filter((m) => m.choice === k)), n = l.filter((m) => m.st === 'skip').length; return { k, name: ST_NAME[k], n, of: n + l.filter((m) => m.st === 'ate').length }; });
 
+  const whoRow = who && persons.find((p) => p.code === who);   // theo bộ lọc đang xem; lọc mất người đó thì popup đóng
   const whenMeals = whenAt && rep.people.flatMap((p) => p.meals.filter((m) => match(whenAt.k ? { ...f, [pieDim]: whenAt.k } : f, p, m)).map((m) => ({ p, m })));
 
   /* các ô số chung của 1 dòng bảng tổng hợp */
@@ -363,13 +284,13 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
       <div className={'ov-charts' + (multi ? '' : ' one')}>
         {charts.map(([k, data], i) => <div key={k} className="rcard">
           <div className="ov-head">
-            <h3>Theo {DIMS[k][0].toLowerCase()}<small>{i > 0 ? 'bấm cột để lọc' : `số trên cột = ${past ? 'số suất đã đăng ký' : 'số suất bếp cần nấu'}`}</small></h3>
+            <h3>Theo {DIMS[k][0].toLowerCase()}<small>{i > 0 ? 'bấm cột để lọc' : `số trên cột = ${!byDish ? 'đã đăng ký + không ĐK mà ăn' : past ? 'số suất đã đăng ký' : 'số suất bếp cần nấu'}`}</small></h3>
             {i === 0 && !future && <div className="seg" role="group" aria-label="Biểu đồ xem theo">
               <button aria-pressed={!dish} onClick={() => setDish(false)}>Tình trạng ăn</button><button aria-pressed={dish} onClick={() => setDish(true)}>Món chính / Bánh</button></div>}
             {i === 0 && <div className="ov-leg r">{stack.filter((x) => x !== 'wait' || tot.wait > 0).map((x) => <span key={x}><i className={'k ' + x} />{ST_NAME[x]}</span>)}
-              {side && <span><i className={'k ' + side} />{ST_NAME[side]}</span>}</div>}
+              <span title="Nền cam = tỉ lệ không ăn / không ĐK mà ăn (ngày tới: chưa ĐK) cao hơn hẳn mức chung của biểu đồ, không phải do ngẫu nhiên. Rê chuột vào cột để xem lý do"><i className="k flag" />{future ? 'Nhiều người chưa ĐK' : 'Ngày bất thường'}</span></div>}
           </div>
-          {data.length ? <Bars total={cook} rows={data} stack={stack} side={side} sel={f[k]} onPick={(v) => toggle(k, v)} name={`Số suất theo ${DIMS[k][0].toLowerCase()}`} /> : <div className="empty">Không có số liệu</div>}
+          {data.length ? <Bars nums="all" flag={future ? ['miss'] : ['skip', 'walk']} total={cook} rows={data} stack={stack} side={side} sel={f[k]} onPick={(v) => toggle(k, v)} name={`Số suất theo ${DIMS[k][0].toLowerCase()}`} /> : <div className="empty">Không có số liệu</div>}
         </div>)}
       </div>
 
@@ -421,11 +342,13 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
       </div>{/* hết phần 1 màn hình */}
 
       {/* 4. danh sách: cuộn xuống */}
-      <PeopleList persons={persons} tot={tot} future={future} oneDay={oneDay} slotOf={slotOf} day={dayShort} where={where} when={when} cmd={cmd} />
+      <PeopleList persons={persons} tot={tot} future={future} oneDay={oneDay} slotOf={slotOf} day={dayShort} where={where} when={when} cmd={cmd} onPick={(p) => setWho(p.code)} />
       {dishTab && !future && <DishStats tab={dishTab} days={rep.days} meals={persons.flatMap((p) => p.a.list)} avg={allAvg} day={dayShort} scope={`${when} · ${where}`}
         onTab={setDishTab} onMore={rep.period !== 'p30' && !f.date ? () => pickPeriod('p30') : null} onClose={closeDish} />}
       {whenAt && <SkipWhen name={whenAt.name} kind={pieKind} avg={allAvg} slots={rep.slots} day={dayShort} scope={when} onClose={closeWhen} meals={whenMeals}
         onFilter={whenAt.k && f[pieDim] !== whenAt.k ? () => { setF((o) => ({ ...o, [pieDim]: whenAt.k })); setWhenAt(null); } : null} />}
+      {whoRow && <PersonDetail p={whoRow} when={f.date ? dayShort(f.date) : when} future={future} judge={(k, a) => facts(k, a, coAll)} refShort="TB công ty" over={ODD.times}
+        hist={hist} keep={keep} next={next13 ? next13.people.find((x) => x.code === who)?.meals || null : null} slotOf={slotOf} day={dayShort} onClose={closeWho} />}
       {at && <OddDetail at={at} people={rep.people} hist={hist} keep={keep} future={future} day={dayShort} when={when}
         onGo={(x, same) => setTrail((t) => [...(same ? t.slice(0, -1) : t), x])} onBack={trail.length > 1 ? () => setTrail((t) => t.slice(0, -1)) : null}
         onClose={closeDetail} onNames={namesOf} onFilter={filterBy} />}

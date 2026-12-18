@@ -3,7 +3,7 @@
  * Dữ liệu vào: people[] của api.getReport — mỗi người có meals[] = { date, works, choice, slot, st, at }.
  */
 /** Tên trạng thái suất ăn (dùng chung cho biểu đồ, ô số, danh sách) */
-export const ST_NAME = { ate: 'Đã ăn', skip: 'Đăng ký mà không ăn', wait: 'Hôm nay chưa nhận', walk: 'Không đăng ký mà ăn', main: 'Món chính', banh: 'Bánh ngọt' };
+export const ST_NAME = { ate: 'Đã ăn', skip: 'Đăng ký mà không ăn', wait: 'Hôm nay chưa nhận', walk: 'Không đăng ký mà ăn', main: 'Món chính', banh: 'Bánh ngọt', miss: 'Đi làm mà chưa đăng ký' };
 /** So tên theo tiếng Việt, "Tổ 2" trước "Tổ 10" */
 export const byName = new Intl.Collator('vi', { numeric: true }).compare;
 export const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -94,14 +94,14 @@ export function versus(n, usual, unit) {
 }
 /**
  * Viết 1 kết quả facts / findOdd thành lời: [CÓ BAO NHIÊU, TỈ LỆ Ở ĐÂY VÀ TRUNG BÌNH CÔNG TY, HƠN KÉM BAO NHIÊU].
- * day(k) = ngày dạng ngắn
+ * day(k) = ngày dạng ngắn · ref = tên mốc so sánh (x.avg): mặc định trung bình công ty, màn nhóm dùng "mục tiêu tối đa"
  */
 export const SAY = { skip: 'suất đăng ký rồi không ăn', walk: 'suất ăn mà không đăng ký', miss: 'lượt đi làm không đăng ký ăn' };
 export const unitOf = (kind) => SAY[kind].split(' ')[0];   // 'suất' | 'lượt'
-export function sayOdd(x, day) {
+export function sayOdd(x, day, ref = 'trung bình công ty') {
   return [`${x.n} ${SAY[x.kind]}${x.date ? ` ngày ${day(x.date)}` : ''}`,
-    `${x.n}/${x.of} ${x.unit} = ${pctText(x.rate)}, trung bình công ty ${pctText(x.avg)}`,
-    x.n < ODD.min ? 'Số lần còn ít, chưa đủ để kết luận' : `So với trung bình công ty: ${versus(x.n, x.usual, unitOf(x.kind))[0]}`];
+    `${x.n}/${x.of} ${x.unit} = ${pctText(x.rate)}, ${ref} ${pctText(x.avg)}`,
+    x.n < ODD.min ? 'Số lần còn ít, chưa đủ để kết luận' : `So với ${ref}: ${versus(x.n, x.usual, unitOf(x.kind))[0]}`];
 }
 /** Có bất thường không; tests = số phép so trong cả bảng. Không → null */
 function judge(kind, a, all, r0, tests) {

@@ -1761,3 +1761,182 @@ main:has(.mplan){padding-block:8px 90px}
 .dpick-foot span{flex:1 1 260px;min-width:0}
 @media(max-width:900px){.mcal{grid-template-columns:repeat(7,minmax(104px,1fr))}.mquick .hint{margin-left:0;flex-basis:100%}}
 
+/* ===== Thống kê nhóm (quản lý nhân viên) · dùng chung khung .ov-* / .pie / .rkpi của màn công ty, phần riêng có tiền tố tm- ===== */
+@media(min-width:1101px){.rkpis.tm-k5{grid-template-columns:1.15fr repeat(4,minmax(0,1fr))}}
+.tm-one .rkpi span em{font-style:normal;font-weight:700;color:var(--muted)}
+.tm-one .rkpi span em.tm-hi{font-weight:800;color:#b3420a}
+/* ô chính nền xanh: ▲▼ đặt trong nhãn trắng cho đọc được màu */
+.tm-one .rkpi.hero span.dl{align-self:flex-start;background:#fff;border-radius:99px;padding:0 8px;color:var(--muted)}
+.tm-one .rkpi.hero span.dl.good{color:#0f7a5a}.tm-one .rkpi.hero span.dl.bad{color:#b3420a}
+/* khung trái: biểu đồ lấy phần còn lại, 2 khung dưới cao theo số dòng */
+.tm-chart>.rchart.fit{min-height:170px}
+/* Hay bỏ vào lúc nào: 1 hàng gọn dưới biểu đồ, ngăn bằng 1 đường mảnh */
+.tm-chart>.tm-when{flex:none;margin:8px 0 0;padding-top:8px;border-top:1px solid var(--line)}
+.tm-when figcaption{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-bottom:6px;font-size:13px}.tm-when figcaption b{color:var(--brand)}.tm-when figcaption small{font-size:12px;color:var(--muted)}
+.tm-wp{display:grid;grid-template-columns:minmax(0,.85fr) repeat(3,minmax(0,1fr));gap:6px}
+.tm-wp button{all:unset;box-sizing:border-box;min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:1px;padding:5px 10px;border-radius:10px;background:#f6f8fc;border:1px solid transparent}
+.tm-wp button:hover,.tm-wp button:focus-visible{border-color:var(--brand);background:var(--brand-bg)}
+.tm-wp button:disabled{cursor:default;opacity:.55;border-color:transparent;background:#f6f8fc}
+.tm-wp small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:600;color:var(--muted)}
+.tm-wp span{display:flex;align-items:baseline;gap:6px;min-width:0;white-space:nowrap}
+.tm-wp b{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:800;color:var(--ink)}
+.tm-wp em{margin-left:auto;flex:none;padding:0 8px;border-radius:99px;background:#fdebdf;font-style:normal;font-size:12px;font-weight:800;line-height:18px;color:#b3420a;font-variant-numeric:tabular-nums}.tm-wp em.zero{background:#eef1f6;color:var(--muted)}
+.tm-wp .tm-wp-all{background:var(--brand-bg)}.tm-wp .tm-wp-all small{color:var(--brand)}.tm-wp .tm-wp-all b{font-size:17px;color:var(--brand)}
+.tm-wp .tm-wp-all i{font-style:normal;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.tm-wp .tm-wp-all u{margin-left:auto;text-decoration:none;font-size:12px;font-weight:700;color:var(--brand)}
+.tm-wp-none{margin:0;padding:6px 10px;border-radius:10px;background:#f6f8fc;font-size:12.5px;color:var(--muted)}
+/* bảng nhân viên: không cuộn trong khung, tên + nhãn "nhắc gì" được xuống hàng */
+.tm-people{display:flex;flex-direction:column;min-height:0}
+.tm-people>.rtw{flex:none}
+.tm-tbl td.who{white-space:normal;min-width:150px}
+.tm-tbl td.who small,.tm-tbl tfoot td small{display:block;margin:0}
+.tm-tbl td.tm-up b{color:#b3420a}
+.tm-tags{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}
+.tm-tags em{font-style:normal;font-size:11px;font-weight:700;line-height:1.5;border-radius:99px;padding:0 8px;background:#fff3e4;color:#9a4a05}
+.tm-tags em.hi{background:#fdecec;color:#b42318}
+/* lịch từng ngày trong danh sách đầy đủ */
+.tm-cal{display:flex;gap:2px}
+.tm-cal i{flex:none;width:12px;height:18px;border-radius:3px}
+.tm-cal.sm{gap:1px}.tm-cal.sm i{width:7px}
+.tm-c-ate{background:var(--s-ate)}.tm-c-skip{background:var(--s-skip)}.tm-c-wait{background:var(--s-wait)}.tm-c-walk{background:var(--s-walk)}
+.tm-c-main{background:var(--c-main)}.tm-c-banh{background:var(--c-banh)}
+.tm-c-none{background:#fff;box-shadow:inset 0 0 0 1.5px #8a97ad}.tm-c-off{background:#eef1f6}
+.tm-calkey{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;margin:0;font-size:12px;font-weight:600;color:var(--muted)}
+.tm-calkey span{display:inline-flex;align-items:center;gap:5px}.tm-calkey i{width:10px;height:14px;border-radius:3px}
+@media(max-width:1500px){.tm-chart>.rchart.fit{flex:none;height:240px}}
+@media(max-width:700px){.tm-wp{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* ===== Ghi chú giờ ăn theo ca + OT (màn nhân viên · màn đăng ký cho nhóm) ===== */
+span.mt-line{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 6px;color:var(--muted)}
+span.mt-line span{display:inline;gap:0}
+.mt-line svg{flex:none;color:var(--brand)}
+.mt-line b{font-weight:700;color:var(--ink);margin-right:4px}
+.mt-line em{font-style:normal;font-weight:800;color:var(--brand)}
+.mt-line small{font-size:inherit;margin-left:4px}
+.mt-line i{width:auto;height:auto;font-style:normal;margin:0 6px 0 2px}
+.tfoot .mt-line{flex-basis:100%}
+/* nút Thoát trên thanh đầu màn đăng ký: màn hẹp chỉ còn biểu tượng cho khỏi tràn */
+@media(max-width:1300px){.ehead .btn.tb-exit{padding:0 10px}.ehead .btn.tb-exit span{display:none}}
+
+/* màn nhóm: so với mục tiêu · trong mục tiêu / đạt = xanh, vượt / chưa đạt = cam (.tm-hi) */
+.tm-one .rkpi span em.tm-ok{font-weight:800;color:#0f7a5a}
+
+/* ---- Thống kê nhóm: cột "chưa đăng ký" ngày tới · xu hướng 8 tuần · ai tốt lên / xấu đi ---- */
+.rchart .m-miss{fill:var(--warn)}
+.tm-two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8px}
+.tm-tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.tm-tr-p{margin:0;min-width:0}
+.tm-tr-p figcaption{display:flex;align-items:baseline;gap:8px;font-size:13.5px;font-weight:800;color:var(--ink)}.tm-tr-p figcaption small{font-size:12px;font-weight:600;color:var(--muted)}
+.tm-tr-p figcaption::before{content:"";flex:none;align-self:center;width:14px;height:3px;border-radius:2px;background:var(--tr)}
+.tm-tr-skip{--tr:var(--s-skip)}.tm-tr-miss{--tr:var(--warn)}
+.tm-tr-c{height:150px}
+.tm-tr-c .tm-tr-line{fill:none;stroke:var(--tr);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.tm-tr-c .tm-tr-dot{fill:var(--card);stroke:var(--tr);stroke-width:2}.tm-tr-c .tm-tr-dot.hi{fill:var(--tr);stroke:var(--card)}
+.tm-tr-c .tm-tr-lim{stroke:var(--ink);stroke-width:1;stroke-dasharray:4 3;opacity:.45}
+.tm-tr-c .tm-tr-limt{font-size:10.5px;font-weight:700;fill:var(--muted)}
+.tm-tr-c .tm-tr-end{font-size:11.5px;font-weight:800;fill:var(--ink);font-variant-numeric:tabular-nums}
+.tm-tr-c .tm-tr-x{stroke:#c9d1dd;stroke-width:1}
+.tm-tr-c .rxs.b{fill:var(--ink);font-weight:700}
+.tm-ch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tm-ch h4{display:flex;align-items:baseline;gap:8px;margin:0 0 4px;font-size:13.5px;color:var(--ink)}.tm-ch h4 small{font-size:12px;font-weight:600;color:var(--muted)}
+.tm-ch ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.tm-ch li button{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n d" "s d";column-gap:8px;padding:5px 8px;border-radius:10px}
+.tm-ch li button:hover,.tm-ch li button:focus-visible{background:#f1f4fa}
+.tm-ch li b{grid-area:n;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.tm-ch li span{grid-area:s;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tm-ch li em{grid-area:d;align-self:center;padding:1px 9px;border-radius:99px;font-style:normal;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums}
+.tm-ch-worse li em{background:#fdebdf;color:#b3420a}.tm-ch-better li em{background:#e3f4ec;color:#0f7a5a}
+.tm-ch-empty{margin:4px 8px 0;font-size:12.5px;color:var(--muted)}
+.tm-ch-none{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:14px 4px;font-size:13px;color:var(--muted)}
+@media(max-width:1100px){.tm-two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.tm-tr,.tm-ch{grid-template-columns:minmax(0,1fr)}}
+
+/* Thống kê nhóm: tự chọn từ ngày → đến ngày (cạnh các nút khoảng thời gian; viền xanh khi đang dùng) */
+.tm-range{display:flex;align-items:center;gap:2px;height:34px;padding:0 4px;border:1.5px solid var(--sky-line);border-radius:10px;background:var(--card);font-size:13px;color:var(--muted)}.tm-range.on{border-color:var(--brand);background:var(--brand-bg)}
+.tm-range input{font:inherit;font-size:13px;font-weight:700;color:var(--ink);border:0;background:transparent;padding:2px 4px;min-width:0;border-radius:6px}.tm-range.on input{color:var(--brand)}.tm-range input:focus-visible{outline:2px solid var(--brand);outline-offset:0}
+/* Thống kê nhóm: cột chồng 1 cột / ngày → số trong từng phần */
+.rchart .rin:is(.ate,.skip,.walk,.miss){fill:#fff}.rchart .rin.wait{fill:var(--ink)}
+.rchart .rin{font-variant-numeric:tabular-nums}
+/* Biểu đồ cột: mốc cao hơn hẳn mức chung (Bars flag) — nền cam nhạt cả cột, chấm cam dưới trục, nhãn cam */
+.rchart .rflag{fill:var(--warn-bg)}.rchart .rflag-dot{fill:var(--warn)}.rchart .rxl.w{fill:#b3420a;font-weight:800}
+.k.flag{background:var(--warn-bg);border:1.5px solid var(--warn)}.rtip span.rwarn{color:#b3420a;font-weight:700;font-size:11.5px}
+
+/* Danh sách nhân viên: bấm 1 dòng → popup chi tiết */
+.rtbl tr.pick{cursor:pointer}.rtbl tr.pick:hover td{background:#f4f7fc}.rtbl tr.pick:hover .ov-pick b{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
+
+/* ---- PersonDetail: hồ sơ 1 nhân viên — đầu trang, 4 ô chỉ số, 2 cột (cần xử lý · lịch) ---- */
+.od.pd{width:min(1000px,100%);padding:0;background:#f5f7fb}
+.pd-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:14px;margin:0!important;padding:16px 22px;background:var(--card);border-bottom:1px solid var(--line);border-radius:18px 18px 0 0}
+.pd-av{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--brand);color:#fff;font-size:20px;font-weight:800}
+.pd-head>div{flex:1;min-width:0}
+.pd-head h2{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0;font-size:21px;line-height:1.25}
+.pd-head h2 em{padding:3px 10px;border-radius:99px;font-style:normal;font-size:12px;font-weight:800;letter-spacing:.01em}
+.pd-head h2 em.bad{background:var(--warn-bg);color:#b3420a;box-shadow:inset 0 0 0 1px #f6c9a6}.pd-head h2 em.ok{background:var(--ok-bg);color:var(--ok)}
+.pd-head p{display:flex;flex-wrap:wrap;margin:4px 0 0;font-size:13px;color:var(--muted)}
+.pd-head p span+span::before{content:"";display:inline-block;width:3px;height:3px;margin:0 9px 3px;border-radius:50%;background:#b4bcc8}
+.pd-head p b{color:var(--ink);font-variant-numeric:tabular-nums}
+.pd-body{padding:16px 22px 20px}
+.pd-h{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pd-h small{font-size:11.5px;font-weight:700;letter-spacing:0;text-transform:none;color:#b3420a}
+* + .pd-h{margin-top:18px}
+/* 4 ô chỉ số */
+.pd-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.pd-k{display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.pd-k small{font-size:12px;font-weight:700;color:var(--muted)}
+.pd-k b{display:flex;align-items:baseline;gap:6px;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}.pd-k b i{font-style:normal;font-size:12.5px;font-weight:600;color:var(--muted)}
+.pd-k>span:last-child{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pd-k.bad{border-color:#f3b58a;box-shadow:inset 3px 0 0 var(--warn)}.pd-k.bad b{color:#b3420a}
+.pd-meter{position:relative;display:block;height:6px;margin:2px 0;border-radius:99px;background:#e9edf4}
+.pd-meter i{position:absolute;inset:0 auto 0 0;border-radius:99px;background:var(--ok)}.pd-meter.bad i{background:var(--warn)}
+.pd-meter u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink);opacity:.55}
+/* 2 cột */
+.pd-cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px}
+.pd-fine{display:flex;gap:12px;padding:14px 16px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--ok)}
+.pd-fine>div{display:flex;flex-direction:column;gap:2px}.pd-fine b{color:var(--ink)}.pd-fine span{font-size:13px;color:var(--muted)}
+.pd-issue{padding:14px 16px;border-radius:12px;background:var(--card);border:1px solid #f3c7a7;box-shadow:inset 4px 0 0 var(--warn)}
+.pd-issue+.pd-issue{margin-top:10px}
+.pd-issue header{display:flex;align-items:center;gap:8px;margin-bottom:8px}.pd-issue h4{margin:0;font-size:15px}
+.pd-issue header em{padding:2px 8px;border-radius:6px;background:#d92d20;font-style:normal;font-size:11px;font-weight:800;color:#fff;text-transform:uppercase;letter-spacing:.04em}
+.pd-num{display:grid;grid-template-columns:auto auto 1fr;align-items:baseline;column-gap:8px;margin-bottom:10px}
+.pd-num b{font-size:30px;line-height:1;color:#b3420a;font-variant-numeric:tabular-nums}.pd-num>span{font-size:13px;color:var(--muted)}
+.pd-num strong{justify-self:end;padding:2px 10px;border-radius:99px;background:var(--warn);color:#fff;font-size:14px;font-variant-numeric:tabular-nums}
+.pd-num .pd-meter{grid-column:1/-1;margin-top:8px}.pd-num small{grid-column:1/-1;margin-top:2px;font-size:12px;color:#7a3a0d}
+.pd-issue dl{display:grid;grid-template-columns:86px minmax(0,1fr);gap:6px 10px;margin:0;font-size:13px}
+.pd-issue dt{color:var(--muted);font-weight:600}.pd-issue dd{margin:0;font-variant-numeric:tabular-nums}
+.pd-spark{display:inline-flex;align-items:center;gap:8px}.pd-spark>span{display:inline-flex;align-items:flex-end;gap:2px;height:18px}
+.pd-spark i{width:6px;border-radius:2px 2px 0 0;background:var(--warn)}.pd-spark i.z{background:#dfe4ec}
+.pd-spark b.up{color:#b3420a}.pd-spark b.down{color:var(--ok)}
+.pd-do{display:flex;align-items:flex-start;gap:8px;margin:12px 0 0;padding:9px 12px;border-radius:10px;background:var(--brand-bg);font-size:13px;font-weight:600;color:var(--brand)}.pd-do svg{flex:none;margin-top:2px}
+/* bảng */
+.pd-tbl{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13px;font-variant-numeric:tabular-nums}
+.pd-tbl th,.pd-tbl td{padding:7px 10px;text-align:left;white-space:nowrap;border-bottom:1px solid #eef1f6}
+.pd-tbl thead th{background:#f8fafc;font-size:11.5px;font-weight:700;color:var(--muted)}
+.pd-tbl tbody tr:last-child>*{border-bottom:0}
+.pd-st{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;color:#fff}.pd-st.tm-c-none{color:#b3420a;box-shadow:inset 0 0 0 1.5px var(--warn)}
+.pd-more{all:unset;display:block;margin:6px auto 0;padding:4px 10px;border-radius:8px;cursor:pointer;font-size:12.5px;font-weight:700;color:var(--brand)}.pd-more:hover{background:var(--brand-bg)}
+.pd-wk th,.pd-wk td{text-align:right}.pd-wk tbody th{text-align:left;font-weight:600}
+.pd-wk td.z{color:#b4bcc8}.pd-wk td.hi{font-weight:800;color:#b3420a}.pd-wk tr.bad th{color:#b3420a}
+/* lịch theo tuần */
+.pd-cal{display:flex;flex-direction:column;gap:4px;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.pd-cal>div{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.pd-cal-h span{text-align:center;font-size:11px;font-weight:700;color:var(--muted)}
+.pd-cal>div>span[role=cell]{display:flex;flex-direction:column;align-items:center;justify-content:space-between;height:36px;padding-top:4px;border-radius:8px;background:#f6f8fc;overflow:hidden;cursor:default}
+.pd-cal span b{font-size:12.5px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.pd-cal span i{align-self:stretch;height:6px}
+.pd-cal span.out{background:transparent}.pd-cal span.out b{color:#cfd6e0;font-weight:500}
+.pd-cal span.bad{background:var(--warn-bg);box-shadow:inset 0 0 0 1.5px var(--warn)}.pd-cal span.bad b{font-weight:800;color:#b3420a}
+.pd-key{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 2px 0;font-size:12px;color:var(--muted)}
+.pd-key span{display:inline-flex;align-items:center;gap:5px}.pd-key i{width:10px;height:10px;border-radius:3px}.pd-key b{color:var(--ink);font-variant-numeric:tabular-nums}
+.pd-key span.bad,.pd-key span.bad b{color:#b3420a;font-weight:700}
+/* 13 ngày tới */
+.pd-next{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--ok);font-weight:700}
+.pd-next.bad{align-items:flex-start;color:var(--ink);font-weight:400;border-color:#f3c7a7;box-shadow:inset 4px 0 0 var(--warn)}
+.pd-next.bad>b{font-size:26px;line-height:1;color:#b3420a;font-variant-numeric:tabular-nums}.pd-next.bad>b small{font-size:13px;color:var(--muted)}
+.pd-next.bad span{font-weight:600}.pd-next.bad p{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0}
+.pd-next.bad em{padding:2px 8px;border-radius:6px;background:var(--warn-bg);font-style:normal;font-size:12px;font-weight:700;color:#b3420a}
+@media(max-width:860px){.pd-cols{grid-template-columns:minmax(0,1fr)}.pd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Thống kê nhóm: tổng hợp theo ca */
+.tm-shift tbody tr{cursor:pointer}.tm-shift td.l small{display:block;font-size:11.5px;color:var(--muted)}.tm-shift tfoot td.l small{display:block}
+.tm-shift td.tm-up b{color:#b3420a}.tm-shift td.tm-ok b{color:#0f7a5a}.tm-shift tr.tm-dim td{opacity:.55}
+/* cột "đăng ký mà không ăn": chỉ tô màu số; vượt mức tối đa → đỏ, to hơn */
+.tm-skp{font-weight:800;font-variant-numeric:tabular-nums;color:var(--warn)}
+.tm-skp.hi{color:var(--bad);font-size:15px}
+.rtbl td.tm-skc small{display:block;margin-top:1px;font-size:11px;font-weight:600;color:var(--muted)}

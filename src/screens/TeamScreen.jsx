@@ -7,6 +7,7 @@ import { BANH } from '../data/mockData';
 import { WD, ddmm, dayLabel, fromKey } from '../utils/date';
 import useScanner from '../hooks/useScanner';
 import Celebrate from '../components/Celebrate';
+import MealTimes, { otText } from '../components/MealTimes';
 import { keep2 } from '../utils/text';
 
 const OPT_NAME = { main: 'Món chính', banh: 'Bánh ngọt' };
@@ -291,6 +292,8 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
         {noShow7 > 0 && <span className="ts-badge" aria-label={`${noShow7} suất không nhận trong 7 ngày qua`}><b>{noShow7}</b>suất không nhận</span>}</button>}
       {/* IT / admin từ Band 5 trở lên: chuyển sang trang Meal Manager (Nhân viên / Bếp / Thực đơn) */}
       {onSwitch && <button className="btn ws-go" onClick={onSwitch} title="Sang trang quản lý bếp và thực đơn"><Icon d={I.pot} size={18} w={2.6} />Bếp & Thực đơn<Icon d={I.right} size={16} w={3} /></button>}
+      {/* thoát thẳng về màn quét thẻ: mỗi lần bấm ô đã lưu ngay nên không mất gì */}
+      <button className="btn sm tb-exit" onClick={onExit} title="Về màn quét thẻ (đăng xuất) · các lựa chọn đã được lưu" aria-label="Thoát"><Icon d={I.out} size={16} /><span>Thoát</span></button>
       <button className="btn xong" onClick={() => { setZoom(null); setBrush(null); setDone(true); }}><Icon d={I.check} size={20} w={3} />Xong</button>
     </div>
   );
@@ -376,7 +379,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
                         onPointerDown={(e) => startDrag(e, r, i)}
                         onClick={(e) => { if (!brush || e.detail === 0) cellKey(r, i); }}   /* không cọ: nhảy món · có cọ: chỉ bàn phím, chuột/chạm đi qua kéo */
                         className={'sq' + (d.isOff ? ' off' : '') + (d.choice ? ' ' + d.choice : '') + (i === sel ? ' cur' : '') + (hit === m.code + '|' + i ? ' hit' : '') + (i === 0 ? ' t0' : '') + (i === 0 && shake === m.code + '|0' ? ' shake' : '') + (i > 0 && inRect(drag, r, i) ? ' hov' : '')}
-                        title={`${dayLabel(fromKey(d.date))}: ${d.choice ? OPT_NAME[d.choice] : d.isOff ? 'Nghỉ' : 'Chưa chọn'}${i === 0 ? ' · đã chốt' : ''}`}
+                        title={`${dayLabel(fromKey(d.date))}: ${d.choice ? OPT_NAME[d.choice] : d.isOff ? 'Nghỉ' : 'Chưa chọn'}${d.mealTime && (!d.isOff || d.choice) ? ` · ăn ${d.mealTime} (OT ${otText(d.otHours)}h)` : ''}${i === 0 ? ' · đã chốt' : ''}`}
                         aria-label={`${m.name} ${dayLabel(fromKey(d.date))}`}>
                         {d.choice && <FoodArt item={d.choice === 'main' ? menuDays[i].menu.main : menuDays[i].menu.banh} />}
                         {i === 0 && <i className="lk"><Icon d={I.lock} size={24} w={2.6} /></i>}
@@ -395,6 +398,8 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
             <span><i className="sq main"><FoodArt item={menuDays[sel || 1].menu.main} /></i>Món chính</span><span><i className="sq banh"><FoodArt item={BANH} /></i>Bánh ngọt (mỗi ngày)</span>
             <span><i className="sq" />Đi làm · chưa chọn</span><span><i className="sq off" />Nghỉ</span>
             <span className="hint">Bấm ô = đổi món: trống → Chính → Bánh → trống · Chọn nhiều: kéo qua nhiều ô</span>
+            {/* giờ ăn theo ca + OT (giờ của từng người từng ngày: rê chuột vào ô) */}
+            <MealTimes />
           </div>
         </div>
       </section>

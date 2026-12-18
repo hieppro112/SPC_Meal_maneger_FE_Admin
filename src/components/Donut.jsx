@@ -19,11 +19,13 @@ export function slices(rows) {
  *  title · unit = chữ dưới số ở giữa · parts = [{ k, name, n, of, color }] (slices() cho sẵn)
  *  avg = { n, of, heads: [tên cột số lượng, tên cột tổng, tên cột tỉ lệ], per } = số của CẢ CÔNG TY → thêm cột tỉ lệ, "so với trung bình công ty" và dòng
  *        "Trung bình công ty" ở cuối để đối chiếu (per = chữ sau số chênh: suất / lượt)
+ *        mốc khác (màn nhóm: mục tiêu): thêm name = tên mốc ("Mục tiêu tối đa"), n / of = tỉ lệ (vd. 5 / 100), rateOnly = dòng cuối chỉ ghi tỉ lệ
  *  sel = k đang lọc · onPick(k, name) = bấm 1 miếng / 1 dòng ("Khác" không bấm được) · onAll = nút xem ngày, giờ, ca của tất cả · none = câu khi không có số
  */
 export default function Donut({ title, unit, parts, avg, sel, onPick, onAll, none = 'Không có số liệu' }) {
   const [hot, setHot] = useState('');   // tên miếng đang rê chuột → miếng và dòng cùng sáng
   const sum = parts.reduce((a, p) => a + p.n, 0), live = (p) => onPick && p.k !== null;
+  const ref = avg.name || 'Trung bình công ty';
   const cls = (p) => [hot === p.name && 'on', sel && sel !== p.k && hot !== p.name && 'dim', live(p) && 'go'].filter(Boolean).join(' ');
   const act = (p) => ({ onMouseEnter: () => setHot(p.name), onClick: live(p) ? () => onPick(p.k, p.name) : undefined, title: live(p) ? 'Bấm để xem ngày nào, giờ nào, ca nào' : undefined });
   let at = 0;
@@ -42,11 +44,11 @@ export default function Donut({ title, unit, parts, avg, sel, onPick, onAll, non
         <text x="60" y="62" textAnchor="middle" className="pie-n">{sum}</text>
         <text x="60" y="76" textAnchor="middle" className="pie-u">{unit}</text>
       </svg>
-      <table className="cmp"><thead><tr><th />{avg.heads.map((h) => <th key={h}>{h}</th>)}<th>so với trung bình công ty</th><th /></tr></thead>
+      <table className="cmp"><thead><tr><th />{avg.heads.map((h) => <th key={h}>{h}</th>)}<th>so với {ref.toLowerCase()}</th><th /></tr></thead>
         <tbody>{parts.map((p) => { const usual = (p.of * avg.n) / (avg.of || 1), [text, tone] = versus(p.n, usual, avg.per); return <tr key={p.name} className={cls(p)} {...act(p)}>
           <td title={p.name}><i className="k" style={{ background: p.color }} />{live(p) ? <button className="pie-go">{p.name}</button> : p.name}</td><td><b>{p.n}</b></td>
-          <td>{p.of}</td><td><b>{pctText(pct1(p.n, p.of))}</b></td><td title={`Nếu đúng bằng trung bình công ty (${pctText(pct1(avg.n, avg.of))} của ${p.of}) thì là ${Math.round(usual)} ${avg.per}`}><span className={'pie-vs ' + tone}>{text}</span></td><td className="pie-chev" aria-hidden="true">{live(p) && '›'}</td></tr>; })}</tbody>
-        <tfoot><tr><td>Trung bình công ty</td><td>{avg.n}</td><td>{avg.of}</td><td>{pctText(pct1(avg.n, avg.of))}</td><td /><td /></tr></tfoot></table>
+          <td>{p.of}</td><td><b>{pctText(pct1(p.n, p.of))}</b></td><td title={`Nếu đúng bằng ${ref.toLowerCase()} (${pctText(pct1(avg.n, avg.of))} của ${p.of}) thì là ${Math.round(usual)} ${avg.per}`}><span className={'pie-vs ' + tone}>{text}</span></td><td className="pie-chev" aria-hidden="true">{live(p) && '›'}</td></tr>; })}</tbody>
+        <tfoot><tr><td>{ref}</td><td>{!avg.rateOnly && avg.n}</td><td>{!avg.rateOnly && avg.of}</td><td>{pctText(pct1(avg.n, avg.of))}</td><td /><td /></tr></tfoot></table>
     </>}
   </figure>;
 }

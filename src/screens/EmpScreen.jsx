@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as api from '../api';
 import DayCard from '../components/DayCard';
+import MealTimes from '../components/MealTimes';
 import FoodArt from '../components/FoodArt';
 import Ring from '../components/Ring';
 import { Icon, I } from '../components/Icon';
 import useScanner from '../hooks/useScanner';
 import { DISHES, BANH } from '../data/mockData';
 import { dayLabel, fromKey } from '../utils/date';
+import { isMealManager } from '../utils/route';
 
 const IDLE_SECONDS = 90;   // không thao tác 90 giây → tự đăng xuất
 
@@ -107,6 +109,8 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
           <span className={full ? 'ok' : 'warn'}><Icon d={full ? I.check : I.alert} size={13} w={3} />
             {full ? 'Đã gửi đủ' : `Còn ${work.length - doneWork} ngày`}{last && <i>· lưu {last.split(' · ')[0]}</i>}</span></div></div>
       </div>
+      {/* trang Meal Manager (IT / admin) đã có nút Thoát ở hàng trên */}
+      {!isMealManager(user) && <button className="btn sm tb-exit" onClick={onExit} title="Về màn quét thẻ (đăng xuất) · các lựa chọn đã được lưu" aria-label="Thoát"><Icon d={I.out} size={16} /><span>Thoát</span></button>}
       <button className="btn xong" onClick={onExit}><Icon d={I.check} size={20} w={3} />Xong <small>({left}s)</small></button>
     </div>
   );
@@ -120,6 +124,8 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
         <span><i style={{ background: 'var(--warn)' }} />Chưa đăng ký</span>
         <span><i style={{ background: '#b4bcc8' }} />Nghỉ ({sh.name}: {sh.desc})</span>
         <span><i style={{ background: 'var(--brand)' }} />Hôm nay · đã chốt</span>
+        {/* giờ ăn đổi theo số giờ OT từng ngày (ghi trên mỗi thẻ) → nói rõ quy tắc của ca mình */}
+        <MealTimes shift={sh.code} name={sh.name} />
       </div>
       <div className="bulk">
         <button className="chipbtn" onClick={() => bulk('main')}><span className="circ"><FoodArt item={DISHES[0]} /></span>Tất cả món chính</button>
