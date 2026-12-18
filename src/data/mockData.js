@@ -36,6 +36,10 @@ export const SHIFT_GROUPS = {
 /** Ca (A1/B1/A2/B2/HC) hoặc nhóm (DAY/NIGHT/HC) → nhóm giờ ăn */
 export const groupOf = (shift) => SHIFTS[shift]?.group || (SHIFT_GROUPS[shift] ? shift : 'HC');
 
+/** Giờ CHỐT SỔ suất hôm nay: trước giờ này đổi / hủy thoải mái; sau giờ này vẫn đăng ký được nhưng CHỈ Bánh ngọt
+    và tính là "đăng ký bất thường" (bếp đã lên số nấu món chính). Mọi đợt ăn đều sau giờ này (sớm nhất 16:50). */
+export const CUTOFF = '10:00';
+
 /**
  * Giờ ăn theo nhóm ca + số giờ OT (theo quy định bếp):
  *  - Ca A1, B1 (làm ngày), HC: ăn SAU ca     - Ca A2, B2 (làm đêm): ăn TRƯỚC ca
@@ -53,33 +57,90 @@ export const slotOf = (shift, ot) => MEAL_SLOTS.find((s) => s.group === groupOf(
 
 /**
  * Nhân viên mẫu (giống cột của bảng DATASPC): group = cột Group, band = cột Bnd.
+ * dept = bộ phận · plant = xưởng / khu làm việc (TÊN XƯỞNG LÀ MẪU — thay bằng danh mục thật khi có BE).
  * Band số càng NHỎ cấp càng CAO; Band 1–5 là quản lý (xem utils/route.js).
  */
 export const EMPLOYEES = {
-  '23098': { name: 'Nguyễn Văn An', title: 'IT staff', band: 'Band7', group: 'PE IT', dept: 'KCommon/PE IT', date: '06-Apr-26', shift: 'HC' },
-  '2205': { name: 'Lê Hoàng Quân', title: 'IT Manager', band: 'Band4', group: 'EM', dept: 'KCommon/EM', date: '12-May-24', shift: 'HC' },
-  '2111': { name: 'Phạm Thanh Tùng', title: 'Supervisor', band: 'Band4', group: 'KM Assy', dept: 'Production/Assembly', date: '10-Feb-26', shift: 'HC' },
-  '23004': { name: 'Trần Thị Bình', title: 'Operator', band: 'Band7', group: 'KM Assy', dept: 'Production/Assembly', date: '15-Jan-27', shift: 'A1' },
-  '22847': { name: 'Tổ bếp', title: 'Kitchen staff', band: 'Band7', group: 'Cook', dept: 'GA/Canteen', date: '01-Mar-27', shift: 'HC' },
-  '23111': { name: 'Lê Minh Châu', title: 'Warehouse staff', band: 'Band7', group: 'SCM WH', dept: 'SCM/Warehouse', date: '20-Aug-26', shift: 'A2' },
+  '23098': { name: 'Nguyễn Văn An', title: 'IT staff', band: 'Band7', group: 'PE IT', dept: 'KCommon/PE IT', plant: 'Văn phòng', date: '06-Apr-26', shift: 'HC' },
+  '2205': { name: 'Lê Hoàng Quân', title: 'IT Manager', band: 'Band4', group: 'EM', dept: 'KCommon/EM', plant: 'Văn phòng', date: '12-May-24', shift: 'HC' },
+  '2111': { name: 'Phạm Thanh Tùng', title: 'Supervisor', band: 'Band4', group: 'KM Assy', dept: 'Production/Assembly', plant: 'Xưởng 1', date: '10-Feb-26', shift: 'HC' },
+  '23004': { name: 'Trần Thị Bình', title: 'Operator', band: 'Band7', group: 'KM Assy', dept: 'Production/Assembly', plant: 'Xưởng 1', date: '15-Jan-27', shift: 'A1' },
+  '22847': { name: 'Tổ bếp', title: 'Kitchen staff', band: 'Band7', group: 'Cook', dept: 'GA/Canteen', plant: 'Nhà ăn', date: '01-Mar-27', shift: 'HC' },
+  '23111': { name: 'Lê Minh Châu', title: 'Warehouse staff', band: 'Band7', group: 'SCM WH', dept: 'SCM/Warehouse', plant: 'Xưởng 3', date: '20-Aug-26', shift: 'A2' },
 };
+/** Bộ phận + xưởng của nhân viên mẫu (1 bộ phận có thể nằm ở nhiều xưởng) */
+const AREAS = [['Production/Assembly', 'Xưởng 1'], ['Production/Machining', 'Xưởng 2'], ['Production/Packing', 'Xưởng 3'],
+  ['Production/Assembly', 'Xưởng 2'], ['QA/Inspection', 'Xưởng 1'], ['Production/Machining', 'Xưởng 2'], ['QA/Inspection', 'Xưởng 3']];
 export const EXTRA_CODES = [
   'Phạm Quốc Dũng', 'Võ Thị Hà', 'Đặng Minh Khoa', 'Bùi Thu Lan', 'Hoàng Gia Long', 'Ngô Thanh Mai', 'Đỗ Hữu Nam',
   'Lý Bảo Ngọc', 'Trịnh Văn Phúc', 'Mai Anh Quân', 'Dương Thị Sen', 'Cao Đức Tài', 'Hồ Ngọc Uyên', 'Lâm Tuấn Vũ',
   'Tạ Quang Huy', 'Phan Thị Yến', 'Kiều Minh Trí', 'Vương Thu Trang', 'Châu Văn Lực', 'Tôn Nữ Hạnh', 'Đinh Công Sơn',
   'La Thị Kim', 'Quách Bảo Duy', 'Lưu Hoài Thương', 'Huỳnh Tấn Phát', 'Mạc Thị Nhung', 'Thái Đình Khang', 'Từ Ngọc Diệp',
 ].map((name, i) => {
-  const code = String(23010 + i * 7);
-  EMPLOYEES[code] = { name, title: 'Operator', band: 'Band8', group: 'KM Assy', dept: 'Production', date: '01-Jan-27', shift: ['A1', 'A2', 'HC', 'B1', 'B2'][i % 5] };
+  const code = String(23010 + i * 7), [dept, plant] = AREAS[i % AREAS.length];
+  EMPLOYEES[code] = { name, title: 'Operator', band: 'Band8', group: 'KM Assy', dept, plant, date: '01-Jan-27', shift: ['A1', 'A2', 'HC', 'B1', 'B2'][i % 5] };
   return code;
 });
 
 /** Group → quyền (giống BE: EmployeeRules.RoleByGroup). Group khác = nhân viên thường */
 export const ROLE_BY_GROUP = { Cook: 'kitchen', 'PE IT': 'it', EM: 'it' };
 
-/** Admin mẫu (Band 4 + quyền admin): vào màn đăng ký như quản lý, có thêm nút Báo cáo. Sau này BE kiểm tra theo quyền admin. */
-EMPLOYEES['7241'] = { name: 'Trần Thị Trúc Linh', title: 'GA Admin', band: 'Band4', group: 'GA', dept: 'GA/Canteen', date: '01-Jan-27', shift: 'HC' };
+/** Admin mẫu (Band 4 + quyền admin): vào màn đăng ký như quản lý, Thống kê xem được toàn công ty. Sau này BE kiểm tra theo quyền admin. */
+EMPLOYEES['7241'] = { name: 'Trần Thị Trúc Linh', title: 'GA Admin', band: 'Band4', group: 'GA', dept: 'GA/Canteen', plant: 'Văn phòng', date: '01-Jan-27', shift: 'HC' };
 export const ADMIN_CODES = ['7241'];
+
+/** Nhân viên mẫu của admin 7241 (phòng GA): [tên, chức danh, ca] */
+export const GA_CODES = [
+  ['Nguyễn Thị Hồng Nhung', 'GA Staff', 'HC'], ['Trần Quốc Bảo', 'GA Staff', 'HC'], ['Lê Thị Mỹ Duyên', 'Receptionist', 'HC'],
+  ['Phạm Văn Hậu', 'Driver', 'HC'], ['Võ Minh Nhật', 'Driver', 'HC'], ['Đặng Thị Kim Chi', 'Cleaner', 'A1'],
+  ['Bùi Văn Thắng', 'Security guard', 'A1'], ['Hoàng Thị Thanh Tâm', 'Cleaner', 'B1'], ['Ngô Đức Trọng', 'Security guard', 'B1'],
+  ['Đỗ Thị Bích Ngân', 'Nurse', 'HC'], ['Lý Văn Cường', 'Security guard', 'A2'], ['Mai Thị Phương Thảo', 'Cleaner', 'A2'],
+  ['Dương Hoàng Phi', 'Security guard', 'B2'], ['Cao Thị Ngọc Ánh', 'Nurse', 'B2'], ['Hồ Văn Nghĩa', 'Maintenance', 'HC'],
+].map(([name, title, shift], i) => {
+  const code = String(7302 + i * 9);
+  EMPLOYEES[code] = { name, title, band: 'Band7', group: 'GA', dept: 'GA/General Affairs', plant: 'Văn phòng', date: '01-Jan-27', shift };
+  return code;
+});
+
+/** Số giả ngẫu nhiên 0..1 cố định theo chuỗi (cùng người + cùng ngày → luôn ra cùng kết quả) */
+export function rnd(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  h ^= h >>> 16; h = Math.imul(h, 2246822507); h ^= h >>> 13;   // trộn thêm: chuỗi chỉ khác 1 chữ cuối vẫn ra số không liên quan
+  return ((h >>> 0) % 10000) / 10000;
+}
+
+/**
+ * NHÂN SỰ MẪU QUY MÔ LỚN: thêm 951 người, 41 tổ → cùng 49 người, 9 bộ phận ở trên là 1.000 người, 50 tổ / bộ phận (không tính tổ bếp).
+ * Muốn thử quy mô khác: đổi BULK_PEOPLE hoặc số tổ ở BULK_TEAMS.
+ */
+const BULK_PEOPLE = 951;
+const BULK_TEAMS = [['Assembly', 'Xưởng 1', 14], ['Machining', 'Xưởng 2', 14], ['Packing', 'Xưởng 3', 8], ['Warehouse', 'Xưởng 3', 5]]
+  .flatMap(([name, plant, n]) => Array.from({ length: n }, (_, i) => [`${name} · Tổ ${String(i + 1).padStart(2, '0')}`, plant]));
+const HO = ['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Huỳnh', 'Phan', 'Vũ', 'Võ', 'Đặng', 'Bùi', 'Đỗ', 'Hồ', 'Ngô', 'Dương', 'Lý'];
+const DEM = ['Văn', 'Thị', 'Minh', 'Thanh', 'Quốc', 'Ngọc', 'Hữu', 'Kim', 'Đức', 'Thu'];
+const TEN = ['An', 'Bình', 'Châu', 'Dũng', 'Duyên', 'Giang', 'Hà', 'Hải', 'Hạnh', 'Hùng', 'Khoa', 'Lan', 'Linh', 'Long', 'Mai', 'Nam', 'Nga', 'Phong', 'Phúc', 'Quân', 'Sơn', 'Tâm', 'Thảo', 'Trang', 'Tuấn', 'Uyên', 'Vinh', 'Yến'];
+const one = (list, key) => list[Math.floor(rnd(key) * list.length)];
+export const BULK_CODES = Array.from({ length: BULK_PEOPLE }, (_, i) => {
+  const code = String(30001 + i * 3), [dept, plant] = BULK_TEAMS[i % BULK_TEAMS.length];
+  EMPLOYEES[code] = { name: [one(HO, code + 'h'), one(DEM, code + 'd'), one(TEN, code + 't')].join(' '), title: 'Operator', band: 'Band8', group: dept.split(' ')[0], dept, plant,
+    date: '01-Jan-27', shift: one(['A1', 'A1', 'B1', 'B1', 'A2', 'A2', 'B2', 'B2', 'HC'], code + 's') };
+  return code;
+});
+const BULK = new Set(BULK_CODES);
+export const isBulk = (code) => BULK.has(code);
+/**
+ * Vài xưởng / tổ được CỐ Ý cho lệch để bảng "Điểm bất thường" có cái mà tìm (cộng vào tỉ lệ mẫu 0..1):
+ * reg = đăng ký · got = đến lấy · sun = đến lấy riêng Chủ nhật · walk = không đăng ký mà vẫn ăn
+ */
+export const HABIT = {
+  'Xưởng 3': { got: -0.05 },
+  'Machining · Tổ 06': { got: -0.12 },
+  'Assembly · Tổ 09': { reg: -0.12 },
+  'Packing · Tổ 03': { reg: -0.08, walk: 0.45 },
+  'Assembly · Tổ 12': { sun: -0.5 },
+};
+export const habit = (code, k) => (isBulk(code) ? (HABIT[EMPLOYEES[code].dept]?.[k] || 0) + (HABIT[EMPLOYEES[code].plant]?.[k] || 0) : 0);
 
 /** Thư mục ảnh trên server: mỗi món 1 thư mục "NN_Tên món" theo đúng thứ tự này (01 → 14); bánh ngọt là "00_" + tên BANH */
 export const DISHES = [
@@ -102,8 +163,10 @@ export const BANH = { name: 'Bánh ngọt', kind: 'bread', c1: '#e7ad58', c2: '#
 
 /** Số ngày hiển thị cho nhân viên: hôm nay (đã chốt) + 13 ngày tới */
 export const DAYS = 14;
-/** Số ngày IT quản lý thực đơn */
+/** Số ngày có sẵn thực đơn mẫu (xoay vòng) khi mới mở demo */
 export const MENU_DAYS = 15;
+/** IT lên thực đơn trước được tối đa bao nhiêu ngày (tính cả hôm nay) */
+export const MENU_MAX = 62;
 
 /** Mức OT theo nhóm ca: HC 1h/2h; A1, B1, A2, B2 1.25h/2.25h */
 export const OT_OPTIONS = { HC: [1, 2], DAY: [1.25, 2.25], NIGHT: [1.25, 2.25] };
@@ -114,11 +177,14 @@ export const otHours = (code, d, shift = 'HC') => otOptions(shift)[mod(Number(co
 /** Giờ ăn theo ca + số giờ OT (xem MEAL_SLOTS) */
 export const mealTime = (shift, ot) => slotOf(shift, ot)?.time || '18:00';
 
+/** Món chính theo vòng xoay 14 món (dùng cả cho ngày đã qua) */
+export const dishOf = (d) => DISHES[mod(dayIdx(d), DISHES.length)];
+
 export function buildMenu() {
   const m = {};
   for (let i = 0; i < MENU_DAYS; i++) {
     const d = addDays(today(), i);
-    m[keyOf(d)] = { main: { ...DISHES[mod(dayIdx(d), DISHES.length)], img: null }, banh: { ...BANH, img: null } };
+    m[keyOf(d)] = { main: { ...dishOf(d), img: null }, banh: { ...BANH, img: null } };
   }
   return m;
 }
@@ -139,5 +205,25 @@ export function seed() {
     const sh = EMPLOYEES[c].shift, slot = mealTime(sh, otHours(c, t, sh));
     if (slot <= now && i % 5 !== 4) picked[tk][c] = addMin(slot, 1 + (i % 6));
   });
-  return { regs, picked, menu: buildMenu() };
+  // nhóm của admin: chỉ có suất vào ngày làm; vài ngày tới chọn Bánh, còn lại tự gắn Món chính (api: withDefaults)
+  GA_CODES.forEach((c, i) => {
+    const sh = EMPLOYEES[c].shift, works = SHIFTS[sh].works;
+    regs[c] = {};
+    fut.forEach((d, n) => { if (works(d) && (i + n) % 5 === 0) regs[c][keyOf(d)] = 'banh'; });
+    if (!works(t)) return;
+    regs[c][tk] = i % 4 === 3 ? 'banh' : 'main';
+    const slot = mealTime(sh, otHours(c, t, sh));
+    if (slot <= now && i % 5 !== 4) picked[tk][c] = addMin(slot, 1 + (i % 6));
+  });
+  // nhân sự quy mô lớn: đa số chọn Món chính vào ngày làm, một phần chọn Bánh, vài người chưa đăng ký.
+  // Giờ nhận hôm nay không lưu ở đây mà tự hiện dần theo giờ (api: gotAt)
+  const filled = {}, last = keyOf(fut[fut.length - 1]);
+  const span = [t, ...fut].map((d) => [d, keyOf(d)]);
+  BULK_CODES.forEach((c) => {
+    const { works } = SHIFTS[EMPLOYEES[c].shift];
+    regs[c] = {};
+    span.forEach(([d, k]) => { if (works(d) && rnd(c + k + 'n') > 0.05) regs[c][k] = rnd(c + k + 'c') < 0.22 ? 'banh' : 'main'; });
+    filled[c] = last;
+  });
+  return { regs, picked, filled, menu: buildMenu() };
 }

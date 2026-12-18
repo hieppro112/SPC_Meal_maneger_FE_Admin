@@ -18,7 +18,7 @@ npm run build
 npm run preview    # mở http://<IP-máy>:4173 trên tablet
 ```
 
-Mã demo: `2111` quản lý Band 4 (vào được) · `7241` admin (vào màn đăng ký như quản lý + có nút **Báo cáo**) · `23004` nhân viên thường (bị từ chối) · `99999` mã sai.
+Mã demo: `2111` quản lý Band 4 (vào được) · `7241` admin (vào màn đăng ký như quản lý, có sẵn 15 nhân viên GA mẫu; nút **Thống kê** xem được toàn công ty) · `23004` nhân viên thường (bị từ chối) · `99999` mã sai.
 Nút **Đặt lại demo** ở màn quét thẻ đưa danh sách nhân viên + đăng ký demo về ban đầu.
 
 ## Ảnh món ăn
@@ -100,22 +100,37 @@ IIS chỉ phục vụ file tĩnh, không có plugin Vite, nên cần tạo **th�
 4. **Thực đơn 14 ngày** bên phải: món chính từng ngày + số suất Chính / Bánh / còn trống; bấm để xem ngày đó.
 5. **Thêm nhân viên**: quét thẻ hoặc gõ MSNV + Enter. Danh sách được **lưu lại cho lần sau**; ✕ để xóa khỏi danh sách.
 6. Mọi thay đổi **lưu ngay** khi bấm, ghi đè lựa chọn cũ của nhân viên.
-7. **Báo cáo** — **chỉ Admin** (mã `7241`): nút **Báo cáo** (viền vàng) cạnh nút Xong trên thanh tiêu đề; quản lý thường không có nút này. Chỉ xem, lọc theo Ca ở đầu trang, có nút **In**, nút **Về đăng ký**:
-   - **Hôm nay**: Đăng ký / Đã nhận (thực tế) / **Còn lại** (chưa nhận) / đi làm nhưng không có suất; bảng **theo ca** (A, B, HC) và **theo giờ ăn** (18:00, 19:00); biểu đồ số suất đã nhận cộng dồn theo giờ; số suất **chưa nhận** theo giờ ăn (18:00, 19:00, tổng).
-   - **13 ngày tới**: biểu đồ cột chồng Chính + Bánh từng ngày (trỏ chuột xem chi tiết) + bảng chi tiết từng ngày, chia theo ca.
-   - Bản demo: giờ nhận suất là **dữ liệu mẫu** sinh cố định (chưa có máy quét bếp). Số đăng ký là dữ liệu thật của bản demo.
+7. **Thống kê** — một nút trên thanh tiêu đề, hai phạm vi:
+
+   | | Nhóm của tôi (quản lý nhân viên) | Toàn công ty (quản lý bếp: admin, IT quản lý) |
+   |---|---|---|
+   | Câu hỏi | Ai trong nhóm quên đăng ký, ai không đến nhận? | Cần bao nhiêu suất, cho xưởng / bộ phận nào, giờ nào? Dư hay thiếu ở đâu? |
+   | Phạm vi | Nhân viên trong danh sách của mình | Toàn bộ nhân viên (trừ tổ bếp) |
+   | Thời gian | 7 / 14 / 30 ngày qua | 30 / 7 ngày qua (không gồm hôm nay), hôm nay, ngày mai, 7 / 13 ngày tới |
+
+   - **Cần chú ý** (đầu màn): tối đa 3 câu về xưởng / tổ / người bất thường nhất, bấm mở **trang chi tiết**: diễn biến 4 tuần so với mức chung, ngày nào, những ai, nên làm gì.
+   - **Toàn công ty**: các số chính kèm **tăng / giảm so với kỳ trước** (7 hoặc 30 ngày liền trước) và ô **Ngày mai cần nấu**: **bếp cần nấu** = số đăng ký (ngày đã qua ghi là "đã đăng ký"), đã ăn, **đăng ký mà không ăn**, **không đăng ký mà ăn**, **nấu dư / thiếu** nếu nấu đúng số đăng ký; biểu đồ **theo ngày** và **theo giờ ăn** (bấm cột để lọc; chuyển được giữa **Tình trạng ăn** và **Món chính / Bánh**), bảng tổng hợp theo xưởng / bộ phận / ca / giờ ăn / ngày, danh sách tên. Lọc được theo xưởng, bộ phận, ca, giờ ăn; có nút **In**.
+   - **Biểu đồ suất bỏ** dưới bảng tổng hợp: suất đăng ký mà không ăn là của xưởng / tổ / ca / giờ ăn nào (theo mục đang chọn ở bảng, quá 6 phần thì gộp "Khác", cạnh đó ghi số bỏ / số đăng ký, tỉ lệ, hơn kém **trung bình công ty** bao nhiêu suất; dòng cuối là số của cả công ty để đối chiếu); bấm 1 dòng mở bảng **ngày × giờ ăn và ca** của nơi đó, bấm ô để xem những ai bỏ; và **món nào bị bỏ nhiều hơn** (so tỉ lệ bỏ của món chính với bánh; bấm vào mở **thống kê từng món**: đăng ký, suất bỏ, tỉ lệ bỏ, so với trung bình công ty).
+   - **Điểm bất thường**: mỗi xưởng / tổ / nhân viên 1 dòng, hiện trước 8 dòng đáng xem nhất (vượt mức chung nhiều nhất), lọc được theo loại: đăng ký mà không ăn, không đăng ký mà ăn, đi làm không đăng ký. "Đi làm ngày nghỉ" (ngày nghỉ theo ca nhưng có lịch đi làm nên đăng ký) là bình thường, không tính. Mở ra ở mục **Nặng nhất** (gộp mọi mức). Bấm dòng mở trang chi tiết, từ đó đi tiếp xưởng → tổ → nhân viên → danh sách tên. Nút **phóng to** ở góc bảng mở toàn màn hình.
+   - Một dòng chỉ được báo khi cao hơn hẳn mức chung toàn công ty và khó có thể do ngẫu nhiên (phân phối nhị thức, chia theo số phép so), nên ngưỡng tự chặt hơn khi đông người / nhiều ngày. Chỉnh ở `ODD` trong `src/utils/mealStats.js`.
+   - Danh sách nhân viên chia trang, mỗi trang 50 người.
+   - Nhân sự mẫu: **1.000 người, 50 tổ / bộ phận** (không tính tổ bếp). Đổi quy mô ở `BULK_PEOPLE`, `BULK_TEAMS`; các tổ cố ý cho lệch ở `HABIT` trong `src/data/mockData.js`.
+   - Hôm nay: quá giờ ăn 60 phút chưa nhận thì tính là "đăng ký mà không ăn" (`NO_SHOW_AFTER` trong `src/api/index.js`), trước đó là "chưa nhận".
+   - Bản demo: lịch sử các ngày đã qua, số "không đăng ký mà ăn" và tên xưởng là **dữ liệu mẫu**.
 
 ## Hợp đồng API cho backend (`src/api/index.js`)
 
 | Hàm FE | Endpoint dự kiến | Ghi chú |
 |---|---|---|
-| `login(code)` | `POST /api/manager/login` | Trả `role`: `manager` / `admin` (admin = màn đăng ký + nút Báo cáo). Lỗi `NOT_FOUND` / `FORBIDDEN` (không đủ Band 4) |
+| `login(code)` | `POST /api/manager/login` | Trả `role`: `manager` / `admin` (admin = màn đăng ký + thống kê toàn công ty). Lỗi `NOT_FOUND` / `FORBIDDEN` (không đủ Band 4) |
 | `getMenuDays()` | `GET /api/menu?days=14` | Thực đơn hôm nay + 13 ngày |
+| `getMenu(days)` | `GET /api/menu?from=&days=62` | Màn Thực đơn: tối đa 62 ngày tới, ngày chưa lên món có `main`/`banh` = null |
+| `setMenuDish(dates, opt, dishIds)` | `PUT /api/menu/{opt}` | Chọn món cho nhiều ngày; nhiều món → xếp xoay vòng theo thứ tự ngày |
 | `getTeam(manager)` | `GET /api/managers/{code}/team?days=14` | Nhân viên + 14 ngày `{date, isOff, choice}` mỗi người |
 | `findEmployee(code)` | `GET /api/employees/{code}/schedule` | Dùng khi thêm nhân viên (trả kèm 14 ngày) |
 | `saveMembers(manager, codes)` | `PUT /api/managers/{code}/members` | Gọi mỗi lần thêm/xóa |
 | `saveRegistrations(manager, changes)` | `PUT /api/managers/{code}/registrations` | `changes=[{code,date,choice}]`, `choice=null` để bỏ; từ chối hôm nay (`LOCKED`) |
-| `getReport(manager)` | `GET /api/reports/meals?days=14` | `days[14]` (đi làm / Chính / Bánh / chưa chọn, kèm `byShift`) + `people[]` có suất hôm nay kèm `pickedAt` (giờ nhận ở bếp, `null` = chưa nhận) |
+| `getReport(manager, from, to)` | `GET /api/reports/meals?from=&to=` | Toàn bộ nhân viên: `days[]`, `slots[]` (đợt ăn), `people[]` kèm `dept`, `plant` (xưởng) và `meals[]` `{date, works, choice, slot, st, at}`; `st` = `ate` / `skip` / `wait` / `walk` / `reg` / `none` / `off` |
 | `resetDemo()` | — | Chỉ có ở bản mock |
 
 Lưu ý: bản demo lưu dữ liệu trên trình duyệt riêng cho từng ứng dụng, nên đăng ký do quản lý tạo **chưa hiện** bên app nhân viên/bếp. Khi có backend chung thì hai bên sẽ thấy cùng dữ liệu.

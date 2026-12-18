@@ -41,8 +41,8 @@ export function routeFor(emp) {
 
 /* ---------------- đường dẫn trên thanh địa chỉ (dạng #/…, chạy được trên máy chủ tĩnh) ---------------- */
 
-/** 3 màn của trang Meal Manager */
-export const IT_SCREENS = ['emp', 'kitchen', 'admin'];
+/** 2 màn của trang Meal Manager (đã bỏ tab Nhân viên) */
+export const IT_SCREENS = ['kitchen', 'admin'];
 
 /** Màn → đường dẫn. Màn emp/kitchen của IT nằm dưới /meal-manager, của nhân viên/bếp thì không. */
 const PATH = { home: '/', team: '/nhom', teamStats: '/nhom/thong-ke', report: '/bao-cao', emp: '/nhan-vien', kitchen: '/bep', admin: '/thuc-don' };

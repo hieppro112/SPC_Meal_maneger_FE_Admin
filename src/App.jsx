@@ -16,15 +16,15 @@ import { routeFor, canSwitch, isMealManager, IT_SCREENS, pathFor, screenOf, canO
 /**
  * BẢN DEMO 1 TRANG CHUNG (dữ liệu hard-code, không gọi BE): quét thẻ → vào màn theo Group + Band (utils/route.js)
  *  - Bếp (Cook) → màn bếp
- *  - IT (EM, PE IT) / Admin (7241) Band 1–5 → vào thẳng màn đăng ký cho nhóm (có Báo cáo); nút "Meal Manager"
- *    cạnh Báo cáo để trượt sang trang Meal Manager (Nhân viên / Bếp / Thực đơn), bên đó có nút "Đăng ký cho nhóm" để trượt về
+ *  - IT (EM, PE IT) / Admin (7241) Band 1–5 → vào thẳng màn đăng ký cho nhóm (Thống kê xem được toàn công ty); nút "Meal Manager"
+ *    cạnh Thống kê để trượt sang trang Meal Manager (Nhân viên / Bếp / Thực đơn), bên đó có nút "Đăng ký cho nhóm" để trượt về
  *  - IT / Admin Band 6+ → trang Meal Manager
  *  - Còn lại Band 1–5 → đăng ký cho nhân viên của mình
  *  - Còn lại Band 6+ → màn nhân viên
  */
 
 /** 3 màn của trang Meal Manager (thanh tab cố định, không đổi vị trí khi chuyển màn) */
-const IT_TABS = [['emp', 'Nhân viên', I.user], ['kitchen', 'Bếp', I.pot], ['admin', 'Thực đơn', I.menu]];
+const IT_TABS = [['kitchen', 'Bếp', I.pot], ['admin', 'Thực đơn', I.menu]];
 
 /**
  * Giữ đăng nhập khi tải lại trang (F5): lưu người đang đăng nhập trong sessionStorage của tab này.
@@ -103,6 +103,7 @@ export default function App() {
   /* chuyển khu: Đăng ký cho nhóm ⇄ Meal Manager (trượt ngang) · chuyển tab trong Meal Manager: hiệu ứng thường */
   const toIT = () => { setSlide('l'); setScreen(itTab); };
   const toTeam = () => { setSlide('r'); setScreen('team'); };
+  const openScope = (v) => { setSlide(null); setScreen(v); };   // thống kê: 'report' (toàn công ty) | 'teamStats' (nhóm của tôi)
   const openTab = (v) => { setSlide(null); setItTab(v); setScreen(v); };
 
   const both = canSwitch(user);                                   // IT / admin Band 1–5: có cả 2 khu
@@ -139,12 +140,11 @@ export default function App() {
     <main className="wrap"><div key={screen + (user?.code || '')} className={'enter' + anim}>
       {screen === 'home' && <ScanHome onLogin={login} />}
       {screen === 'emp' && user && <EmpScreen user={user} slot={slot} onExit={exit} onSwitch={switchUser} ask={setModal} toast={toast} />}
-      {/* nút Báo cáo: admin + IT quản lý · nút Meal Manager: chỉ IT quản lý */}
+      {/* 1 nút Thống kê: quản lý thường → nhóm của mình · admin / IT quản lý → toàn công ty, đổi qua lại bằng ScopeSwitch trên thanh đầu trang */}
       {screen === 'team' && user && <TeamScreen user={user} slot={slot} onExit={exit} ask={setModal} toast={toast}
-        onReport={canReport ? () => { setSlide(null); setScreen('report'); } : null} onSwitch={both ? toIT : null}
-        onStats={() => { setSlide(null); setScreen('teamStats'); }} />}
-      {screen === 'teamStats' && user && <TeamStatsScreen user={user} slot={slot} toast={toast} onBack={() => { setSlide(null); setScreen('team'); }} />}
-      {screen === 'report' && canReport && <ReportScreen user={user} slot={slot} toast={toast} onBack={() => { setSlide(null); setScreen('team'); }} />}
+        onSwitch={both ? toIT : null} company={canReport} onStats={() => openScope(canReport ? 'report' : 'teamStats')} />}
+      {screen === 'teamStats' && user && <TeamStatsScreen user={user} slot={slot} toast={toast} onScope={canReport ? openScope : null} onBack={() => { setSlide(null); setScreen('team'); }} />}
+      {screen === 'report' && canReport && <ReportScreen user={user} slot={slot} toast={toast} onScope={openScope} onBack={() => { setSlide(null); setScreen('team'); }} />}
       {screen === 'kitchen' && <KitchenScreen toast={toast} />}
       {screen === 'admin' && <AdminScreen toast={toast} ask={setModal} />}
       {screen === 'home' && <p className="note" style={{ marginTop: 14 }}>Bản demo · toàn bộ là dữ liệu mẫu hard-code (lưu tạm trên trình duyệt)</p>}

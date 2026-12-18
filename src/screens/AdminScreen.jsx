@@ -1,12 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as api from '../api';
 import FoodArt from '../components/FoodArt';
 import { Icon, I } from '../components/Icon';
 import { WD, ddmm, fromKey } from '../utils/date';
+import { MENU_MAX } from '../data/mockData';
 
 const TYPES = [['main', 'Món chính'], ['banh', 'Bánh']];
 const typeName = (t) => (t === 'banh' ? 'bánh' : 'món chính');
+/** Xem bao nhiêu ngày tới: [số ngày, nhãn] */
+const SPANS = [[7, '1 tuần'], [14, '2 tuần'], [30, '1 tháng'], [60, '2 tháng']];
+const HEAD = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const clampDays = (n) => Math.max(1, Math.min(MENU_MAX, Math.round(Number(n) || 0)));
 
 /** Đọc file ảnh → data URL */
 const readImg = (e) => new Promise((res) => {
@@ -20,16 +25,22 @@ const readImg = (e) => new Promise((res) => {
 
 /**
  * Màn IT · Thực đơn
- *  1. Kho món: khai báo món (tên + ảnh) 1 lần
- *  2. Thực đơn 15 ngày: mỗi ngày chỉ bấm chọn món từ kho (chọn được nhiều ngày cùng lúc)
+ *  1. Kho món: khai báo món (tên + ảnh) 1 lần · thu gọn được
+ *  2. Lịch thực đơn: xem 1 tuần → 2 tháng (hoặc tự nhập số ngày, tối đa MENU_MAX) · bắt đầu từ hôm nay, không hiện ngày đã qua
+ *     - bấm món của 1 ngày để đổi · đánh dấu nhiều ngày (Shift = cả dãy, nút đánh dấu nhanh) để chọn 1 lần
+ *     - chọn nhiều món cho nhiều ngày → xếp xoay vòng lần lượt theo ngày
  */
 export default function AdminScreen({ toast, ask }) {
   const [menu, setMenu] = useState(null);
   const [dishes, setDishes] = useState(null);
   const [tab, setTab] = useState('main');         // loại món đang xem trong kho
+  const [libOpen, setLibOpen] = useState(() => localStorage.getItem('menu-lib') !== '0');
+  const [span, setSpan] = useState(() => clampDays(localStorage.getItem('menu-days') || 30));
   const [pick, setPick] = useState(null);         // { dates: [...], opt } → đang mở bảng chọn món
+  const [order, setOrder] = useState([]);         // món đã bấm trong bảng chọn (nhiều ngày) theo thứ tự
   const [sel, setSel] = useState([]);             // ngày đã đánh dấu để chọn món hàng loạt
   const [adding, setAdding] = useState({ name: '', img: null });
+  const last = useRef(null);                      // ô đánh dấu gần nhất (Shift + bấm = cả dãy)
 
   const load = () => Promise.all([api.getMenu(), api.getDishes()])
     .then(([m, d]) => { setMenu(m); setDishes(d); }).catch((e) => toast(e.message, 'bad'));
@@ -44,6 +55,8 @@ export default function AdminScreen({ toast, ask }) {
   const reset = () => ask({ tone: 'danger', icon: I.reset, title: 'Đặt lại dữ liệu demo?',
     body: 'Kho món, thực đơn, đăng ký và trạng thái nhận suất sẽ về như ban đầu.', ok: 'Đặt lại', no: 'Thôi',
     onOk: () => api.resetDemo().then(() => { setSel([]); load(); toast('Đã đặt lại dữ liệu demo'); }) });
+  const openLib = (v) => { setLibOpen(v); localStorage.setItem('menu-lib', v ? '1' : '0'); };
+  const pickSpan = (n) => { const v = clampDays(n); setSpan(v); localStorage.setItem('menu-days', v); };
 
   /* ---- kho món ---- */
   const save = async (dish, msg) => {
@@ -61,11 +74,13 @@ export default function AdminScreen({ toast, ask }) {
     onOk: () => api.deleteDish(d.id).then(() => { load(); toast('Đã xóa món'); }).catch((e) => toast(e.message, 'bad')) });
 
   /* ---- chọn món cho ngày ---- */
-  const choose = async (dishId) => {
+  const openPick = (dates, opt) => { setOrder([]); setPick({ dates, opt }); };
+  const choose = async (ids) => {
     try {
-      await api.setMenuDish(pick.dates, pick.opt, dishId);
-      const d = dishes.find((x) => x.id === dishId);
-      toast(pick.dates.length > 1 ? `Đã chọn "${d.name}" cho ${pick.dates.length} ngày` : `Đã chọn "${d.name}"`);
+      await api.setMenuDish(pick.dates, pick.opt, ids);
+      const names = ids.map((id) => dishes.find((x) => x.id === id)?.name);
+      const n = pick.dates.length;
+      toast(ids.length > 1 ? `Đã xếp ${ids.length} ${typeName(pick.opt)} xoay vòng cho ${n} ngày` : n > 1 ? `Đã chọn "${names[0]}" cho ${n} ngày` : `Đã chọn "${names[0]}"`);
       setPick(null); setSel([]);
       load();
     } catch (e) { toast(e.message, 'bad'); }
@@ -77,32 +92,55 @@ export default function AdminScreen({ toast, ask }) {
   menu.forEach((r) => ['main', 'banh'].forEach((o) => { const id = r[o]?.dishId; if (id) use[id] = (use[id] || 0) + 1; }));
   const list = dishes.filter((d) => d.type === tab);
   const dayLabel = (k) => { const d = fromKey(k); return `${WD[d.getDay()]} ${ddmm(d)}`; };
-  const toggle = (k) => setSel((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
+  const days = menu.slice(0, span);
+  const lack = days.filter((r) => !r.main || !r.banh);
 
-  const slotBtn = (r, opt) => (
-    <button className={'mslot ' + opt} onClick={() => setPick({ dates: [r.date], opt })} aria-label={`Đổi ${typeName(opt)} ngày ${dayLabel(r.date)}`}>
-      <span className="mslot-img"><FoodArt item={r[opt]} /></span>
-      <span className="mslot-name">{r[opt].name}</span>
-      <Icon d={I.down} size={16} />
-    </button>
-  );
+  /** Bấm ô đánh dấu: Shift + bấm = đánh dấu / bỏ cả dãy từ ô bấm trước */
+  const toggle = (i, shift) => {
+    const k = days[i].date, on = !sel.includes(k);
+    if (shift && last.current != null && last.current < days.length) {
+      const [a, b] = [Math.min(last.current, i), Math.max(last.current, i)];
+      const range = days.slice(a, b + 1).map((r) => r.date);
+      setSel((s) => (on ? [...new Set([...s, ...range])] : s.filter((x) => !range.includes(x))));
+    } else setSel((s) => (on ? [...s, k] : s.filter((x) => x !== k)));
+    last.current = i;
+  };
+  const mark = (f) => setSel(days.filter(f).map((r) => r.date));
+  const wd = (r) => fromKey(r.date).getDay();
+  const QUICK = [
+    ['Cả ' + span + ' ngày', () => true],
+    ['Thứ 2 – 6', (r) => wd(r) >= 1 && wd(r) <= 5],
+    ['Thứ 7, CN', (r) => wd(r) === 0 || wd(r) === 6],
+    ...HEAD.map((h, j) => [h, (r) => wd(r) === (j + 1) % 7]),
+  ];
+
+  const slot = (r, opt) => {
+    const it = r[opt];
+    return <button className={'mc-' + opt + (it ? '' : ' none')} onClick={() => openPick([r.date], opt)} title={`${it ? 'Đổi' : 'Chọn'} ${typeName(opt)} ${dayLabel(r.date)}`}>
+      {opt === 'main' && <span className="mc-img">{it ? <FoodArt item={it} /> : <Icon d={I.plus} size={18} w={3} />}</span>}
+      <span className="mc-name">{it ? it.name : `Chọn ${typeName(opt)}`}</span>
+    </button>;
+  };
 
   return <>
     <div className="mhead">
       <h1>Thực đơn</h1>
-      <button className="btn sm danger" onClick={reset}><Icon d={I.reset} size={16} />Đặt lại dữ liệu demo</button>
+      <span className="note">Khai báo món ở kho → chọn món cho từng ngày, lên trước được tối đa {MENU_MAX} ngày</span>
+      <button className="btn sm danger" onClick={reset}><Icon d={I.reset} size={15} />Đặt lại dữ liệu demo</button>
     </div>
 
     {/* ===== 1. Kho món ===== */}
-    <section className="mlib">
+    <section className={'mlib' + (libOpen ? '' : ' shut')}>
       <div className="msec">
         <h2><span className="mstep">1</span>Kho món</h2>
-        <span className="note">Khai báo món và ảnh 1 lần. Sửa ở đây là mọi ngày đang dùng món đó cập nhật theo.</span>
-        <div className="seg" role="group" aria-label="Loại món">
+        <span className="note">{libOpen ? 'Khai báo món và ảnh 1 lần. Sửa ở đây là mọi ngày đang dùng món đó cập nhật theo.' : `${dishes.filter((d) => d.type === 'main').length} món chính · ${dishes.filter((d) => d.type === 'banh').length} bánh`}</span>
+        {libOpen && <div className="seg" role="group" aria-label="Loại món">
           {TYPES.map(([t, l]) => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{l} <b>{dishes.filter((d) => d.type === t).length}</b></button>)}
-        </div>
+        </div>}
+        <button className="btn sm" onClick={() => openLib(!libOpen)} aria-expanded={libOpen}>
+          <Icon d={libOpen ? I.up : I.down} size={15} w={3} />{libOpen ? 'Thu gọn' : 'Mở kho món'}</button>
       </div>
-      <div className="dgrid">
+      {libOpen && <div className="dgrid">
         {list.map((d) => (
           <div key={d.id} className="dish">
             <label className="dish-img" title="Bấm để đổi ảnh"><FoodArt item={d} />
@@ -127,33 +165,53 @@ export default function AdminScreen({ toast, ask }) {
             onChange={(e) => setAdding((a) => ({ ...a, name: e.target.value }))} onKeyDown={(e) => e.key === 'Enter' && adding.name.trim() && add()} />
           <button className="btn sm primary" disabled={!adding.name.trim()} onClick={add}><Icon d={I.plus} size={16} w={3} />Thêm {typeName(tab)}</button>
         </div>
+      </div>}
+    </section>
+
+    {/* ===== 2. Lịch thực đơn ===== */}
+    <section className="mplan">
+      <div className="msec">
+        <h2><span className="mstep">2</span>Thực đơn {span} ngày</h2>
+        <span className="note">{dayLabel(days[0].date)} → {dayLabel(days.at(-1).date)} · {lack.length
+          ? <button className="mlack" onClick={() => setSel(lack.map((r) => r.date))} title="Đánh dấu các ngày này để chọn món 1 lần"><Icon d={I.alert} size={14} />{lack.length} ngày chưa đủ món · đánh dấu</button>
+          : <b className="mfull"><Icon d={I.check} size={14} w={3} />Đã đủ món cả {span} ngày</b>}</span>
+        <div className="seg" role="group" aria-label="Xem bao nhiêu ngày">
+          {SPANS.map(([n, l]) => <button key={n} aria-pressed={span === n} onClick={() => pickSpan(n)}>{l}</button>)}
+          <label className="mspan">Khác
+            <input type="number" min={1} max={MENU_MAX} key={span} defaultValue={span} aria-label={`Số ngày (1–${MENU_MAX})`}
+              onBlur={(e) => pickSpan(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />ngày</label>
+        </div>
+      </div>
+
+      <div className="mquick">
+        <span>Đánh dấu nhanh:</span>
+        {QUICK.map(([l, f]) => <button key={l} className="mq-b" onClick={() => mark(f)}>{l}</button>)}
+        <span className="hint">Bấm ô ngày để đánh dấu · giữ <kbd>Shift</kbd> rồi bấm ngày khác để đánh dấu cả dãy</span>
+      </div>
+
+      <div className="mcal" role="grid" aria-label={`Thực đơn ${span} ngày`}>
+        {days.map((r, i) => {
+          const d = fromKey(r.date), on = sel.includes(r.date), first = i === 0 || d.getDate() === 1;
+          return <div key={r.date} role="gridcell" aria-selected={on}
+            className={'mcell' + (on ? ' on' : '') + (i === 0 ? ' today' : '') + (!r.main || !r.banh ? ' lack' : '') + (d.getDay() === 0 || d.getDay() === 6 ? ' we' : '')}>
+            <label className="mc-top">
+              <input type="checkbox" checked={on} onChange={() => {}} onClick={(e) => toggle(i, e.shiftKey)} aria-label={`Đánh dấu ${dayLabel(r.date)}`} />
+              <span className="mc-wd">{WD[d.getDay()]}</span><b>{d.getDate()}</b>{first && <small>Tháng {d.getMonth() + 1}</small>}
+              {i === 0 && <em>Hôm nay</em>}
+            </label>
+            {slot(r, 'main')}{slot(r, 'banh')}
+          </div>;
+        })}
       </div>
     </section>
 
-    {/* ===== 2. Chọn món cho từng ngày ===== */}
-    <section>
-      <div className="msec">
-        <h2><span className="mstep">2</span>Thực đơn {menu.length} ngày</h2>
-        <span className="note">Bấm vào món của ngày để chọn món khác từ kho. Đánh dấu nhiều ngày để chọn 1 lần.</span>
-      </div>
-      {sel.length > 0 && <div className="mbulk">
-        <b>Đã đánh dấu {sel.length} ngày</b>
-        <button className="btn sm primary" onClick={() => setPick({ dates: sel, opt: 'main' })}>Chọn món chính</button>
-        <button className="btn sm" onClick={() => setPick({ dates: sel, opt: 'banh' })}>Chọn bánh</button>
-        <button className="btn sm" onClick={() => setSel([])}>Bỏ đánh dấu</button>
-      </div>}
-      <div className="arow ahead mrow">
-        <span><input type="checkbox" aria-label="Đánh dấu tất cả" checked={sel.length === menu.length} onChange={(e) => setSel(e.target.checked ? menu.map((r) => r.date) : [])} /></span>
-        <span>Ngày</span><span>Món chính</span><span>Bánh</span>
-      </div>
-      {menu.map((r, i) => (
-        <div key={r.date} className={'arow mrow' + (i === 0 ? ' today' : '') + (sel.includes(r.date) ? ' on' : '')}>
-          <span><input type="checkbox" checked={sel.includes(r.date)} onChange={() => toggle(r.date)} aria-label={`Đánh dấu ${dayLabel(r.date)}`} /></span>
-          <div className="date"><b>{dayLabel(r.date)}</b><span>{i === 0 ? 'Hôm nay (đã khóa ĐK)' : ''}</span></div>
-          {slotBtn(r, 'main')}{slotBtn(r, 'banh')}
-        </div>
-      ))}
-    </section>
+    {/* thanh hành động khi đã đánh dấu ngày: nổi ở đáy màn hình */}
+    {sel.length > 0 && !pick && createPortal(<div className="mbulk float" role="region" aria-label="Chọn món cho các ngày đã đánh dấu">
+      <b>Đã đánh dấu {sel.length} ngày</b>
+      <button className="btn sm primary" onClick={() => openPick([...sel].sort(), 'main')}>Chọn món chính</button>
+      <button className="btn sm" onClick={() => openPick([...sel].sort(), 'banh')}>Chọn bánh</button>
+      <button className="btn sm" onClick={() => setSel([])}>Bỏ đánh dấu</button>
+    </div>, document.body)}
 
     {/* ===== bảng chọn món ===== */}
     {/* gắn thẳng vào body: khung màn có hiệu ứng (transform) làm lệch vị trí position:fixed */}
@@ -161,18 +219,28 @@ export default function AdminScreen({ toast, ask }) {
       <div className="dpick-box" role="dialog" aria-modal="true" aria-label="Chọn món" onClick={(e) => e.stopPropagation()}>
         <div className="dpick-head">
           <div><b>Chọn {typeName(pick.opt)}</b>
-            <small>{pick.dates.length > 1 ? `Cho ${pick.dates.length} ngày: ${pick.dates.map(dayLabel).join(', ')}` : `Ngày ${dayLabel(pick.dates[0])}`}</small></div>
+            <small>{pick.dates.length > 1 ? `Cho ${pick.dates.length} ngày: ${pick.dates.length > 8 ? `${dayLabel(pick.dates[0])} → ${dayLabel(pick.dates.at(-1))}` : pick.dates.map(dayLabel).join(', ')}` : `Ngày ${dayLabel(pick.dates[0])}`}</small></div>
           <button className="icon-btn" onClick={() => setPick(null)} aria-label="Đóng"><Icon d={I.x} size={20} /></button>
         </div>
+        {pick.dates.length > 1 && <p className="dpick-tip">Bấm <b>1 món</b> = cả {pick.dates.length} ngày cùng món. Bấm <b>nhiều món</b> = xếp lần lượt theo ngày (xoay vòng).</p>}
         <div className="dgrid pick">
           {dishes.filter((d) => d.type === pick.opt).map((d) => {
-            const cur = pick.dates.length === 1 && menu.find((r) => r.date === pick.dates[0])?.[pick.opt]?.dishId === d.id;
-            return <button key={d.id} className={'dish tile' + (cur ? ' cur' : '')} onClick={() => choose(d.id)}>
-              <span className="dish-img"><FoodArt item={d} />{cur && <i className="dish-check"><Icon d={I.check} size={16} w={3} /></i>}</span>
+            const multi = pick.dates.length > 1, n = order.indexOf(d.id) + 1;
+            const cur = !multi && menu.find((r) => r.date === pick.dates[0])?.[pick.opt]?.dishId === d.id;
+            return <button key={d.id} className={'dish tile' + (cur ? ' cur' : '') + (n ? ' ord' : '')} aria-pressed={multi ? !!n : undefined}
+              onClick={() => (multi ? setOrder((o) => (n ? o.filter((x) => x !== d.id) : [...o, d.id])) : choose([d.id]))}>
+              <span className="dish-img"><FoodArt item={d} />{cur && <i className="dish-check"><Icon d={I.check} size={16} w={3} /></i>}{!!n && <i className="dish-check num">{n}</i>}</span>
               <span className="dish-name">{d.name}</span>
             </button>;
           })}
         </div>
+        {pick.dates.length > 1 && <div className="dpick-foot">
+          <span>{order.length === 0 ? 'Chưa chọn món nào'
+            : order.length === 1 ? `"${dishes.find((x) => x.id === order[0])?.name}" cho cả ${pick.dates.length} ngày`
+              : `Xoay vòng ${order.length} món: ${order.map((id) => dishes.find((x) => x.id === id)?.name).join(' → ')} → … (mỗi món khoảng ${Math.round(pick.dates.length / order.length)} ngày)`}</span>
+          {order.length > 0 && <button className="btn sm" onClick={() => setOrder([])}>Bỏ chọn</button>}
+          <button className="btn sm primary" disabled={!order.length} onClick={() => choose(order)}><Icon d={I.check} size={16} w={3} />Áp dụng cho {pick.dates.length} ngày</button>
+        </div>}
         <p className="note" style={{ margin: '10px 2px 0' }}>Chưa có món cần chọn? Thêm món ở mục <b>1. Kho món</b> trước.</p>
       </div>
     </div>, document.body)}

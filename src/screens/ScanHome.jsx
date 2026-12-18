@@ -84,7 +84,7 @@ export default function ScanHome({ onLogin }) {
       <div>
         <div className="ready"><b />Máy quét sẵn sàng · có thể nhập tay</div>
         <h1>Quét thẻ nhân viên để bắt đầu</h1>
-        <p>Đăng ký suất ăn tăng ca cho 2 tuần tới. Quản lý (Band 1–5) đăng ký được cho cả nhóm · Admin có thêm Báo cáo.</p>
+        <p>Đăng ký suất ăn tăng ca cho 2 tuần tới. Quản lý (Band 1–5) đăng ký được cho cả nhóm · Admin xem được thống kê toàn công ty.</p>
         <div className="note" style={{ marginBottom: 10 }}>Giả lập quét (chỉ để xem thử):</div>
         <div className="demo">
           {DEMO.map(([c, l]) => <button key={c} className="btn" disabled={busy} onClick={() => demo(c)}><Icon d={I.scan} />{c} · {l}</button>)}
