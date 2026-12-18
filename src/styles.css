@@ -1970,3 +1970,34 @@ span.mt-line span{display:inline;gap:0}
 .dkbt-row em{flex:none;font-style:normal;font-size:11px;font-weight:700;color:var(--muted);background:var(--panel);border-radius:99px;padding:1px 7px}
 .dkbt-dlg footer{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 -20px;padding:12px 20px;background:var(--card);border-top:1px solid var(--line)}
 .dkbt-dlg footer span{flex:1 1 200px;font-size:13.5px;color:var(--muted)}.dkbt-dlg footer span b{color:var(--s-late)}
+/* màn quản lý đăng ký: ô ghi CHỮ thay ảnh món (đỡ rối, ảnh chỉ ở tiêu đề ngày) · ô thấp lại để thấy nhiều người hơn */
+.tbl.tl-text .tbody .sq{aspect-ratio:auto;height:34px;min-height:34px;border-radius:9px}
+.tbl.tl-text .sq.main::after,.tbl.tl-text .sq.banh::after{display:none}
+.tbl.tl-text .sq.main{background:var(--brand-bg);border:1.5px solid color-mix(in srgb,var(--brand) 45%,transparent);color:var(--brand)}
+.tbl.tl-text .sq.banh{background:var(--gold-bg);border:1.5px solid color-mix(in srgb,var(--gold) 70%,transparent);color:var(--gold-ink)}
+.tbl.tl-text .sq.t0{opacity:1}
+/* hôm nay đã chốt sổ: nền sọc xám + ổ khóa + chữ xám → nhìn là biết không đổi được */
+.tbl.tl-text .sq.tl-lock,.tfoot .sq.tl-k.tl-lock{background:repeating-linear-gradient(135deg,#f2f4f8 0 6px,#e6eaf1 6px 12px);border:1.5px solid #c3cbd9;color:#56627a;cursor:not-allowed}
+.tbl.tl-text .sq.tl-lock:hover{transform:none}
+.tfoot .sq.tl-k.tl-lock{width:26px;padding:0}
+/* hôm nay đã chốt sổ, còn trống → "+ BT" xanh dương: bấm để đăng ký bất thường */
+.tl-add{color:var(--s-late);font-size:11.5px}
+.tl-lb{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:800;line-height:1;white-space:nowrap;pointer-events:none}
+.tl-lb svg{flex:none;opacity:.8}
+.tbl.tl-text .dkbt-tag{top:50%;right:4px;transform:translateY(-50%)}
+.tfoot .sq.tl-k{width:auto;padding:0 7px;font-size:11px;font-weight:800;display:inline-grid;place-items:center}
+.tfoot .sq.main.tl-k{background:var(--brand-bg);border:1.5px solid color-mix(in srgb,var(--brand) 45%,transparent);color:var(--brand)}
+.tfoot .sq.banh.tl-k{background:var(--gold-bg);border:1.5px solid color-mix(in srgb,var(--gold) 70%,transparent);color:var(--gold-ink)}
+.tfoot .sq.main.tl-k::after,.tfoot .sq.banh.tl-k::after{display:none}
+/* "N suất còn trống" bấm được → lọc người còn trống, ô trống nhấp nháy cam */
+button.sumchip.tl-go{font:inherit;border:0;cursor:pointer;text-align:left}
+button.sumchip.tl-go:hover{filter:brightness(1.05)}
+button.sumchip.tl-go.on{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--warn)}
+.tbl .sq.tl-miss{border:2px solid var(--warn);background:var(--warn-bg);animation:tlmiss 1.4s ease-in-out infinite}
+@keyframes tlmiss{50%{box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 35%,transparent)}}
+@media(prefers-reduced-motion:reduce){.tbl .sq.tl-miss{animation:none}}
+/* ô trống (ngày làm chưa chọn): nền TRẮNG, chỉ viền đứt cam mảnh → bảng đỡ rối; khi bấm "suất còn trống" vẫn tô cam nhấp nháy */
+.tbl.tl-text .sq:where(:not(.main,.banh,.off,.t0)){background:#fff;border:1.5px dashed #f0b48a}
+.tbl.tl-text .sq:where(:not(.main,.banh,.off,.t0)):hover{border-style:solid;border-color:var(--warn)}
+.tbl.tl-text .sq.tl-miss{border:2px solid var(--warn);background:var(--warn-bg)}
+.tbl.tl-text.br-main .sq.hov{background:color-mix(in srgb,var(--brand) 25%,#fff)}.tbl.tl-text.br-banh .sq.hov{background:color-mix(in srgb,var(--gold) 35%,#fff)}

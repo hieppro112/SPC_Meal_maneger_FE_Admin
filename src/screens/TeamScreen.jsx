@@ -28,9 +28,11 @@ const LOCK_MSG = `Hôm nay đã chốt sổ lúc ${CUTOFF}: không đổi / hủ
  *  - Nút Chính/Bánh trên tiêu đề = cả nhóm, trên mỗi dòng = 1 người, đều theo phạm vi; tiêu đề sáng nhấp nháy khi còn suất trống
  *  - Chọn nhiều (cọ tô, tùy chọn): chọn Chính / Bánh / Xóa rồi bấm hoặc kéo qua các ô; bấm lại cọ đang chọn = về chuột thường
  *  - Tiêu đề từng ngày: ảnh + tên món chính, số suất Chính/Bánh, số suất trống; bấm để xem ảnh món phóng to
+ *  - Ô ghi CHỮ (Chính / Bánh) thay cho ảnh món để bảng nhiều người nhiều ngày không rối; ảnh món chỉ ở tiêu đề ngày
  *  - Lưu ngay mỗi lần bấm; danh sách nhân viên giữ lại cho lần sau
  *  - Hôm nay: trước giờ chốt sổ (CUTOFF) đổi như ngày thường; sau đó suất đã có bị khóa, ô trống bấm = đăng ký bất thường (chỉ Bánh ngọt);
  *    nút "Đăng ký bất thường" trên thanh công cụ: chọn nhiều người chưa có suất hôm nay rồi đăng ký 1 lần
+ *  - Bấm "N suất còn trống" trên thanh trên cùng: chỉ hiện người còn ngày làm chưa chọn (13 ngày tới), ô trống nhấp nháy; bấm lại = hiện tất cả
  */
 export default function TeamScreen({ user, slot, onExit, ask, toast, company, onSwitch, onStats }) {
   const [menuDays, setMenuDays] = useState(null);
@@ -54,6 +56,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
   const [shake, setShake] = useState(null);          // ô/tiêu đề bị khóa vừa bấm → rung
   const shakeT = useRef(null);
   const [lateOpen, setLateOpen] = useState(false);  // hộp đăng ký bất thường hôm nay (sau giờ chốt sổ)
+  const [onlyMiss, setOnlyMiss] = useState(false);   // bấm "suất còn trống" → chỉ hiện người còn ngày làm chưa chọn, tô ô trống
   const [hist, setHist] = useState([]);              // lịch sử thao tác để hoàn tác: [{ inv:[{code,i,choice}], label }]
   const undoRef = useRef(null);
   /* Ctrl+Z (⌘Z) = hoàn tác, trừ khi đang gõ trong ô nhập */
@@ -125,7 +128,9 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
   const all = sel === null;
   const closed = api.isClosed();   // đã qua giờ chốt sổ hôm nay
   const qf = fold(q);
-  const rows = qf ? team.filter((m) => fold(m.name).includes(qf) || m.code.includes(qf)) : team;   // danh sách đang hiện (đã lọc)
+  const hasMiss = (m) => m.days.some((x, i) => i > 0 && !x.isOff && !x.choice);
+  const missOn = onlyMiss && team.some(hasMiss);   // đã đủ suất thì tự hiện lại tất cả
+  const rows = team.filter((m) => (!qf || fold(m.name).includes(qf) || m.code.includes(qf)) && (!missOn || hasMiss(m)));   // danh sách đang hiện (đã lọc)
   /* bấm vào chỗ đã khóa (hôm nay): rung ổ khóa + thông báo */
   const locked = (key) => {
     setShake(null);
@@ -307,7 +312,10 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
       <div className="eh-mid">
         <div className="eh-who"><span className="eh-av" aria-hidden="true">{user.name.split(' ').slice(-1)[0][0]}<i><Icon d={I.check} size={9} w={4} /></i></span><div><b>{user.name}</b><span>MSNV {user.code} · {user.band} · {user.role === 'admin' ? 'Admin' : 'Quản lý'}</span></div></div>
         <div className="sumchip hl team"><span className="si"><Icon d={I.user} size={18} w={2.6} /></span><div><b><em>{team.filter((m) => !m.isSelf).length}</em> nhân viên</b><span>+ bạn ở đầu danh sách</span></div></div>
-        <div className={'sumchip hl ' + (totalMiss ? 'warn' : 'ok')} role="status"><span className="si"><Icon d={totalMiss ? I.alert : I.check} size={18} w={2.8} /></span><div><b>{totalMiss ? <><em>{totalMiss}</em> suất còn trống</> : 'Đã đủ suất'}</b><span>ngày làm · 13 ngày tới</span></div></div>
+        {totalMiss ? <button className={'sumchip hl warn tl-go' + (missOn ? ' on' : '')} onClick={() => { setOnlyMiss(!missOn); setQ(''); document.querySelector('.tbl .tbody')?.scrollTo?.({ top: 0, behavior: 'smooth' }); }}
+          aria-pressed={missOn} title={missOn ? 'Bấm để hiện lại tất cả nhân viên' : 'Bấm để xem ai còn trống, ngày nào'}>
+          <span className="si"><Icon d={I.alert} size={18} w={2.8} /></span><div><b><em>{totalMiss}</em> suất còn trống</b><span>{missOn ? 'đang xem chỗ trống · bấm để bỏ' : 'ngày làm · 13 ngày tới · bấm xem'}</span></div></button>
+          : <div className="sumchip hl ok" role="status"><span className="si"><Icon d={I.check} size={18} w={2.8} /></span><div><b>Đã đủ suất</b><span>ngày làm · 13 ngày tới</span></div></div>}
         {last && <div key={last} className="savedchip"><Icon d={I.check} size={14} w={3} />Đã lưu {last.split(' · ')[0]}</div>}
       </div>
       {onStats && <button className={'btn ts-go' + (noShow7 ? ' alert' : '')} onClick={onStats}
@@ -348,7 +356,9 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
             <button className="b-clear" aria-pressed={brush === 'clear'} onClick={() => toggleBrush('clear')}><Icon d={I.x} size={14} w={3} />Xóa</button>
           </div>
           <div className="thint">
-            {brush
+            {missOn && !brush
+              ? <>Còn trống: <b>{rows.length} người · {totalMiss} suất</b><button className="lnk" onClick={() => setOnlyMiss(false)}>Hiện tất cả</button></>
+              : brush
               ? <>Chọn nhiều: <b>{BRUSH_NAME[brush]}</b> · kéo qua các ô · bấm lại để thôi</>
               : all ? <>Áp cho <b>mọi ngày làm</b></>
                 : <>Chỉ đổi <b>{selShort}</b><button className="lnk" onClick={() => setSel(null)}>Về mọi ngày</button></>}
@@ -356,7 +366,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
         </div>
 
         {/* bảng */}
-        <div className={'tbl' + (brush ? ' br-' + brush : '') + (drag ? ' painting' : '')}>
+        <div className={'tbl tl-text' + (brush ? ' br-' + brush : '') + (drag ? ' painting' : '')}>
           <div className="tbody">
             <div className="thead">
               <div className="hcol">
@@ -405,11 +415,11 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
                       <button key={d.date} data-cell={`${r}-${i}`}
                         onPointerDown={(e) => startDrag(e, r, i)}
                         onClick={(e) => { if (!brush || e.detail === 0) cellKey(r, i); }}   /* không cọ: nhảy món · có cọ: chỉ bàn phím, chuột/chạm đi qua kéo */
-                        className={'sq' + (d.isOff ? ' off' : '') + (d.choice ? ' ' + d.choice : '') + (i === sel ? ' cur' : '') + (hit === m.code + '|' + i ? ' hit' : '') + (i === 0 && closed ? ' t0' + (d.choice ? '' : ' dkbt-open') : '') + (d.late ? ' dkbt' : '') + (i === 0 && shake === m.code + '|0' ? ' shake' : '') + ((i > 0 || !closed) && inRect(drag, r, i) ? ' hov' : '')}
+                        className={'sq' + (d.isOff ? ' off' : '') + (d.choice ? ' ' + d.choice : '') + (i === sel ? ' cur' : '') + (hit === m.code + '|' + i ? ' hit' : '') + (i === 0 && closed ? ' t0' + (!d.choice ? ' dkbt-open' : d.late ? '' : ' tl-lock') : '') + (d.late ? ' dkbt' : '') + (missOn && i > 0 && !d.isOff && !d.choice ? ' tl-miss' : '') + (i === 0 && shake === m.code + '|0' ? ' shake' : '') + ((i > 0 || !closed) && inRect(drag, r, i) ? ' hov' : '')}
                         title={`${dayLabel(fromKey(d.date))}: ${d.choice ? OPT_NAME[d.choice] : d.isOff ? 'Nghỉ' : 'Chưa chọn'}${d.mealTime && (!d.isOff || d.choice) ? ` · ăn ${d.mealTime} (OT ${otText(d.otHours)}h)` : ''}${i === 0 ? (d.late ? ` · đăng ký bất thường lúc ${d.late}` : closed ? (d.choice ? ` · đã chốt sổ ${CUTOFF}` : ` · đã chốt sổ ${CUTOFF}: bấm để đăng ký bất thường (chỉ Bánh ngọt)`) : ` · chốt sổ lúc ${CUTOFF}`) : ''}`}
                         aria-label={`${m.name} ${dayLabel(fromKey(d.date))}`}>
-                        {d.choice && <FoodArt item={d.choice === 'main' ? menuDays[i].menu.main : menuDays[i].menu.banh} />}
-                        {i === 0 && closed && d.choice && !d.late && <i className="lk"><Icon d={I.lock} size={24} w={2.6} /></i>}
+                        {d.choice && <span className="tl-lb">{i === 0 && closed && !d.late && <Icon d={I.lock} size={12} w={3} />}{d.choice === 'main' ? 'Chính' : 'Bánh'}</span>}
+                        {i === 0 && closed && !d.choice && <span className="tl-lb tl-add">+ BT</span>}
                         {d.late && <i className="dkbt-tag">BT</i>}
                       </button>))}
                     </div>
@@ -423,8 +433,9 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
               })}
           </div>
           <div className="tfoot">
-            <span><i className="sq main"><FoodArt item={menuDays[sel || 1].menu.main} /></i>Món chính</span><span><i className="sq banh"><FoodArt item={BANH} /></i>Bánh ngọt (mỗi ngày)</span>
+            <span><i className="sq main tl-k">Chính</i>Món chính (tên món ở tiêu đề ngày)</span><span><i className="sq banh tl-k">Bánh</i>Bánh ngọt (mỗi ngày)</span>
             <span><i className="sq" />Đi làm · chưa chọn</span><span><i className="sq off" />Nghỉ</span>
+            <span><i className="sq tl-k tl-lock"><Icon d={I.lock} size={11} w={3} /></i>Đã chốt sổ (sau {CUTOFF}): không đổi / hủy được</span>
             <span title={`Hôm nay chốt sổ lúc ${CUTOFF}. Sau giờ đó vẫn đăng ký được cho người chưa có suất nhưng chỉ Bánh ngọt`}><i className="dkbt-tag key">BT</i>Đăng ký bất thường (sau {CUTOFF}, chỉ Bánh)</span>
             <span className="hint">Bấm ô = đổi món: trống → Chính → Bánh → trống · Chọn nhiều: kéo qua nhiều ô</span>
             {/* giờ ăn theo ca + OT (giờ của từng người từng ngày: rê chuột vào ô) */}
