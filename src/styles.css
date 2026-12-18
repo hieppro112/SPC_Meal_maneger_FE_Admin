@@ -2002,14 +2002,40 @@ button.sumchip.tl-go.on{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--warn)}
 .tbl.tl-text .sq.tl-miss{border:2px solid var(--warn);background:var(--warn-bg)}
 .tbl.tl-text.br-main .sq.hov{background:color-mix(in srgb,var(--brand) 25%,#fff)}.tbl.tl-text.br-banh .sq.hov{background:color-mix(in srgb,var(--gold) 35%,#fff)}
 
-/* thống kê nhóm · ô số chính dễ đọc: tên ô đậm màu chữ chính, nhãn đạt / chưa đạt, chữ đậm trong ô đầu không phóng to */
-.tm-one .rkpi>div>small{font-size:13px;font-weight:800;color:var(--ink)}
-.tm-one .rkpi.hero>div>small{color:#fff}
-.tm-one .rkpi>div>span{color:var(--muted);font-weight:600}
-.rkpi.hero span b{font-size:inherit;line-height:inherit}
-.tm-pill{display:inline-flex;align-items:center;gap:3px;font-style:normal;font-size:11.5px;font-weight:800;border-radius:99px;padding:0 8px;white-space:nowrap}
+/* thống kê nhóm · thẻ số chính: 4 tầng thẳng hàng (tên → số → chi tiết → trạng thái + so sánh), cao bằng nhau, gọn */
+.tm-one .rkpis.tm-kps{gap:10px;align-items:stretch}
+.tm-one .rkpi.tm-kp{display:grid;grid-template-rows:auto auto 1fr auto;align-items:start;gap:2px;padding:10px 14px 10px;min-height:0;text-align:left}
+.tm-one .rkpi.tm-kp>.tm-kt{font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm-one .rkpi.tm-kp>.tm-kn{font-size:30px;font-weight:800;line-height:1.1;letter-spacing:-.01em;min-width:0;color:var(--ink);font-variant-numeric:tabular-nums}
+.tm-one .rkpi.tm-kp>.tm-kc{display:block;font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm-one .rkpi.tm-kp>.tm-kc .k{margin:0 4px 0 0;vertical-align:-1px}
+.tm-one .rkpi.tm-kp>.tm-kc .k:not(:first-child){margin-left:10px}
+.tm-one .rkpi.tm-kp>.tm-kf{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap;margin-top:4px;min-height:20px;font-size:12px}
+.tm-kd{font-weight:700;color:var(--muted);white-space:nowrap;margin-left:auto}
+.tm-kd.good{color:#0f7a5a}.tm-kd.bad{color:#b3420a}
+.tm-kgo{margin-left:auto;font-weight:800;color:var(--brand);white-space:nowrap}
+.tm-pill{display:inline-flex;align-items:center;gap:3px;font-style:normal;font-size:11.5px;font-weight:800;border-radius:6px;padding:1px 7px;white-space:nowrap}
 .tm-pill.ok{background:#e1f4ec;color:#0f7a5a}
 .tm-pill.hi{background:#fdeadb;color:#a83f04}
-.rkpi.hero .tm-pill.ok{background:#fff;color:#0f7a5a}
-.rkpi.hero .tm-pill.hi{background:#fff;color:#a83f04}
+/* thẻ đầu (nền xanh): chữ trắng đủ tương phản */
+.tm-one .rkpi.tm-kp.hero>.tm-kt{color:rgb(255 255 255/.85)}
+.tm-one .rkpi.tm-kp.hero>.tm-kn{color:#fff;font-size:34px}
+.tm-one .rkpi.tm-kp.hero>.tm-kc{color:rgb(255 255 255/.9)}
+.tm-one .rkpi.tm-kp.hero .tm-pill{background:rgb(255 255 255/.95)}
+.tm-one .rkpi.tm-kp.hero .tm-kd{color:#fff;opacity:.9}
+/* thẻ "không ĐK mà ăn" có người: chỉ tô số đỏ + viền nhạt, nền trắng cho đỡ rối */
+.tm-one .rkpi.tm-kp.tm-danger{background:var(--card)}
+.tm-one .rkpi.tm-kp.tm-danger>.tm-kn{color:var(--bad)}
+.tm-one .rkpi.tm-kp.warn>.tm-kn{color:var(--warn)}
 
+/* màn công ty · ô đầu (đã đăng ký): tên → số → 1 hàng Chính · Bánh · ĐK bất thường, mỗi mục không bị bẻ đôi */
+.rkpi.hero.r-stack{display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:1px}
+.rkpi.hero.r-stack>b{min-width:0}
+.rkpi.hero.r-stack>.r-one{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12.5px;font-weight:700;color:#fff}
+.rkpi.hero.r-stack>.r-one em{font-style:normal;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
+.rkpi.hero.r-stack>.r-one .k{margin:0}
+/* ô số nhỏ: mỗi món 1 hàng (Chính / Bánh), không bẻ đôi */
+.rkpi span.r-ln{flex-wrap:nowrap;white-space:nowrap;gap:5px;font-weight:700;color:var(--ink)}
+.rkpi span.r-ln .k{margin:0}
+/* bảng tổng hợp: Không ăn / Không ĐK mà ăn cùng màu với màn Nhóm */
+.rtbl td.c-skip,.rtbl th.c-skip{color:var(--s-skip);font-weight:800}.rtbl td.c-walk,.rtbl th.c-walk{color:var(--s-walk);font-weight:800}

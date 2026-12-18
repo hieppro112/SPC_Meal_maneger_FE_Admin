@@ -8,7 +8,7 @@ import { WD, ddmm, fromKey, addDays, keyOf } from '../utils/date';
 /** Tên ngắn từng loại + việc nên làm (1 câu) */
 const NAME = { skip: 'Đăng ký mà không ăn', walk: 'Không đăng ký mà ăn', miss: 'Đi làm mà chưa đăng ký' };
 const SHORT = { skip: 'Không ăn', walk: 'Không ĐK mà ăn', miss: 'Chưa ĐK' };
-const DO = { skip: 'Nhắc hủy đăng ký từ hôm trước nếu không ăn — suất đã đăng ký bếp vẫn nấu.', walk: 'Nhắc đăng ký trước — bếp nấu theo số đăng ký nên dễ thiếu suất.', miss: 'Hỏi lý do (quên hay không ăn ở công ty), đăng ký giúp các ngày tới.' };
+const DO = { skip: 'Nhắc hủy đăng ký từ hôm trước nếu không ăn — suất đã đăng ký bếp vẫn nấu.', walk: 'Nhắc đăng ký trước — không đăng ký thì chỉ nhận Bánh ngọt, và bếp nấu theo số đăng ký nên dễ thiếu bánh.', miss: 'Hỏi lý do (quên hay không ăn ở công ty), đăng ký giúp các ngày tới.' };
 /** Trạng thái 1 ngày: tên ngắn (ô lịch, chú thích); ngày tới đã đăng ký thì theo món */
 const CAL = { ate: 'Đã ăn', skip: 'Không ăn', wait: 'Chưa nhận', walk: 'Không ĐK mà ăn', late: 'ĐK bất thường', main: 'ĐK món chính', banh: 'ĐK bánh ngọt', none: 'Chưa ĐK', off: 'Nghỉ' };
 const BAD_DAY = new Set(['skip', 'walk', 'none', 'late']);
