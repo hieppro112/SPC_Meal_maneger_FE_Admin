@@ -36,6 +36,10 @@ export const SHIFT_GROUPS = {
 /** Ca (A1/B1/A2/B2/HC) hoặc nhóm (DAY/NIGHT/HC) → nhóm giờ ăn */
 export const groupOf = (shift) => SHIFTS[shift]?.group || (SHIFT_GROUPS[shift] ? shift : 'HC');
 
+/** Giờ CHỐT SỔ suất hôm nay: trước giờ này đổi / hủy thoải mái; sau giờ này vẫn đăng ký được nhưng CHỈ Bánh ngọt
+    và tính là "đăng ký bất thường" (bếp đã lên số nấu món chính). Mọi đợt ăn đều sau giờ này (sớm nhất 16:50). */
+export const CUTOFF = '10:00';
+
 /**
  * Giờ ăn theo nhóm ca + số giờ OT (theo quy định bếp):
  *  - Ca A1, B1 (làm ngày), HC: ăn SAU ca     - Ca A2, B2 (làm đêm): ăn TRƯỚC ca

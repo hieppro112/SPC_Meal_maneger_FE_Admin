@@ -1,14 +1,17 @@
 import FoodArt from './FoodArt';
 import { Icon, I } from './Icon';
 import { WD, ddmm, fromKey } from '../utils/date';
+import { CUTOFF } from '../data/mockData';
 
 /**
  * Thẻ 1 ngày trong lịch 14 ngày.
- * day: { date, isToday, isOff, choice, otHours, mealTime, menu:{main,banh} }
+ * day: { date, isToday, isOff, choice, late, otHours, mealTime, menu:{main,banh} }   late = giờ đăng ký bất thường | null
+ * closed = đã qua giờ chốt sổ hôm nay (CUTOFF): thẻ hôm nay khóa suất đã có; chưa có thì chỉ còn nút "Đăng ký bất thường · Bánh ngọt".
+ * Trước giờ chốt sổ: hôm nay đổi / hủy như ngày thường.
  */
-export default function DayCard({ day, onChoose, onCancel }) {
-  const d = fromKey(day.date);
-  const st = day.isToday ? 'today' : day.choice ? 'reg' : day.isOff ? 'off' : 'open';
+export default function DayCard({ day, closed, onChoose, onCancel }) {
+  const d = fromKey(day.date), lock = day.isToday && closed;
+  const st = lock ? 'today' : day.choice ? 'reg' : day.isOff ? 'off' : 'open';
   const item = day.menu[day.choice || 'main'];
   return (
     <article className={'dcard ' + st}>
@@ -23,18 +26,20 @@ export default function DayCard({ day, onChoose, onCancel }) {
       </div>
       <div className="dbody">
         <div className="dlabel">
-          {day.isToday ? <><Icon d={I.lock} size={13} />Đã chốt</>
-            : day.choice ? <><Icon d={I.check} size={14} w={3} />Đã gửi</>
-              : day.isOff ? 'Nghỉ · vẫn đăng ký' : 'Chưa đăng ký'}
+          {lock ? (day.late ? <><Icon d={I.clock} size={13} />Đăng ký bất thường · {day.late}</> : <><Icon d={I.lock} size={13} />Đã chốt sổ {CUTOFF}</>)
+            : day.choice ? <><Icon d={I.check} size={14} w={3} />Đã gửi{day.isToday && ` · chốt sổ ${CUTOFF}`}</>
+              : day.isOff ? 'Nghỉ · vẫn đăng ký' : day.isToday ? `Chưa đăng ký · chốt sổ ${CUTOFF}` : 'Chưa đăng ký'}
         </div>
-        {day.choice || day.isToday ? <>
+        {day.choice || lock ? <>
           <div className={'chosenbox' + (day.choice ? '' : ' none')}>
             {day.choice
               ? <><Icon d={I.check} size={18} w={3} /><span className="one">{day.choice === 'banh' ? 'Bánh ngọt' : item.name}</span></>
               : <span className="one">Không đăng ký</span>}
           </div>
-          {day.isToday
-            ? <div className="locknote"><Icon d={I.lock} size={13} />Không đổi được trong ngày</div>
+          {lock
+            ? day.choice ? <div className="locknote"><Icon d={I.lock} size={13} />{day.late ? 'Chỉ Bánh ngọt · không đổi được' : 'Không đổi được nữa'}</div>
+              : <button className="optbtn banh dkbt-go" onClick={() => onChoose(day, 'banh')} title={`Đã chốt sổ lúc ${CUTOFF}: vẫn đăng ký được nhưng chỉ Bánh ngọt`}>
+                <span className="one">Đăng ký bất thường · Bánh</span><Icon d={I.right} size={18} /></button>
             : <div className="acts2">
               <button className="btn outline" onClick={() => onChoose(day, day.choice === 'main' ? 'banh' : 'main')}>Đổi món</button>
               <button className="btn danger" onClick={() => onCancel(day)}>Hủy</button>

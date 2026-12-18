@@ -10,10 +10,10 @@ const NAME = { skip: 'Đăng ký mà không ăn', walk: 'Không đăng ký mà �
 const SHORT = { skip: 'Không ăn', walk: 'Không ĐK mà ăn', miss: 'Chưa ĐK' };
 const DO = { skip: 'Nhắc hủy đăng ký từ hôm trước nếu không ăn — suất đã đăng ký bếp vẫn nấu.', walk: 'Nhắc đăng ký trước — bếp nấu theo số đăng ký nên dễ thiếu suất.', miss: 'Hỏi lý do (quên hay không ăn ở công ty), đăng ký giúp các ngày tới.' };
 /** Trạng thái 1 ngày: tên ngắn (ô lịch, chú thích); ngày tới đã đăng ký thì theo món */
-const CAL = { ate: 'Đã ăn', skip: 'Không ăn', wait: 'Chưa nhận', walk: 'Không ĐK mà ăn', main: 'ĐK món chính', banh: 'ĐK bánh ngọt', none: 'Chưa ĐK', off: 'Nghỉ' };
-const BAD_DAY = new Set(['skip', 'walk', 'none']);
+const CAL = { ate: 'Đã ăn', skip: 'Không ăn', wait: 'Chưa nhận', walk: 'Không ĐK mà ăn', late: 'ĐK bất thường', main: 'ĐK món chính', banh: 'ĐK bánh ngọt', none: 'Chưa ĐK', off: 'Nghỉ' };
+const BAD_DAY = new Set(['skip', 'walk', 'none', 'late']);
 const DISH = { main: 'Món chính', banh: 'Bánh ngọt' };
-const calOf = (m) => (m.st === 'reg' ? m.choice : m.st);
+const calOf = (m) => (m.st === 'reg' ? m.choice : m.late && m.st !== 'skip' ? 'late' : m.st);   // đăng ký bất thường (sau giờ chốt sổ) tô riêng
 const WEEKS = 4, DAYS_TOP = 8;
 const WD_MON = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 /** Đếm theo nhãn → [[nhãn, số lần]] nhiều nhất trước */
@@ -46,9 +46,9 @@ export default function PersonDetail({ p, when, future, judge, refShort, refGood
   const a = p.a, kinds = future ? ['miss'] : ['skip', 'walk', 'miss'];
   const time = (k) => slotOf[k]?.time || '';
 
-  /* vấn đề: từ ODD.min lần, cao hơn mốc (và gấp `over` lần) — nặng nhất trước */
+  /* vấn đề: từ ODD.min lần, cao hơn mốc (và gấp `over` lần) — không ĐK mà ăn trước (dễ làm thiếu suất), rồi nặng → nhẹ */
   const f = Object.fromEntries(['skip', 'walk', 'miss'].map((k) => [k, judge(k, a)]));
-  const bad = kinds.map((k) => f[k]).filter((x) => x.n >= ODD.min && x.rate > x.avg && x.ratio >= over).sort((x, y) => y.ratio - x.ratio);
+  const bad = kinds.map((k) => f[k]).filter((x) => x.n >= ODD.min && x.rate > x.avg && x.ratio >= over).sort((x, y) => (y.kind === 'walk') - (x.kind === 'walk') || y.ratio - x.ratio);
   const isBad = new Set(bad.map((x) => x.kind));
 
   /* 4 tuần gần nhất (28 ngày đã xong, cùng ca / giờ ăn đang lọc) */
@@ -104,7 +104,7 @@ export default function PersonDetail({ p, when, future, judge, refShort, refGood
         <div className="pd-kpis">
           <div className="pd-k"><small>Đi làm theo ca</small><b>{a.working}<i>lượt</i></b><span>{a.offReg > 0 ? `+ ${a.offReg} ngày nghỉ có đăng ký` : 'trong khoảng đang xem'}</span></div>
           <div className={'pd-k' + (isBad.has('miss') ? ' bad' : '')}><small>Đăng ký</small><b>{a.working ? pctText(regRate) : '–'}<i>{a.reg} suất</i></b>
-            {a.working > 0 && <Meter v={regRate} mark={100 - f.miss.avg} good="up" bad={isBad.has('miss')} />}<span>Chính {a.main} · Bánh {a.banh} · {refGood} {pctText(100 - f.miss.avg)}</span></div>
+            {a.working > 0 && <Meter v={regRate} mark={100 - f.miss.avg} good="up" bad={isBad.has('miss')} />}<span>Chính {a.main} · Bánh {a.banh}{a.late > 0 && ` · bất thường ${a.late}`} · {refGood} {pctText(100 - f.miss.avg)}</span></div>
           {!future && <div className={'pd-k' + (isBad.has('skip') ? ' bad' : '')}><small>Đã ăn / đã đăng ký</small><b>{a.ate + a.skip ? pctText(ateRate) : '–'}<i>{a.ate}/{a.ate + a.skip} suất</i></b>
             {a.ate + a.skip > 0 && <Meter v={ateRate} mark={100 - f.skip.avg} good="up" bad={isBad.has('skip')} />}<span>{a.skip} suất bỏ{a.wait > 0 && ` · ${a.wait} chưa nhận`} · {refGood} {pctText(100 - f.skip.avg)}</span></div>}
           {!future ? <div className={'pd-k' + (isBad.has('walk') ? ' bad' : '')}><small>Không đăng ký mà ăn</small><b>{a.walk}<i>lần</i></b>
@@ -135,7 +135,7 @@ export default function PersonDetail({ p, when, future, judge, refShort, refGood
               <table className="pd-tbl">
                 <thead><tr><th>Ngày</th><th>Tình trạng</th><th>Giờ ăn</th><th>Đăng ký</th><th>Nhận lúc</th></tr></thead>
                 <tbody>{(allDays ? badDays : badDays.slice(0, DAYS_TOP)).map((m) => { const c = calOf(m); return <tr key={m.date}>
-                  <td>{day(m.date)}</td><td><span className={'pd-st tm-c-' + c}>{CAL[c]}</span></td><td>{time(m.slot) || '–'}</td><td>{DISH[m.choice] || '–'}</td><td>{m.at || '–'}</td></tr>; })}</tbody>
+                  <td>{day(m.date)}</td><td><span className={'pd-st tm-c-' + c}>{CAL[c]}</span></td><td>{time(m.slot) || '–'}</td><td>{DISH[m.choice] || '–'}{m.late && <small className="dkbt-at"> lúc {m.late}</small>}</td><td>{m.at || '–'}</td></tr>; })}</tbody>
               </table>
               {badDays.length > DAYS_TOP && <button className="pd-more" onClick={() => setAllDays(!allDays)}>{allDays ? 'Thu gọn' : `Xem thêm ${badDays.length - DAYS_TOP} ngày`}</button>}
             </>}
@@ -147,7 +147,7 @@ export default function PersonDetail({ p, when, future, judge, refShort, refGood
             <div className="pd-cal" role="table" aria-label="Lịch từng ngày">
               <div className="pd-cal-h" role="row">{WD_MON.map((d) => <span key={d} role="columnheader">{d}</span>)}</div>
               {cal.map((row) => <div key={row[0].k} role="row">{row.map(({ k, m }) => { const c = m && calOf(m); return <span key={k} role="cell"
-                className={!m ? 'out' : BAD_DAY.has(c) ? 'bad' : ''} title={m ? `${day(k)} · ${CAL[c]}${m.works || m.choice ? ` · giờ ăn ${time(m.slot)}` : ''}${m.at ? ` · nhận ${m.at}` : ''}` : undefined}>
+                className={!m ? 'out' : BAD_DAY.has(c) ? 'bad' : ''} title={m ? `${day(k)} · ${CAL[c]}${m.late ? ` (đăng ký lúc ${m.late})` : ''}${m.works || m.choice ? ` · giờ ăn ${time(m.slot)}` : ''}${m.at ? ` · nhận ${m.at}` : ''}` : undefined}>
                 <b>{Number(k.slice(8))}</b>{m && <i className={'tm-c-' + c} />}</span>; })}</div>)}
             </div>
             <p className="pd-key">{calCount.map(([k, n]) => <span key={k} className={BAD_DAY.has(k) ? 'bad' : ''}><i className={'tm-c-' + k} />{CAL[k]}<b>{n}</b></span>)}</p>

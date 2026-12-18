@@ -3,7 +3,8 @@
  * Dữ liệu vào: people[] của api.getReport — mỗi người có meals[] = { date, works, choice, slot, st, at }.
  */
 /** Tên trạng thái suất ăn (dùng chung cho biểu đồ, ô số, danh sách) */
-export const ST_NAME = { ate: 'Đã ăn', skip: 'Đăng ký mà không ăn', wait: 'Hôm nay chưa nhận', walk: 'Không đăng ký mà ăn', main: 'Món chính', banh: 'Bánh ngọt', miss: 'Đi làm mà chưa đăng ký' };
+export const ST_NAME = { ate: 'Đã ăn', skip: 'Đăng ký mà không ăn', wait: 'Hôm nay chưa nhận', walk: 'Không đăng ký mà ăn', main: 'Món chính', banh: 'Bánh ngọt', miss: 'Đi làm mà chưa đăng ký',
+  late: 'Đăng ký bất thường', ateOn: 'Đã ăn', lateAte: 'Đăng ký bất thường' };
 /** So tên theo tiếng Việt, "Tổ 2" trước "Tổ 10" */
 export const byName = new Intl.Collator('vi', { numeric: true }).compare;
 export const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -11,15 +12,17 @@ export const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 export const pct1 = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
 export const pctText = (v) => `${v.toFixed(1).replace('.', ',')}%`;
 
-const NUM = ['working', 'miss', 'offReg', 'main', 'banh', 'reg', 'ate', 'skip', 'wait', 'walk'];
+const NUM = ['working', 'miss', 'offReg', 'main', 'banh', 'reg', 'ate', 'skip', 'wait', 'walk', 'late', 'lateAte', 'ateOn'];
 export const blank = () => ({ codes: new Set(), ...Object.fromEntries(NUM.map((k) => [k, 0])) });
 /** reg = số suất đăng ký = ate + skip + wait (ngày tới: chỉ có main / banh) · miss = đi làm mà không đăng ký (gồm cả walk)
-    working = lượt làm THEO CA · offReg = đi làm ngày nghỉ (ngày nghỉ theo ca nhưng có lịch đi làm nên đăng ký) → luôn đúng: working - miss + offReg = reg */
+    working = lượt làm THEO CA · offReg = đi làm ngày nghỉ (ngày nghỉ theo ca nhưng có lịch đi làm nên đăng ký) → luôn đúng: working - miss + offReg = reg
+    late = đăng ký bất thường (sau giờ chốt sổ, nằm trong reg / banh) · cột chồng tách "đã ăn" = ateOn (đăng ký đúng hạn) + lateAte (đăng ký bất thường) */
 export const addMeal = (a, p, m) => {
   a.codes.add(p.code);
   if (m.works) a.working++;
-  if (m.choice) { a[m.choice]++; a.reg++; if (!m.works) a.offReg++; } else if (m.works) a.miss++;
+  if (m.choice) { a[m.choice]++; a.reg++; if (!m.works) a.offReg++; if (m.late) a.late++; } else if (m.works) a.miss++;
   if (m.st in a) a[m.st] += m.st === 'reg' ? 0 : 1;
+  if (m.st === 'ate') a[m.choice && m.late ? 'lateAte' : 'ateOn']++;
   return a;
 };
 export const sumOf = (rows) => rows.reduce((t, r) => { NUM.forEach((k) => { t[k] += r[k]; }); return t; }, blank());

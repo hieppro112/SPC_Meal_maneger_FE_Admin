@@ -1568,7 +1568,7 @@ main:has(.ov-one){padding-block:8px}
 .ov-pick:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:4px}
 .rchart .rhit{cursor:pointer}
 /* 4 trạng thái: đã ăn | đăng ký mà không ăn | chưa nhận (hôm nay) | không đăng ký mà ăn — bộ màu đã kiểm tra mù màu */
-:root{--s-ate:#1a9e78;--s-skip:#e0590b;--s-wait:#b3bfd6;--s-walk:#7a45d1}
+:root{--s-ate:#1a9e78;--s-skip:#e8890c;--s-wait:#b3bfd6;--s-walk:#b0151e}   /* không ĐK mà ăn = đỏ (nguy hiểm nhất: dễ thiếu suất) · ĐK mà không ăn = cam vàng (lãng phí) */
 .k.ate{background:var(--s-ate)}.k.skip{background:var(--s-skip)}.k.wait{background:var(--s-wait)}.k.walk{background:var(--s-walk)}
 .rchart .m-ate{fill:var(--s-ate)}.rchart .m-skip{fill:var(--s-skip)}.rchart .m-wait{fill:var(--s-wait)}.rchart .m-walk{fill:var(--s-walk)}
 .rchart .dim{opacity:.35}
@@ -1845,7 +1845,7 @@ span.mt-line span{display:inline;gap:0}
 .tm-range{display:flex;align-items:center;gap:2px;height:34px;padding:0 4px;border:1.5px solid var(--sky-line);border-radius:10px;background:var(--card);font-size:13px;color:var(--muted)}.tm-range.on{border-color:var(--brand);background:var(--brand-bg)}
 .tm-range input{font:inherit;font-size:13px;font-weight:700;color:var(--ink);border:0;background:transparent;padding:2px 4px;min-width:0;border-radius:6px}.tm-range.on input{color:var(--brand)}.tm-range input:focus-visible{outline:2px solid var(--brand);outline-offset:0}
 /* Thống kê nhóm: cột chồng 1 cột / ngày → số trong từng phần */
-.rchart .rin:is(.ate,.skip,.walk,.miss){fill:#fff}.rchart .rin.wait{fill:var(--ink)}
+.rchart .rin:is(.ate,.walk,.miss){fill:#fff}.rchart .rin:is(.wait,.skip){fill:var(--ink)}
 .rchart .rin{font-variant-numeric:tabular-nums}
 /* Biểu đồ cột: mốc cao hơn hẳn mức chung (Bars flag) — nền cam nhạt cả cột, chấm cam dưới trục, nhãn cam */
 .rchart .rflag{fill:var(--warn-bg)}.rchart .rflag-dot{fill:var(--warn)}.rchart .rxl.w{fill:#b3420a;font-weight:800}
@@ -1928,7 +1928,45 @@ span.mt-line span{display:inline;gap:0}
 /* Thống kê nhóm: tổng hợp theo ca */
 .tm-shift tbody tr{cursor:pointer}.tm-shift td.l small{display:block;font-size:11.5px;color:var(--muted)}.tm-shift tfoot td.l small{display:block}
 .tm-shift td.tm-up b{color:#b3420a}.tm-shift td.tm-ok b{color:#0f7a5a}.tm-shift tr.tm-dim td{opacity:.55}
-/* cột "đăng ký mà không ăn": chỉ tô màu số; vượt mức tối đa → đỏ, to hơn */
-.tm-skp{font-weight:800;font-variant-numeric:tabular-nums;color:var(--warn)}
-.tm-skp.hi{color:var(--bad);font-size:15px}
-.rtbl td.tm-skc small{display:block;margin-top:1px;font-size:11px;font-weight:600;color:var(--muted)}
+/* "đăng ký mà không ăn" (lãng phí) → số cam · "không ĐK mà ăn" (nguy hiểm: dễ thiếu suất) → số đỏ · vượt mức tối đa → to hơn */
+.tm-skp,.tm-wkp{font-weight:800;font-variant-numeric:tabular-nums}
+.tm-skp{color:var(--warn)}.tm-skp.hi{color:#b3420a;font-size:15px}
+.tm-wkp{color:var(--bad)}.tm-wkp.hi{font-size:16px}
+.rtbl td.tm-skc small,.rtbl td.tm-wkc small{display:block;margin-top:1px;font-size:11px;font-weight:600;color:var(--muted)}
+.rtbl th.tm-wkh{color:var(--bad)}.rtbl th.tm-wkh .ov-sub{color:var(--bad);opacity:.8}
+.rkpi.tm-danger{border-color:color-mix(in srgb,var(--bad) 35%,transparent);background:var(--bad-bg)}.rkpi.tm-danger>b{color:var(--bad)}
+.rkpi.tm-danger small em.tm-hi{font-style:normal;font-weight:800;color:var(--bad)}
+/* đăng ký bất thường (sau giờ chốt sổ 10:00, chỉ Bánh ngọt): màu xanh dương riêng; cột chồng tách "đã ăn" = ateOn + lateAte */
+:root{--s-late:#2f74c0}
+.k.ateOn{background:var(--s-ate)}.k.lateAte,.k.late{background:var(--s-late)}
+.rchart .m-ateOn{fill:var(--s-ate)}.rchart .m-lateAte{fill:var(--s-late)}.rchart .rin:is(.ateOn,.lateAte){fill:#fff}
+.tm-c-late{background:var(--s-late)}
+.dkbt-kpi b{color:var(--s-late)}.rtbl td.dkbt-n{color:var(--s-late);font-weight:800}.rtbl th.dkbt-h{color:var(--s-late)}
+.dkbt-at{color:var(--s-late);font-weight:700}
+/* màn đăng ký: hôm nay sau giờ chốt sổ · ô trống bấm được để đăng ký bất thường, suất bất thường gắn nhãn BT */
+.sq.t0.dkbt-open,.tbl[class*=br-] .tbody .sq.t0.dkbt-open{cursor:pointer;border-style:dashed;border-color:var(--s-late)}
+.sq.t0.dkbt-open:hover{background:color-mix(in srgb,var(--s-late) 10%,var(--card))}
+.dkbt-tag{position:absolute;right:2px;top:2px;z-index:1;font-style:normal;font-size:9px;font-weight:800;line-height:1;padding:2px 3px;border-radius:4px;background:var(--s-late);color:#fff;pointer-events:none}
+.dkbt-tag.key{position:static;display:inline-block;margin-right:5px;vertical-align:1px}
+.optbtn.dkbt-go{border-style:dashed}
+/* nút + hộp "Đăng ký bất thường hôm nay" ở màn quản lý */
+.dkbt-btn{border-color:var(--s-late);color:var(--s-late);font-weight:800;white-space:nowrap}
+.dkbt-btn.has{background:color-mix(in srgb,var(--s-late) 9%,var(--card))}
+.dkbt-btn .n{font-style:normal;margin-left:6px;min-width:20px;padding:0 6px;border-radius:99px;background:var(--s-late);color:#fff;font-size:12px;line-height:20px;text-align:center}
+.od.dkbt-dlg{width:min(620px,100%);display:flex;flex-direction:column;gap:12px;padding:18px 20px 0}
+.dkbt-dlg header{display:flex;align-items:flex-start;gap:12px}
+.dkbt-dlg header>div{flex:1;min-width:0}
+.dkbt-dlg header .ic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--s-late) 12%,var(--card));color:var(--s-late)}
+.dkbt-dlg h2{margin:0;font-size:18px}.dkbt-dlg header p{margin:4px 0 0;color:var(--muted);font-size:13.5px;line-height:1.45}.dkbt-dlg header p b{color:var(--ink)}
+.dkbt-gh{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px}.dkbt-gh span{color:var(--muted)}.dkbt-gh .lnk{margin-left:auto}
+.dkbt-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px}
+.dkbt-row{display:flex;align-items:center;gap:9px;padding:7px 10px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer;background:var(--card)}
+.dkbt-row:hover{border-color:var(--s-late)}
+.dkbt-row.on{border-color:var(--s-late);background:color-mix(in srgb,var(--s-late) 8%,var(--card))}
+.dkbt-row input{width:18px;height:18px;margin:0;accent-color:var(--s-late)}
+.dkbt-row .av{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--panel);font-weight:800;font-size:13px}
+.dkbt-row .who{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.dkbt-row .who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dkbt-row .who small{color:var(--muted);font-size:12px}
+.dkbt-row em{flex:none;font-style:normal;font-size:11px;font-weight:700;color:var(--muted);background:var(--panel);border-radius:99px;padding:1px 7px}
+.dkbt-dlg footer{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 -20px;padding:12px 20px;background:var(--card);border-top:1px solid var(--line)}
+.dkbt-dlg footer span{flex:1 1 200px;font-size:13.5px;color:var(--muted)}.dkbt-dlg footer span b{color:var(--s-late)}

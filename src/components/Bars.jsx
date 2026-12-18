@@ -130,6 +130,7 @@ export default function Bars({ rows, stack, side, sel, onPick, name, total, nums
         {!stack.includes('main') && <span className="mut">Món chính {td.main} · Bánh ngọt {td.banh}</span>}
         {stack.map((s) => (s !== 'wait' || td.wait > 0) && <span key={s}><i className={'k ' + s} />{ST_NAME[s]}<em>{td[s]}</em></span>)}
         {side && <span className="tot"><i className={'k ' + side} />{ST_NAME[side]}<em>{td[side]}</em></span>}
+        {stack.includes('lateAte') && td.late > td.lateAte && <span className="mut">+ {td.late - td.lateAte} suất đăng ký bất thường chưa / không ăn (đã tính ở trên)</span>}
         <span className="mut">Làm theo ca {td.working} · chưa đăng ký {td.miss}{td.offReg > 0 && ` · đi làm ngày nghỉ ${td.offReg}`}</span>
         {tf?.map((x) => <span key={x.kind} className="rwarn">{ODD_KINDS[x.kind][0]} {pctText(x.rate)} · gấp {timesText(x.times)} lần mức chung {pctText(x.base)}</span>)}
       </div>}

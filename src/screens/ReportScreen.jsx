@@ -15,6 +15,7 @@ import PersonDetail from '../components/PersonDetail';
 import Bars from '../components/Bars';
 import { ST_NAME, ODD, byName, pct, blank, addMeal, sumOf, ateRate, leftover, findOdd, facts } from '../utils/mealStats';
 import { WD, ddmm, dayLabel, fromKey } from '../utils/date';
+import { CUTOFF } from '../data/mockData';
 
 /**
  * THỐNG KÊ TOÀN CÔNG TY (quản lý bếp / admin / IT quản lý · chỉ xem).
@@ -196,7 +197,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   /* CỘT CHỒNG 1 cột / mốc, số ghi trong từng phần (giống màn nhóm):
    *  theo món / ngày tới: Chính · Bánh → số trên cột = suất bếp cần nấu (giữ nguyên, bếp cần số này)
    *  tình trạng ăn: đã ăn · không ăn · chưa nhận (= đăng ký) + không ĐK mà ăn ở trên cùng → số trên cột = đã đăng ký + không ĐK mà ăn */
-  const stack = byDish ? ['main', 'banh'] : ['ate', 'skip', 'wait', 'walk'], side = '';
+  const stack = byDish ? ['main', 'banh'] : ['ateOn', 'lateAte', 'skip', 'wait', 'walk'], side = '';
   const filters = Object.keys(DIMS).filter((k) => f[k]);
   const when = day ? dayLabel(fromKey(day.date)) : `${dayShort(rep.days[0].date)} → ${dayShort(rep.days[rep.days.length - 1].date)}`;
   const where = filters.filter((k) => k !== 'date').map((k) => label(k, f[k])).join(' · ') || 'toàn bộ nhân viên';
@@ -264,15 +265,17 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
       {/* 2. cần chú ý + số chính */}
       <Attention odd={odd} day={dayShort} period={f.date ? dayShort(f.date) : per[1]} early={!past && !future && tot.ate + tot.skip + tot.walk === 0} onOpen={openOdd} />
       <div className={'rkpis n' + (future ? (tmr ? 4 : 3) : 6)}>
-        <div className="rkpi hero" title={past ? 'Số suất nhân viên đã đăng ký' : 'Số suất bếp cần nấu = số suất đã đăng ký'}><b>{tot.reg}</b><div><small>{cook}{oneDay ? '' : ` · ${rep.days.length} ngày`}{!past && ' (suất đăng ký)'}</small><span><i className="k main" />Chính {tot.main}<i className="k banh" />Bánh {tot.banh}</span></div></div>
+        <div className="rkpi hero" title={past ? 'Số suất nhân viên đã đăng ký' : 'Số suất bếp cần nấu = số suất đã đăng ký'}><b>{tot.reg}</b><div><small>{cook}{oneDay ? '' : ` · ${rep.days.length} ngày`}{!past && ' (suất đăng ký)'}</small><span><i className="k main" />Chính {tot.main}<i className="k banh" />Bánh {tot.banh}</span>
+          {!future && <span className="dkbt-kpi" title={`Đăng ký sau giờ chốt sổ ${CUTOFF}: vẫn được ăn nhưng chỉ Bánh ngọt`}><i className="k late" />Đăng ký bất thường <b>{tot.late}</b> · sau {CUTOFF}</span>}</div></div>
         {future ? <>
           <div className="rkpi"><b>{oneDay ? tot.working : Math.round(tot.reg / rep.days.length)}</b><div><small>{oneDay ? 'Người đi làm' : 'Suất trung bình / ngày'}</small><span>{oneDay ? `trong ${tot.codes.size} nhân viên` : `${rep.days.length} ngày`}</span></div></div>
           <button className={'rkpi' + (tot.miss ? ' warn' : '')} onClick={() => openList('miss')}><b>{tot.miss}</b><div><small>Đi làm · chưa đăng ký</small><span>trong {tot.working} {oneDay ? 'người' : 'lượt'} đi làm</span></div></button>
         </> : <>
           <div className="rkpi s-ate"><b>{tot.ate}</b><div><small>Đã ăn{tot.ate + tot.skip > 0 && ` · ${ateRate(tot)}%`}</small>{tot.wait > 0 && <span>{tot.wait} suất hôm nay chưa nhận</span>}
             {old ? <DeltaRate now={ateRate(tot)} old={ateRate(old)} than={than} /> : <span className="rmeter"><i style={{ width: ateRate(tot) + '%' }} /></span>}</div></div>
+          {/* không ĐK mà ăn nguy hiểm hơn (bếp không nấu phần này → dễ thiếu suất) → đứng trước, số đỏ khi có */}
+          <button className={'rkpi s-walk' + (tot.walk ? ' tm-danger' : '')} onClick={() => openList('walk')} title="Ăn mà không đăng ký: bếp không chuẩn bị phần này nên dễ thiếu suất · bấm để xem tên"><b>{tot.walk}</b><div><small>{ST_NAME.walk}</small>{old ? <Delta n={tot.walk - old.walk} up="bad" than={than} /> : <span>bấm xem tên</span>}</div></button>
           <button className="rkpi s-skip" onClick={() => openList('skip')} title="Bấm để xem tên"><b>{tot.skip}</b><div><small>{ST_NAME.skip}</small>{old ? <Delta n={tot.skip - old.skip} up="bad" than={than} /> : <span>bấm xem tên</span>}</div></button>
-          <button className="rkpi s-walk" onClick={() => openList('walk')} title="Bấm để xem tên"><b>{tot.walk}</b><div><small>{ST_NAME.walk}</small>{old ? <Delta n={tot.walk - old.walk} up="bad" than={than} /> : <span>bấm xem tên</span>}</div></button>
           <div className={'rkpi' + (left.over || left.short ? ' warn' : '')} title={`Nếu bếp nấu đúng số đăng ký: dư = đăng ký mà không ăn − không đăng ký mà ăn, tính riêng từng ngày rồi cộng lại${left.over && left.short ? `. Có ngày thiếu, tổng ${left.short} suất` : ''}`}>
             <b>{left.over || !left.short ? left.over : left.short}</b><div><small>{left.over || !left.short ? 'Nấu dư' : 'Nấu thiếu'}{!oneDay && ` · khoảng ${Math.round((left.over || left.short) / rep.days.length)} suất/ngày`}</small>
               {oneDay ? <span>nấu {tot.reg} − phát {tot.ate + tot.walk}{tot.wait > 0 && ` − chờ ${tot.wait}`}</span> : old && left.over ? <Delta n={left.over - old.left.over} up="bad" than={than} /> : <span>cộng từng ngày</span>}</div></div>

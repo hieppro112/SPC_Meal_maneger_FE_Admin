@@ -121,7 +121,10 @@ export function changesOf(rows, oldOf) {
 export function remindOf(rows) {
   return oddRows(rows.map((p) => {
     const items = KINDS.map((k) => vsLimit(k, p.a)).filter((x) => x.n >= ODD.min && x.rate > x.avg)
-      .map((x) => ({ ...x, extra: Math.max(1, x.n - (x.of * x.avg) / 100), high: x.rate >= x.avg * ODD.timesHigh }));
+      .map((x) => ({ ...x, extra: Math.max(1, x.n - (x.of * x.avg) / 100), high: x.rate >= x.avg * ODD.timesHigh, danger: x.kind === 'walk' }));
     return items.length ? { id: p.code, dim: 'person', v: p.code, who: p.name, sub: `${p.code} · ${p.shiftName}`, items } : null;
-  }).filter(Boolean));
+  }).filter(Boolean))
+    // không ĐK mà ăn nguy hiểm nhất (bếp không nấu phần đó → thiếu suất) → lên đầu, còn lại giữ thứ tự nặng → nhẹ
+    .map((x) => ({ ...x, items: [...x.items].sort((i, j) => j.danger - i.danger) }))
+    .sort((a, b) => b.items[0].danger - a.items[0].danger);
 }

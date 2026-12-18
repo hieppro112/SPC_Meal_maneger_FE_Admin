@@ -10,8 +10,8 @@ const status = (m) => ({
   wait: <span className="ts-t wait">Chưa nhận</span>, walk: <span className="ts-t walk">{ST_NAME.walk} · {m.at}</span>,
   reg: <span className="ts-t got">Đã đăng ký</span>, none: <span className="ts-t off">Chưa đăng ký</span> }[m.st] || null);
 /** Ô lịch từng ngày (màn nhóm): lớp màu + tên. Ngày tới đã đăng ký thì tô theo món */
-const CAL = { ate: ST_NAME.ate, skip: ST_NAME.skip, wait: ST_NAME.wait, walk: ST_NAME.walk, main: 'Đã đăng ký · Món chính', banh: 'Đã đăng ký · Bánh ngọt', none: 'Đi làm · chưa đăng ký', off: 'Ngày nghỉ' };
-const calOf = (m) => (m.st === 'reg' ? m.choice : m.st);
+const CAL = { ate: ST_NAME.ate, skip: ST_NAME.skip, wait: ST_NAME.wait, walk: ST_NAME.walk, late: 'Đăng ký bất thường (sau giờ chốt sổ)', main: 'Đã đăng ký · Món chính', banh: 'Đã đăng ký · Bánh ngọt', none: 'Đi làm · chưa đăng ký', off: 'Ngày nghỉ' };
+const calOf = (m) => (m.st === 'reg' ? m.choice : m.late && m.st !== 'skip' ? 'late' : m.st);   // đăng ký bất thường (sau giờ chốt sổ) tô riêng
 
 /**
  * Danh sách nhân viên của màn Thống kê toàn công ty / Thống kê nhóm: tab theo loại, tìm tên / MSNV, mỗi trang PAGE người.

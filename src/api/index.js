@@ -9,8 +9,10 @@
  * Quy ước dữ liệu:
  *  - Ngày luôn là chuỗi 'yyyy-mm-dd'
  *  - choice: 'main' (món chính) | 'banh' (bánh ngọt) | null (không đăng ký)
+ *  - Hôm nay chốt sổ lúc CUTOFF (10:00). Sau giờ đó vẫn đăng ký được nhưng chỉ Bánh ngọt = "đăng ký bất thường":
+ *    db.late[ngày][MSNV] = giờ đăng ký 'HH:MM'
  */
-import { EMPLOYEES, EXTRA_CODES, GA_CODES, ROLE_BY_GROUP, ADMIN_CODES, SHIFTS, DAYS, MENU_DAYS, MENU_MAX, MEAL_SLOTS, SHIFT_GROUPS, otHours, mealTime, slotOf, seed, dishOf, DISHES, BANH, BULK_CODES, isBulk, habit, rnd } from '../data/mockData';
+import { EMPLOYEES, EXTRA_CODES, GA_CODES, ROLE_BY_GROUP, ADMIN_CODES, SHIFTS, DAYS, MENU_DAYS, MENU_MAX, MEAL_SLOTS, SHIFT_GROUPS, otHours, mealTime, slotOf, seed, dishOf, DISHES, BANH, BULK_CODES, isBulk, habit, rnd, CUTOFF } from '../data/mockData';
 import { addDays, keyOf, fromKey, today, hhmm, ddmm } from '../utils/date';
 import { isManager } from '../utils/route';
 
@@ -59,7 +61,7 @@ function fresh() {
     '2111': ['23004', '23111', ...EXTRA_CODES.slice(0, 28)].map((code) => ({ code, addedAt: now })),
     '2205': ['23098', ...EXTRA_CODES.slice(0, 5)].map((code) => ({ code, addedAt: now })),
   };
-  return withDishes(fillAll({ day: keyOf(today()), lastSaved: {}, ...seed(), members, adminTeam: true, bulk: true }));
+  return withDishes(fillAll({ day: keyOf(today()), lastSaved: {}, late: {}, ...seed(), members, adminTeam: true, bulk: true }));
 }
 /** Dữ liệu đã lưu trên máy từ trước khi có nhóm mẫu của admin: thêm nhóm 1 LẦN nếu danh sách đang rỗng
     (cờ adminTeam → sau này admin tự xóa hết người thì không bị thêm lại) */
@@ -122,7 +124,7 @@ function load() {
         Object.entries(saved.menu || {}).forEach(([k, day]) => {
           if (k >= tk) menu[k] = { ...s.menu[k], ...Object.fromEntries(Object.entries(day || {}).filter(([, v]) => v)) };
         });
-        return withDishes(withAdminTeam(fillAll({ ...saved, bulk: true, filled: { ...s.filled, ...saved.filled }, day: tk, menu, picked: s.picked, regs: { ...s.regs, ...saved.regs } })));
+        return withDishes(withAdminTeam(fillAll({ ...saved, bulk: true, filled: { ...s.filled, ...saved.filled }, day: tk, menu, picked: s.picked, late: {}, regs: { ...s.regs, ...saved.regs } })));
       }
       return withDishes(withAdminTeam(withBulk(saved)));
     }
@@ -135,6 +137,29 @@ function persist() {
 }
 const delay = (v) => new Promise((res) => setTimeout(() => res(structuredClone(v)), LATENCY));
 const fail = (code, msg) => new Promise((_, rej) => setTimeout(() => rej(new ApiError(code, msg)), LATENCY));
+
+/* ---------------- Chốt sổ hôm nay ---------------- */
+export { CUTOFF };
+/** Đã qua giờ chốt sổ hôm nay chưa */
+export const isClosed = (now = hhmm()) => now >= CUTOFF;
+const lateOf = (code, date) => db.late?.[date]?.[code] || null;
+/**
+ * Đổi suất HÔM NAY của 1 người, ghi vào regs / late (bản sao do nơi gọi tạo). Trả về câu lỗi hoặc null.
+ *  - trước CUTOFF: đổi / hủy bình thường
+ *  - sau CUTOFF: chỉ thêm suất cho người CHƯA đăng ký → luôn Bánh ngọt + ghi giờ đăng ký (= đăng ký bất thường);
+ *    suất đã có thì không đổi / hủy được nữa
+ * BE: kiểm tra giờ chốt sổ bằng giờ của server
+ */
+function changeToday(regs, late, code, choice) {
+  const tk = keyOf(today()), now = hhmm(), m = { ...(regs[code] || {}) }, l = { ...(late[tk] || {}) };
+  if (!isClosed(now)) { if (choice) m[tk] = choice; else delete m[tk]; delete l[code]; }
+  else if (m[tk]) return `Hôm nay đã chốt sổ lúc ${CUTOFF}: không đổi / hủy được suất đã đăng ký`;
+  else if (!choice) return null;
+  else { m[tk] = 'banh'; l[code] = now; }
+  regs[code] = m;
+  late[tk] = l;
+  return null;
+}
 
 function employeeDto(code) {
   const e = EMPLOYEES[code];
@@ -173,7 +198,7 @@ export function getSchedule(code) {
   const shift = SHIFTS[e.shift], mine = db.regs[code] || {};
   const days = Array.from({ length: DAYS }, (_, n) => {
     const d = addDays(today(), n), date = keyOf(d), ot = otHours(code, d, shift.code);
-    return { date, isToday: n === 0, isOff: !shift.works(d), choice: mine[date] || null,
+    return { date, isToday: n === 0, isOff: !shift.works(d), choice: mine[date] || null, late: n === 0 ? lateOf(code, date) : null,
       otHours: ot, mealTime: mealTime(shift.code, ot), menu: db.menu[date] };
   });
   return delay({ days, lastSavedAt: db.lastSaved[code] || null });
@@ -181,17 +206,21 @@ export function getSchedule(code) {
 
 /**
  * Lưu lựa chọn cho 1 hoặc nhiều ngày (choice=null để hủy).
- * Server từ chối ngày hôm nay hoặc ngày đã qua (đã chốt).   BE: PUT /api/employees/{code}/registrations
+ * Từ chối ngày đã qua. Hôm nay: theo giờ chốt sổ (changeToday).   BE: PUT /api/employees/{code}/registrations
+ * Trả về { savedAt, late } · late = giờ đăng ký bất thường hôm nay ('HH:MM' | null)
  */
 export function saveChoices(code, dates, choice) {
   const tk = keyOf(today());
-  if (dates.some((k) => k <= tk)) return fail('LOCKED', 'Không thể đổi suất của hôm nay hoặc ngày đã qua');
-  const m = { ...(db.regs[code] || {}) };
-  dates.forEach((k) => { if (choice) m[k] = choice; else delete m[k]; });
+  if (dates.some((k) => k < tk)) return fail('LOCKED', 'Không thể đổi suất của ngày đã qua');
+  const regs = { ...db.regs }, late = { ...(db.late || {}) };
+  if (dates.includes(tk)) { const err = changeToday(regs, late, code, choice); if (err) return fail('LOCKED', err); }
+  const m = { ...(regs[code] || {}) };
+  dates.filter((k) => k > tk).forEach((k) => { if (choice) m[k] = choice; else delete m[k]; });
+  regs[code] = m;
   const now = new Date(), savedAt = `${hhmm(now)} · ${ddmm(now)}`;
-  db = { ...db, regs: { ...db.regs, [code]: m }, lastSaved: { ...db.lastSaved, [code]: savedAt } };
+  db = { ...db, regs, late, lastSaved: { ...db.lastSaved, [code]: savedAt } };
   persist();
-  return delay({ savedAt });
+  return delay({ savedAt, late: late[tk]?.[code] || null });
 }
 
 /* ---------------- Quản lý: đăng ký cho nhân viên của mình ---------------- */
@@ -201,7 +230,7 @@ function daysOf(code) {
   const s = SHIFTS[EMPLOYEES[code].shift], mine = db.regs[code] || {};
   return Array.from({ length: DAYS }, (_, n) => {
     const d = addDays(today(), n), date = keyOf(d), ot = otHours(code, d, s.code);
-    return { date, isOff: !s.works(d), choice: mine[date] || null, otHours: ot, mealTime: mealTime(s.code, ot) };
+    return { date, isOff: !s.works(d), choice: mine[date] || null, late: n === 0 ? lateOf(code, date) : null, otHours: ot, mealTime: mealTime(s.code, ot) };
   });
 }
 const memberDto = (m) => (EMPLOYEES[m.code] ? { ...employeeDto(m.code), addedAt: m.addedAt, days: daysOf(m.code) } : null);
@@ -246,19 +275,21 @@ export function saveMembers(manager, codes) {
 
 /**
  * Lưu nhiều lựa chọn một lần (nhiều nhân viên × nhiều ngày). choice=null để bỏ. Ghi đè lựa chọn cũ.
- * changes: [{ code, date, choice }] · từ chối ngày hôm nay / đã qua (LOCKED).
+ * changes: [{ code, date, choice }] · từ chối ngày đã qua; hôm nay theo giờ chốt sổ (changeToday) — 1 ô lỗi thì không lưu gì (LOCKED).
  * BE: PUT /api/managers/{code}/registrations  body: changes
  */
 export function saveRegistrations(manager, changes) {
   if (!changes.length) return delay({ savedAt: null, count: 0 });
-  if (changes.some((x) => x.date <= keyOf(today()))) return fail('LOCKED', 'Hôm nay đã chốt, không thể thay đổi');
-  const regs = { ...db.regs };
-  changes.forEach(({ code, date, choice }) => {
+  const tk = keyOf(today());
+  if (changes.some((x) => x.date < tk)) return fail('LOCKED', 'Không thể đổi suất của ngày đã qua');
+  const regs = { ...db.regs }, late = { ...(db.late || {}) };
+  for (const { code, date, choice } of changes) {
+    if (date === tk) { const err = changeToday(regs, late, code, choice); if (err) return fail('LOCKED', err); continue; }
     const m = { ...(regs[code] || {}) };
     if (choice) m[date] = choice; else delete m[date];
     regs[code] = m;
-  });
-  db = { ...db, regs };
+  }
+  db = { ...db, regs, late };
   persist();
   return delay({ savedAt: `${hhmm()} · ${ddmm(new Date())}`, count: changes.length });
 }
@@ -286,7 +317,7 @@ function mealInfo(code, d) {
 export function getKitchenToday() {
   const d = today(), date = keyOf(d);
   const items = Object.keys(db.regs).filter((c) => db.regs[c][date] && EMPLOYEES[c]).map((c) => ({
-    code: c, name: EMPLOYEES[c].name, choice: db.regs[c][date],
+    code: c, name: EMPLOYEES[c].name, choice: db.regs[c][date], late: lateOf(c, date),
     ...mealInfo(c, d), pickedAt: gotAt(c, date),
   }));
   const slots = MEAL_SLOTS.map((s) => ({ ...s, shiftName: SHIFT_GROUPS[s.group].name }));
@@ -439,7 +470,8 @@ const walkIn = (code, date, time) => (rnd(code + date + 'w') < 0.4 + habit(code,
  *  - days[]   = { date, isToday, isPast, dish (tên món chính), banh (tên bánh) }
  *  - slots[]  = { key, time, shiftName, ot, timing }   các đợt ăn (MEAL_SLOTS)
  *  - people[] = { code, name, dept, plant, shift, shiftName, meals[] }
- *      meals[i] ứng với days[i] = { date, works, choice, slot, st, at }   slot = key của đợt ăn · at = giờ nhận 'HH:MM' | null
+ *      meals[i] ứng với days[i] = { date, works, choice, slot, st, at, late }   slot = key của đợt ăn · at = giờ nhận 'HH:MM' | null
+ *        late = giờ ĐĂNG KÝ BẤT THƯỜNG 'HH:MM' (đăng ký sau giờ chốt sổ CUTOFF, chỉ Bánh ngọt) | null — st vẫn là ate / skip / wait như suất thường
  *      st: 'ate'  đăng ký + đã ăn            | 'skip' đăng ký mà KHÔNG ăn (quá giờ ăn NO_SHOW_AFTER phút chưa nhận)
  *          'wait' hôm nay, đăng ký, chưa nhận | 'walk' KHÔNG đăng ký mà ăn
  *          'reg'  ngày tới, đã đăng ký        | 'none' đi làm, không đăng ký | 'off' nghỉ
@@ -458,8 +490,8 @@ export function getReport(manager, from = 0, to = 0) {
     return { code, name: e.name, dept: e.dept, plant: e.plant || 'Chưa rõ', shift: s.code, shiftName: s.name,
       meals: dates.map((d, i) => {
         const { date, isPast } = days[i], works = s.works(d);
-        const m = isPast ? pastDay(code, date, works) : { choice: db.regs[code]?.[date] || null, pickedAt: gotAt(code, date) };
-        const ot = otHours(code, d, s.code), base = { date, works, choice: m.choice, slot: s.group + ot, at: null }, time = mealTime(s.code, ot);
+        const m = isPast ? pastDay(code, date, works) : { choice: db.regs[code]?.[date] || null, pickedAt: gotAt(code, date), late: lateOf(code, date) };
+        const ot = otHours(code, d, s.code), base = { date, works, choice: m.choice, slot: s.group + ot, at: null, late: (m.choice && m.late) || null }, time = mealTime(s.code, ot);
         if (date > tk) return { ...base, st: m.choice ? 'reg' : works ? 'none' : 'off' };
         if (m.choice) return m.pickedAt ? { ...base, st: 'ate', at: m.pickedAt } : { ...base, st: isPast || addMinStr(time, NO_SHOW_AFTER) <= now ? 'skip' : 'wait' };
         const at = works ? walkIn(code, date, time) : null;
@@ -484,10 +516,15 @@ function pastDay(code, date, works) {
   const regP = habit(code, 'reg') + (rnd(code + 'qr') < few ? 0.65 + rnd(code + 'r') * 0.15 : 0.9 + rnd(code + 'r') * 0.1);
   const gotP = habit(code, 'got') + (fromKey(date).getDay() === 0 ? habit(code, 'sun') : 0) + (rnd(code + 'qg') < few ? 0.65 + rnd(code + 'g') * 0.15 : 0.92 + rnd(code + 'g') * 0.08);
   const reg = rnd(code + date + 'a') < (works ? regP : 0.03);
-  if (!reg) return { choice: null, pickedAt: null };
+  const gotAtMeal = () => addMinStr(mealTime(sh, otHours(code, fromKey(date), sh)), 1 + Math.floor(rnd(code + date + 't') * 25));
+  if (!reg) {
+    // khoảng 1/3 lượt quên đăng ký: sau giờ chốt sổ mới đăng ký bổ sung (đăng ký bất thường) → chỉ Bánh ngọt, đa số có đến ăn
+    if (!works || rnd(code + date + 'l') >= 0.35) return { choice: null, pickedAt: null, late: null };
+    return { choice: 'banh', late: addMinStr(CUTOFF, 1 + Math.floor(rnd(code + date + 'm') * 300)), pickedAt: rnd(code + date + 'n') < 0.9 ? gotAtMeal() : null };
+  }
   const choice = rnd(code + date + 'c') < 0.2 + rnd(code + 'b') * 0.3 ? 'banh' : 'main';
   const got = rnd(code + date + 'p') < gotP;
-  return { choice, pickedAt: got ? addMinStr(mealTime(sh, otHours(code, fromKey(date), sh)), 1 + Math.floor(rnd(code + date + 't') * 25)) : null };
+  return { choice, pickedAt: got ? gotAtMeal() : null, late: null };
 }
 const addMinStr = (t, n) => { const m = Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) + n; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 

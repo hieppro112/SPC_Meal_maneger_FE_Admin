@@ -21,7 +21,7 @@ export default function Attention({ odd, list: given, none = 'Không có điểm
   const list = given || topOdd(odd);
   return <section className={'ov-att' + (list.length ? '' : early ? ' wait' : ' ok')} aria-label="Cần chú ý">
     <h3><Icon d={list.length ? I.alert : early ? I.clock || I.alert : I.check} size={16} w={2.6} />{list.length ? <span>Cần chú ý<small>{period}</small></span> : early ? 'Hôm nay chưa có ai nhận suất, chưa có gì để xét' : none}</h3>
-    {list.map((x) => { const a = x.items[0], [main, compare] = sayOdd(a, day, refName); return <button key={x.dim + x.id} className={a.high ? 'hi' : ''} onClick={() => onOpen(x)} title="Bấm để xem chi tiết">
+    {list.map((x) => { const a = x.items[0], [main, compare] = sayOdd(a, day, refName); return <button key={x.dim + x.id} className={a.high || a.danger ? 'hi' : ''} onClick={() => onOpen(x)} title="Bấm để xem chi tiết">
       <span><b>{x.who}</b>{x.dim === 'person' && x.team && ` (${x.team})`}: <b className="n">{main}</b><small>{compare}</small></span><em>Xem ›</em>
     </button>; })}
   </section>;

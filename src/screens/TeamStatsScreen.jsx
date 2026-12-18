@@ -13,6 +13,7 @@ import PeopleList from '../components/PeopleList';
 import { ST_NAME, ODD_KINDS, byName, blank, addMeal, sumOf, pct1, pctText } from '../utils/mealStats';
 import { NO_FILTER, TARGET, LIMIT, REF, match, teamOf, sumPeople, ofKind, rateOfKind, over, vsLimit, remindOf, weeksOf, changesOf, CHANGE_MIN, MIN_DAY, MAX_DAY, fixRange } from '../utils/teamStats';
 import { WD, ddmm, dayLabel, fromKey, today, keyOf, addDays } from '../utils/date';
+import { CUTOFF } from '../data/mockData';
 
 /**
  * THỐNG KÊ NHÓM (quản lý nhân viên · chỉ xem): nhân viên trong danh sách của mình, cùng kiểu màn Thống kê toàn công ty.
@@ -196,9 +197,9 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
     });
   })();
   /* CỘT CHỒNG 1 cột / ngày (không có cột hẹp bên cạnh):
-   *  đã qua / hôm nay: đã ăn · không ăn · chưa nhận (= đăng ký) + không ĐK mà ăn ở trên cùng → số trên cột = số suất có tên trong ngày
+   *  đã qua / hôm nay: đã ăn (ĐK đúng hạn) · đăng ký bất thường đã ăn · không ăn · chưa nhận (= đăng ký) + không ĐK mà ăn ở trên cùng → số trên cột = số suất có tên trong ngày
    *  ngày tới: Chính · Bánh (= đăng ký) + đi làm mà chưa ĐK ở trên cùng → số trên cột = lượt đi làm (+ ĐK ngày nghỉ) */
-  const stack = future ? ['main', 'banh', 'miss'] : ['ate', 'skip', 'wait', 'walk'], side = '';
+  const stack = future ? ['main', 'banh', 'miss'] : ['ateOn', 'lateAte', 'skip', 'wait', 'walk'], side = '';
 
   /* ---- TỔNG HỢP THEO CA: mọi ca của nhóm (không áp lọc ca để so các ca với nhau; các lọc khác vẫn giữ), bấm 1 dòng = lọc ca ---- */
   const byShift = (() => {
@@ -219,12 +220,18 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
     return <td className={'tm-skc' + (a.skip ? '' : ' z')} title={a.skip ? `${a.skip} suất đăng ký mà không ăn · ${pctText(r)} số suất · tối đa ${LIMIT.skip}%${hi ? ' · vượt mục tiêu' : ''}` : undefined}>
       {a.skip ? <><span className={'tm-skp' + (hi ? ' hi' : '')}>{a.skip}</span>{rate && <small>{pctText(r)}</small>}</> : 0}</td>;
   };
+  /* ô "không ĐK mà ăn": nguy hiểm nhất (bếp không nấu phần này → dễ thiếu suất cho người đã đăng ký) → số đỏ; vượt mức tối đa → to hơn */
+  const WalkCell = ({ a, rate, cls = '' }) => {
+    const r = rateOfKind('walk', a), hi = over('walk', a);
+    return <td className={'tm-wkc ' + cls + (a.walk ? '' : ' z')} title={a.walk ? `${a.walk} suất ăn mà không đăng ký · bếp không chuẩn bị nên dễ thiếu suất · ${pctText(r)} lượt làm · tối đa ${LIMIT.walk}%${hi ? ' · vượt mục tiêu' : ''}` : undefined}>
+      {a.walk ? <><span className={'tm-wkp' + (hi ? ' hi' : '')}>{a.walk}</span>{rate && <small>{pctText(r)}</small>}</> : 0}</td>;
+  };
   /* ô tỉ lệ: chưa đạt mục tiêu → cam */
   const RateCell = ({ v, of, target }) => <td className={'gs' + (!of ? ' z' : v < target ? ' tm-up' : ' tm-ok')}>{of ? <b>{pctText(v)}</b> : '–'}</td>;
   const ShiftCells = ({ a, people }) => <>
     <td className="gs">{people}</td><td className="gs">{a.working}</td><td className={a.miss ? 'w' : 'z'}>{a.miss}</td>
-    <td className="gs gl">{a.main}</td><td className="gl">{a.banh}</td><td className="b gl">{a.reg}</td>
-    {!future && <><td className="gs">{a.ate}</td><SkipCell a={a} rate />{shiftTot.wait > 0 && <td className={a.wait ? '' : 'z'}>{a.wait}</td>}<td className={'gs ' + (a.walk ? 'b' : 'z')}>{a.walk}</td></>}
+    <td className="gs gl">{a.main}</td><td className="gl">{a.banh}</td><td className="b gl">{a.reg}</td>{!future && <td className={'gl' + (a.late ? ' dkbt-n' : ' z')}>{a.late}</td>}
+    {!future && <><td className="gs">{a.ate}</td><SkipCell a={a} rate />{shiftTot.wait > 0 && <td className={a.wait ? '' : 'z'}>{a.wait}</td>}<WalkCell a={a} rate cls="gs" /></>}
     <RateCell v={regRate(a)} of={a.working} target={TARGET.reg} />
     {!future && <RateCell v={ateRate1(a)} of={a.ate + a.skip} target={TARGET.ate} />}
   </>;
@@ -237,7 +244,7 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
   const rank = new Map(odd.map((x) => [x.v, x])), oddAt = new Map(odd.map((x, i) => [x.v, i]));
   const nextMiss = (p) => nextOf[p.code]?.miss || 0;
   const list = [...rows].sort((a, b) => (oddAt.get(a.code) ?? 1e9) - (oddAt.get(b.code) ?? 1e9)
-    || (future ? b.a.miss - a.a.miss : b.a.skip + b.a.walk - (a.a.skip + a.a.walk)) || nextMiss(b) - nextMiss(a) || byName(a.name, b.name));
+    || (future ? b.a.miss - a.a.miss : b.a.walk - a.a.walk || b.a.skip - a.a.skip) || nextMiss(b) - nextMiss(a) || byName(a.name, b.name));
   const nNext = rows.filter((p) => nextMiss(p) > 0).length;
   const showNext = rep.period !== 'n13';             // xem 13 ngày tới thì cột "Chưa ĐK" đã là số đó
   const rateKind = future ? 'miss' : 'skip';
@@ -253,12 +260,17 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
   const vsGoal = (kind) => (!ofKind(kind, tot) ? null : over(kind, tot) ? <em className="tm-hi">vượt mục tiêu</em> : <em className="tm-ok">trong mục tiêu</em>);
   const goalOf = (v, t) => (v >= t ? <em className="tm-ok">đạt</em> : <em className="tm-hi">chưa đạt</em>);
 
+  /* ô "đăng ký bất thường" (đăng ký sau giờ chốt sổ, chỉ Bánh ngọt): số xanh dương, rê chuột xem ngày + giờ đăng ký */
+  const LateCell = ({ a }) => {
+    const at = (a.list || []).filter((m) => m.choice && m.late).map((m) => `${dayShort(m.date)} lúc ${m.late}`);
+    return <td className={a.late ? 'dkbt-n' : 'z'} title={a.late ? `${a.late} suất đăng ký sau giờ chốt sổ ${CUTOFF} (chỉ Bánh ngọt)${at.length ? ': ' + at.join(', ') : ''}` : undefined}>{a.late}</td>;
+  };
   /* các ô số của 1 dòng bảng nhân viên (dùng cho cả dòng Tổng) */
   const Cells = ({ a, n13, hot }) => {
     const of = ofKind(rateKind, a);
     return <>
       {future ? <><td className="gs">{a.working}</td><td>{a.reg}</td><td className={a.miss ? 'w' : 'z'}>{a.miss}</td></>
-        : <><td className="gs">{a.reg}</td><td>{a.ate}</td><SkipCell a={a} />{tot.wait > 0 && <td className={a.wait ? '' : 'z'}>{a.wait}</td>}</>}
+        : <><td className="gs">{a.reg}</td><LateCell a={a} /><td>{a.ate}</td><SkipCell a={a} />{tot.wait > 0 && <td className={a.wait ? '' : 'z'}>{a.wait}</td>}<WalkCell a={a} cls="gs" /></>}
       <td className={'gs' + (of ? '' : ' z') + (hot ? ' tm-up' : '')}>{of ? <b>{pctText(pct1(a[rateKind], of))}</b> : '–'}</td>
       {showNext && <td className={'gs ' + (n13 ? 'w' : 'z')}>{n13}</td>}
     </>;
@@ -308,6 +320,7 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
         <div className="rkpi hero" title="Số suất nhân viên trong nhóm đã đăng ký"><b>{tot.reg}</b><div>
           <small>Đã đăng ký{oneDay ? '' : ` · ${rep.days.length} ngày`}{tot.working > 0 && ` · ${pctText(regRate(tot))} lượt làm`}</small>
           <span><i className="k main" />Chính {tot.main}<i className="k banh" />Bánh {tot.banh}</span>
+          {!future && <span className="dkbt-kpi" title={`Đăng ký sau giờ chốt sổ ${CUTOFF}: vẫn được ăn nhưng chỉ Bánh ngọt`}><i className="k late" />Đăng ký bất thường <b>{tot.late}</b> · sau {CUTOFF}</span>}
           <span>mục tiêu từ {TARGET.reg}% lượt làm{tot.working > 0 && (regRate(tot) >= TARGET.reg ? ' · đạt' : ' · chưa đạt')}</span>
           {old && old.working > 0 && tot.working > 0 && <Delta now={regRate(tot)} old={regRate(old)} unit="điểm %" good="up" than={than} />}</div></div>
         {future ? <>
@@ -324,14 +337,14 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
             <span>mục tiêu từ {TARGET.ate}%{tot.ate + tot.skip > 0 && goalOf(ateRate1(tot), TARGET.ate)}</span>
             {tot.wait > 0 && <span>{tot.wait} suất hôm nay chưa nhận</span>}
             {old && old.ate + old.skip > 0 && tot.ate + tot.skip > 0 && <Delta now={ateRate1(tot)} old={ateRate1(old)} unit="điểm %" good="up" than={than} />}</div></div>
+          <button className={'rkpi s-walk' + (tot.walk ? ' tm-danger' : '')} onClick={() => openList('walk')} title="Ăn mà không đăng ký: bếp không chuẩn bị phần này nên dễ thiếu suất cho người đã đăng ký · bấm để xem tên"><b>{tot.walk}</b><div>
+            <small>{ST_NAME.walk}{tot.walk > 0 && <em className="tm-hi"> · dễ thiếu suất</em>}</small>
+            <span>{pctText(rateOfKind('walk', tot))} lượt làm · tối đa {LIMIT.walk}%{vsGoal('walk')}</span>
+            {old ? <Delta now={tot.walk} old={old.walk} unit="suất" good="down" than={than} /> : <span>bấm xem tên</span>}</div></button>
           <button className="rkpi s-skip" onClick={() => openList('skip')} title="Bấm để xem tên"><b>{tot.skip}</b><div>
             <small>{ST_NAME.skip}</small>
             <span>{pctText(rateOfKind('skip', tot))} số suất · tối đa {LIMIT.skip}%{vsGoal('skip')}</span>
             {old ? <Delta now={tot.skip} old={old.skip} unit="suất" good="down" than={than} /> : <span>bấm xem tên</span>}</div></button>
-          <button className="rkpi s-walk" onClick={() => openList('walk')} title="Bấm để xem tên"><b>{tot.walk}</b><div>
-            <small>{ST_NAME.walk}</small>
-            <span>{pctText(rateOfKind('walk', tot))} lượt làm · tối đa {LIMIT.walk}%{vsGoal('walk')}</span>
-            {old ? <Delta now={tot.walk} old={old.walk} unit="suất" good="down" than={than} /> : <span>bấm xem tên</span>}</div></button>
           <button className={'rkpi' + (next.miss ? ' warn' : '')} onClick={() => pickPeriod('n13')} title="Bấm để xem 13 ngày tới"><b>{next.miss}</b><div>
             <small>13 ngày tới · chưa đăng ký</small><span>{nNext} người · trong {next.working} lượt làm</span>
             <span>{next.miss ? 'bấm để xem' : 'đã đăng ký đủ'}</span></div></button>
@@ -359,16 +372,16 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
           </div>
           <div className="rtw"><table className="rtbl grid ov-tbl tm-tbl">
             <thead><tr><th className="l">Nhân viên</th>
-              {future ? <><th className="gs">Lượt làm</th><th>Đăng ký</th><th>Chưa ĐK</th></> : <><th className="gs">Đăng ký</th><th>Đã ăn</th><th className="tm-skc">Không ăn<small className="ov-sub">ĐK mà không ăn</small></th>{tot.wait > 0 && <th>Chưa nhận</th>}</>}
+              {future ? <><th className="gs">Lượt làm</th><th>Đăng ký</th><th>Chưa ĐK</th></> : <><th className="gs">Đăng ký</th><th className="dkbt-h" title={`Đăng ký sau giờ chốt sổ ${CUTOFF}: vẫn được ăn nhưng chỉ Bánh ngọt`}>ĐK bất thường<small className="ov-sub">sau {CUTOFF}</small></th><th>Đã ăn</th><th className="tm-skc">Không ăn<small className="ov-sub">ĐK mà không ăn</small></th>{tot.wait > 0 && <th>Chưa nhận</th>}<th className="gs tm-wkh">Không ĐK mà ăn<small className="ov-sub">dễ thiếu suất</small></th></>}
               <th className="gs">{future ? 'Tỉ lệ chưa ĐK' : 'Tỉ lệ bỏ'}<small className="ov-sub">tối đa {LIMIT[rateKind]}%</small></th>
               {showNext && <th className="gs">13 ngày tới<small className="ov-sub">lượt chưa ĐK</small></th>}</tr></thead>
             <tbody>
               {list.map((p, i) => { const x = rank.get(p.code); return <tr key={p.code} className={allRows || i < TOP ? '' : 'ov-rest'} onClick={() => openPerson(p)} title="Bấm để xem chi tiết">
                 <td className="l who"><button className="ov-pick"><b>{p.name}</b></button><small>{p.code} · {p.shiftName}</small>
-                  {x && <span className="tm-tags">{x.items.map((it) => <em key={it.kind} className={it.high ? 'hi' : ''}>{ODD_KINDS[it.kind][0]}</em>)}</span>}</td>
+                  {x && <span className="tm-tags">{x.items.map((it) => <em key={it.kind} className={it.high || it.danger ? 'hi' : ''}>{ODD_KINDS[it.kind][0]}</em>)}</span>}</td>
                 <Cells a={p.a} n13={nextMiss(p)} hot={x?.items.some((it) => it.kind === rateKind)} />
               </tr>; })}
-              {!rows.length && <tr><td colSpan="8" className="l"><div className="empty">Không có nhân viên nào khớp bộ lọc.</div></td></tr>}
+              {!rows.length && <tr><td colSpan="10" className="l"><div className="empty">Không có nhân viên nào khớp bộ lọc.</div></td></tr>}
             </tbody>
             {rows.length > 1 && <tfoot><tr><td className="l">Tổng<small>cả {rows.length} người</small></td><Cells a={tot} n13={next.miss} /></tr></tfoot>}
           </table></div>
@@ -386,11 +399,11 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
         <div className="rtw"><table className="rtbl grid ov-tbl">
           <thead>
             <tr><th rowSpan="2" className="l">Ca · giờ ăn</th><th rowSpan="2" className="gs">Người</th>
-              <th colSpan="2" className="grp gs">Lượt đi làm</th><th colSpan="3" className="grp gs gl">Suất đăng ký</th>
+              <th colSpan="2" className="grp gs">Lượt đi làm</th><th colSpan={future ? 3 : 4} className="grp gs gl">Suất đăng ký</th>
               {!future && <th colSpan={shiftTot.wait > 0 ? 4 : 3} className="grp gs">Trong số đăng ký</th>}
               <th colSpan={future ? 1 : 2} className="grp gs">Tỉ lệ</th></tr>
-            <tr><th className="gs">Theo ca</th><th>Chưa ĐK</th><th className="gs gl">Chính</th><th className="gl">Bánh</th><th className="gl">Tổng</th>
-              {!future && <><th className="gs">Đã ăn</th><th className="tm-skc">Không ăn<small className="ov-sub">tối đa {LIMIT.skip}%</small></th>{shiftTot.wait > 0 && <th>Chưa nhận</th>}<th className="gs">Không ĐK<br />mà ăn</th></>}
+            <tr><th className="gs">Theo ca</th><th>Chưa ĐK</th><th className="gs gl">Chính</th><th className="gl">Bánh</th><th className="gl">Tổng</th>{!future && <th className="gl dkbt-h" title={`Đăng ký sau giờ chốt sổ ${CUTOFF}: vẫn được ăn nhưng chỉ Bánh ngọt`}>Bất thường<small className="ov-sub">ĐK sau {CUTOFF}</small></th>}
+              {!future && <><th className="gs">Đã ăn</th><th className="tm-skc">Không ăn<small className="ov-sub">tối đa {LIMIT.skip}%</small></th>{shiftTot.wait > 0 && <th>Chưa nhận</th>}<th className="gs tm-wkh">Không ĐK mà ăn<small className="ov-sub">dễ thiếu suất · tối đa {LIMIT.walk}%</small></th></>}
               <th className="gs">Đăng ký<small className="ov-sub">mục tiêu {TARGET.reg}%</small></th>{!future && <th className="gs">Đã ăn<small className="ov-sub">mục tiêu {TARGET.ate}%</small></th>}</tr>
           </thead>
           <tbody>
