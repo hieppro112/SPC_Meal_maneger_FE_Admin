@@ -23,7 +23,7 @@ export default function DayCard({ day, closed, onChoose, onCancel }) {
       </header>
       <div className="dimg">
         <FoodArt key={day.choice || 'main'} item={item} fit />
-        {(!day.isOff || day.choice) && <span className="otpill"><Icon d={I.fork} size={13} />{day.mealTime} · OT {day.otHours}h</span>}
+        {(!day.isOff || day.choice) && <span className="otpill"><Icon d={I.fork} size={13} />{day.mealTime}{day.mealEnd && `–${day.mealEnd}`} · OT {day.otHours}h</span>}
       </div>
       <div className="dbody">
         <div className="dlabel">

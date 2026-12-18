@@ -130,7 +130,7 @@ export default function App() {
       </header>
     ) : (
       <header className={'topbar' + (withSlot ? ' emp' : '')}><div key={'h' + slide} className={'wrap' + anim}>
-        <div className="brand"><img src={APPLOGO} alt="" /><div>Suất ăn tăng ca<small>Phát theo đợt 16:50 – 19:10</small></div></div>
+        <div className="brand"><img src={APPLOGO} alt="" /><div>Suất ăn tăng ca<small>Phát theo đợt 16:50 – 19:00</small></div></div>
         {withSlot && <div className="tb-slot" ref={setSlot} />}
         {screen === 'home' && api.IS_DEMO && <button className="btn sm" onClick={reset}><Icon d={I.reset} size={16} />Đặt lại demo</button>}
         {screen === 'kitchen' && <button className="btn sm" onClick={exit}><Icon d={I.out} size={16} />Thoát</button>}

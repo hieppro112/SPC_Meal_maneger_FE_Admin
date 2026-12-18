@@ -951,6 +951,7 @@ body:has(.tlay.solo) #root>.topbar,main:has(.tlay.solo){width:100%;box-sizing:bo
 .kslot-row:disabled{cursor:default}
 .kslot-row:focus-visible{outline:3px solid var(--brand);outline-offset:-3px}
 .kslot-time b{display:block;font-size:24px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.kslot-time b i{font-style:normal;font-size:15px;font-weight:700;color:var(--muted)}   /* giờ hết khung ăn */
 .kslot-time small,.kslot-who small,.kslot-prog small{color:var(--muted);font-size:13px;font-weight:600}
 .kslot.now .kslot-time small{color:var(--brand)}.kslot.late .kslot-time small{color:var(--warn)}.kslot.done .kslot-time small{color:var(--ok)}
 .kslot-who>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1950,11 +1951,11 @@ span.mt-line span{display:inline;gap:0}
 .sq.dkbt{overflow:visible}   /* để nhãn BT nhô ra góc trên phải của ô */
 .dkbt-tag.key{position:static;display:inline-block;margin-right:5px;vertical-align:1px}
 .optbtn.dkbt-go{border-style:dashed}
-/* nút + hộp "Đăng ký bất thường hôm nay" ở màn quản lý */
-.dkbt-btn{border-color:var(--s-late);color:var(--s-late);font-weight:800;white-space:nowrap}
 /* hôm nay sau giờ chốt sổ: món chính khóa, chỉ còn Bánh ngọt */
 .optbtn.shut,.optbtn.shut:hover{background:#eef0f3;border-color:#d5dae1;color:#8a94a3;box-shadow:none;filter:none;cursor:not-allowed;transform:none}
 .optbtn.shut .one{text-decoration:line-through}
+/* nút + hộp "Đăng ký bất thường hôm nay" ở màn quản lý */
+.dkbt-btn{border-color:var(--s-late);color:var(--s-late);font-weight:800;white-space:nowrap}
 .dkbt-btn.has{background:color-mix(in srgb,var(--s-late) 9%,var(--card))}
 .dkbt-btn .n{font-style:normal;margin-left:6px;min-width:20px;padding:0 6px;border-radius:99px;background:var(--s-late);color:#fff;font-size:12px;line-height:20px;text-align:center}
 .od.dkbt-dlg{width:min(620px,100%);display:flex;flex-direction:column;gap:12px;padding:18px 20px 0}
