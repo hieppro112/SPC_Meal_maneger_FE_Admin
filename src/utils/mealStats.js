@@ -30,15 +30,19 @@ export const sumOf = (rows) => rows.reduce((t, r) => { NUM.forEach((k) => { t[k]
 export const ateRate = (a) => pct(a.ate, a.ate + a.skip);
 
 /**
- * Nấu dư / thiếu nếu bếp nấu ĐÚNG SỐ ĐĂNG KÝ: mỗi ngày dư = đăng ký mà không ăn − không đăng ký mà ăn (âm = thiếu).
- * Tính riêng từng ngày rồi mới cộng: suất dư hôm nay không bù được cho ngày khác. Suất còn chờ nhận chưa tính.
+ * Nấu dư / thiếu nếu bếp nấu ĐÚNG SỐ ĐĂNG KÝ. Người KHÔNG đăng ký mà ăn chỉ được phát BÁNH NGỌT (không lấy món chính), nên:
+ *  - Món chính dư = suất món chính đăng ký mà không ăn (nấu xong phải ăn trong ngày, không để sang hôm sau)
+ *  - Bánh = suất bánh đăng ký mà không ăn − không đăng ký mà ăn, CỘNG CHUNG cả khoảng:
+ *    bánh đóng gói để được sang hôm sau, nên bánh dư ngày này bù được cho ngày thiếu. Âm = thiếu bánh.
+ * Suất còn chờ nhận chưa tính. Trả về { over (tổng dư), main (món chính dư), banh (bánh dư), short (bánh thiếu) }.
  * (Chưa có số bếp THỰC NẤU — khi BE có thì thay số đăng ký bằng số đó.)
  */
 export function leftover(meals) {
-  const net = new Map();
-  meals.forEach((m) => { const d = m.st === 'skip' ? 1 : m.st === 'walk' ? -1 : 0; if (d) net.set(m.date, (net.get(m.date) || 0) + d); });
-  const v = [...net.values()];
-  return { over: v.reduce((a, n) => a + Math.max(0, n), 0), short: v.reduce((a, n) => a + Math.max(0, -n), 0) };
+  let main = 0, banh = 0;
+  meals.forEach((m) => {
+    if (m.st === 'skip') { if (m.choice === 'banh') banh++; else main++; } else if (m.st === 'walk') banh--;
+  });
+  return { main, banh: Math.max(0, banh), short: Math.max(0, -banh), over: main + Math.max(0, banh) };
 }
 
 /* ---------- điểm bất thường ---------- */

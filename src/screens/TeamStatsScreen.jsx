@@ -52,13 +52,17 @@ const SHORT = { skip: 'bỏ suất', miss: 'chưa ĐK', walk: 'không ĐK mà ă
 const regRate = (a) => pct1(a.working - a.miss, a.working);
 const ateRate1 = (a) => pct1(a.ate, a.ate + a.skip);
 
-/** ▲▼ so với kỳ trước; good = 'up' | 'down': chiều nào là tốt lên (xanh), ngược lại cam. Tỉ lệ thì 1 số lẻ, đơn vị "điểm %" */
-function Delta({ now, old, unit, good, than }) {
-  const d = Math.round((now - old) * 10) / 10;
-  if (!d) return <span className="dl">Bằng {than}</span>;
-  const n = unit === 'điểm %' ? Math.abs(d).toFixed(1).replace('.', ',') : Math.abs(d);
-  return <span className={'dl ' + ((d > 0) === (good === 'up') ? 'good' : 'bad')}>{d > 0 ? '▲' : '▼'} {n} {unit} so với {than}</span>;
+/**
+ * So với kỳ trước, gọn 1 dòng: "▲ tuần trước 93,8%" · rê chuột: "cao hơn tuần trước (93,8%)".
+ * good = 'up' | 'down': chiều nào là tốt lên (xanh), ngược lại cam. text kết thúc bằng % → cao / thấp, còn lại → nhiều / ít.
+ */
+function Prev({ now, old, text, good, than }) {
+  const d = Math.round((now - old) * 10) / 10, better = (d > 0) === (good === 'up'), rate = text.endsWith('%');
+  const word = !d ? 'bằng' : d > 0 ? (rate ? 'cao hơn' : 'nhiều hơn') : (rate ? 'thấp hơn' : 'ít hơn');
+  return <span className={'tm-kd' + (d ? (better ? ' good' : ' bad') : '')} title={`${word} ${than} (${text})`}>{!d ? '=' : d > 0 ? '▲' : '▼'} {than} {text}</span>;
 }
+/** Nhãn trạng thái: xanh ✓ / cam ! · tip = câu đầy đủ khi rê chuột */
+const Pill = ({ ok, tip, children }) => <em className={'tm-pill ' + (ok ? 'ok' : 'hi')} title={tip}>{ok ? '✓' : '!'} {children}</em>;
 
 export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) {
   const [period, setPeriod] = useState('p7');
@@ -220,10 +224,10 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
     return <td className={'tm-skc' + (a.skip ? '' : ' z')} title={a.skip ? `${a.skip} suất đăng ký mà không ăn · ${pctText(r)} số suất · tối đa ${LIMIT.skip}%${hi ? ' · vượt mục tiêu' : ''}` : undefined}>
       {a.skip ? <><span className={'tm-skp' + (hi ? ' hi' : '')}>{a.skip}</span>{rate && <small>{pctText(r)}</small>}</> : 0}</td>;
   };
-  /* ô "không ĐK mà ăn": nguy hiểm nhất (bếp không nấu phần này → dễ thiếu suất cho người đã đăng ký) → số đỏ; vượt mức tối đa → to hơn */
+  /* ô "không ĐK mà ăn": nguy hiểm nhất (chỉ được phát Bánh ngọt, bếp không nấu phần này → dễ thiếu bánh cho người đã đăng ký) → số đỏ; vượt mức tối đa → to hơn */
   const WalkCell = ({ a, rate, cls = '' }) => {
     const r = rateOfKind('walk', a), hi = over('walk', a);
-    return <td className={'tm-wkc ' + cls + (a.walk ? '' : ' z')} title={a.walk ? `${a.walk} suất ăn mà không đăng ký · bếp không chuẩn bị nên dễ thiếu suất · ${pctText(r)} lượt làm · tối đa ${LIMIT.walk}%${hi ? ' · vượt mục tiêu' : ''}` : undefined}>
+    return <td className={'tm-wkc ' + cls + (a.walk ? '' : ' z')} title={a.walk ? `${a.walk} suất ăn mà không đăng ký · nhận Bánh ngọt, bếp không chuẩn bị nên dễ thiếu bánh · ${pctText(r)} lượt làm · tối đa ${LIMIT.walk}%${hi ? ' · vượt mục tiêu' : ''}` : undefined}>
       {a.walk ? <><span className={'tm-wkp' + (hi ? ' hi' : '')}>{a.walk}</span>{rate && <small>{pctText(r)}</small>}</> : 0}</td>;
   };
   /* ô tỉ lệ: chưa đạt mục tiêu → cam */
@@ -256,9 +260,9 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
   const ch = oldOf ? changesOf(rows, oldOf) : null;
   const openOdd = (x) => setWho(x.v);
 
-  /* so cả nhóm với mục tiêu: vượt mức tối đa → cam, trong mức → xanh */
-  const vsGoal = (kind) => (!ofKind(kind, tot) ? null : over(kind, tot) ? <em className="tm-hi">vượt mục tiêu</em> : <em className="tm-ok">trong mục tiêu</em>);
-  const goalOf = (v, t) => (v >= t ? <em className="tm-ok">đạt</em> : <em className="tm-hi">chưa đạt</em>);
+  /* cả nhóm so với mức cho phép (loại xấu: bỏ suất, chưa ĐK, không ĐK mà ăn) */
+  const limitPill = (kind) => (ofKind(kind, tot) ? <Pill ok={!over(kind, tot)} tip={`Mức cho phép tối đa ${LIMIT[kind]}% · nhóm đang ${pctText(rateOfKind(kind, tot))}`}>{over(kind, tot) ? 'Vượt mức' : 'Trong mức'} ≤ {LIMIT[kind]}%</Pill> : null);
+  const goalPill = (v, t) => <Pill ok={v >= t} tip={`Mục tiêu từ ${t}% · nhóm đang ${pctText(v)}`}>{v >= t ? 'Đạt' : 'Chưa đạt'} ≥ {t}%</Pill>;
 
   /* ô "đăng ký bất thường" (đăng ký sau giờ chốt sổ, chỉ Bánh ngọt): số xanh dương, rê chuột xem ngày + giờ đăng ký */
   const LateCell = ({ a }) => {
@@ -315,39 +319,48 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
       <Attention list={odd.slice(0, 3)} refName={REF} none="Không có ai cần nhắc trong phạm vi đang xem" day={dayShort} period={f.date ? dayShort(f.date) : per[1]}
         early={!past && !future && tot.ate + tot.skip + tot.walk === 0} onOpen={openOdd} />
 
-      {/* 3. số chính: so với mục tiêu và kỳ trước */}
-      <div className={'rkpis ' + (future ? 'n3' : 'tm-k5')}>
-        <div className="rkpi hero" title="Số suất nhân viên trong nhóm đã đăng ký"><b>{tot.reg}</b><div>
-          <small>Đã đăng ký{oneDay ? '' : ` · ${rep.days.length} ngày`}{tot.working > 0 && ` · ${pctText(regRate(tot))} lượt làm`}</small>
-          <span><i className="k main" />Chính {tot.main}<i className="k banh" />Bánh {tot.banh}</span>
-          {!future && <span className="dkbt-kpi" title={`Đăng ký sau giờ chốt sổ ${CUTOFF}: vẫn được ăn nhưng chỉ Bánh ngọt`}><i className="k late" />Đăng ký bất thường <b>{tot.late}</b> · sau {CUTOFF}</span>}
-          <span>mục tiêu từ {TARGET.reg}% lượt làm{tot.working > 0 && (regRate(tot) >= TARGET.reg ? ' · đạt' : ' · chưa đạt')}</span>
-          {old && old.working > 0 && tot.working > 0 && <Delta now={regRate(tot)} old={regRate(old)} unit="điểm %" good="up" than={than} />}</div></div>
+      {/* 3. số chính · mỗi ô 4 tầng: tên → số → 1 dòng chi tiết → trạng thái + so với kỳ trước (câu giải thích dài nằm ở title) */}
+      <div className={'rkpis tm-kps ' + (future ? 'n3' : 'tm-k5')}>
+        <div className="rkpi tm-kp hero" title={`Số suất nhân viên trong nhóm đã đăng ký${!future ? ` · đăng ký bất thường = đăng ký sau giờ chốt sổ ${CUTOFF}, chỉ Bánh ngọt` : ''}`}>
+          <small className="tm-kt">Suất đã đăng ký{oneDay ? '' : ` · ${rep.days.length} ngày`}</small>
+          <b className="tm-kn">{tot.reg}</b>
+          <span className="tm-kc"><i className="k main" />Chính {tot.main}<i className="k banh" />Bánh {tot.banh}{!future && tot.late > 0 && <><i className="k late" />ĐK bất thường {tot.late}</>}</span>
+          <span className="tm-kf">{tot.working > 0 && goalPill(regRate(tot), TARGET.reg)}
+            {old && old.working > 0 && tot.working > 0 && <Prev now={regRate(tot)} old={regRate(old)} text={pctText(regRate(old))} good="up" than={than} />}</span></div>
         {future ? <>
-          <button className={'rkpi' + (tot.miss ? ' warn' : '')} onClick={() => openList('miss')} title="Bấm để xem tên"><b>{tot.miss}</b><div>
-            <small>Đi làm · chưa đăng ký</small>
-            <span>{pctText(rateOfKind('miss', tot))} của {tot.working} lượt làm · tối đa {LIMIT.miss}%{vsGoal('miss')}</span>
-            <span>{rows.filter((p) => p.a.miss).length} người · bấm xem tên</span></div></button>
-          {showNext ? <button className={'rkpi' + (next.miss ? ' warn' : '')} onClick={() => pickPeriod('n13')} title="Bấm để xem 13 ngày tới"><b>{next.miss}</b><div>
-            <small>13 ngày tới · chưa đăng ký</small><span>{nNext} người · trong {next.working} lượt làm</span></div></button>
-            : <div className="rkpi"><b>{rows.filter((p) => p.a.miss).length}</b><div><small>Người chưa đăng ký đủ</small><span>trong {rows.length} người</span></div></div>}
+          <button className={'rkpi tm-kp' + (tot.miss ? ' warn' : '')} onClick={() => openList('miss')} title="Đi làm theo ca mà chưa đăng ký suất ăn · bấm để xem tên">
+            <small className="tm-kt">{ST_NAME.miss}</small>
+            <b className="tm-kn">{tot.miss}</b>
+            <span className="tm-kc">{tot.miss ? `${rows.filter((p) => p.a.miss).length} người · ${pctText(rateOfKind('miss', tot))} lượt đi làm` : 'Mọi người đi làm đã đăng ký'}</span>
+            <span className="tm-kf">{tot.miss > 0 && limitPill('miss')}{tot.miss > 0 && <span className="tm-kgo">Xem tên ›</span>}</span></button>
+          {showNext ? <button className={'rkpi tm-kp' + (next.miss ? ' warn' : '')} onClick={() => pickPeriod('n13')} title="Bấm để xem 13 ngày tới">
+            <small className="tm-kt">Chưa đăng ký · 13 ngày tới</small>
+            <b className="tm-kn">{next.miss}</b>
+            <span className="tm-kc">{next.miss ? `${nNext} người · ${next.working} lượt đi làm` : `Đủ cả ${next.working} lượt đi làm`}</span>
+            <span className="tm-kf">{next.miss ? <span className="tm-kgo">Xem ›</span> : <Pill ok>Đã đủ</Pill>}</span></button>
+            : <div className="rkpi tm-kp"><small className="tm-kt">Người chưa đăng ký đủ</small><b className="tm-kn">{rows.filter((p) => p.a.miss).length}</b><span className="tm-kc">trong {rows.length} người của nhóm</span></div>}
         </> : <>
-          <div className="rkpi s-ate"><b>{tot.ate + tot.skip ? pctText(ateRate1(tot)) : '–'}</b><div>
-            <small>Đã ăn{tot.ate + tot.skip > 0 ? ` · ${tot.ate}/${tot.ate + tot.skip} suất` : ' · chưa có suất nào qua giờ ăn'}</small>
-            <span>mục tiêu từ {TARGET.ate}%{tot.ate + tot.skip > 0 && goalOf(ateRate1(tot), TARGET.ate)}</span>
-            {tot.wait > 0 && <span>{tot.wait} suất hôm nay chưa nhận</span>}
-            {old && old.ate + old.skip > 0 && tot.ate + tot.skip > 0 && <Delta now={ateRate1(tot)} old={ateRate1(old)} unit="điểm %" good="up" than={than} />}</div></div>
-          <button className={'rkpi s-walk' + (tot.walk ? ' tm-danger' : '')} onClick={() => openList('walk')} title="Ăn mà không đăng ký: bếp không chuẩn bị phần này nên dễ thiếu suất cho người đã đăng ký · bấm để xem tên"><b>{tot.walk}</b><div>
-            <small>{ST_NAME.walk}{tot.walk > 0 && <em className="tm-hi"> · dễ thiếu suất</em>}</small>
-            <span>{pctText(rateOfKind('walk', tot))} lượt làm · tối đa {LIMIT.walk}%{vsGoal('walk')}</span>
-            {old ? <Delta now={tot.walk} old={old.walk} unit="suất" good="down" than={than} /> : <span>bấm xem tên</span>}</div></button>
-          <button className="rkpi s-skip" onClick={() => openList('skip')} title="Bấm để xem tên"><b>{tot.skip}</b><div>
-            <small>{ST_NAME.skip}</small>
-            <span>{pctText(rateOfKind('skip', tot))} số suất · tối đa {LIMIT.skip}%{vsGoal('skip')}</span>
-            {old ? <Delta now={tot.skip} old={old.skip} unit="suất" good="down" than={than} /> : <span>bấm xem tên</span>}</div></button>
-          <button className={'rkpi' + (next.miss ? ' warn' : '')} onClick={() => pickPeriod('n13')} title="Bấm để xem 13 ngày tới"><b>{next.miss}</b><div>
-            <small>13 ngày tới · chưa đăng ký</small><span>{nNext} người · trong {next.working} lượt làm</span>
-            <span>{next.miss ? 'bấm để xem' : 'đã đăng ký đủ'}</span></div></button>
+          <div className="rkpi tm-kp s-ate" title="Tỉ lệ đã ăn = đã ăn / suất đã đăng ký đã qua giờ ăn (chưa tính suất hôm nay chưa nhận)">
+            <small className="tm-kt">Tỉ lệ đã ăn</small>
+            <b className="tm-kn">{tot.ate + tot.skip ? pctText(ateRate1(tot)) : '–'}</b>
+            <span className="tm-kc">{tot.ate + tot.skip ? `${tot.ate} / ${tot.ate + tot.skip} suất đã đăng ký` : 'Chưa có suất nào qua giờ ăn'}{tot.wait > 0 && ` · ${tot.wait} chưa nhận`}</span>
+            <span className="tm-kf">{tot.ate + tot.skip > 0 && goalPill(ateRate1(tot), TARGET.ate)}
+              {old && old.ate + old.skip > 0 && tot.ate + tot.skip > 0 && <Prev now={ateRate1(tot)} old={ateRate1(old)} text={pctText(ateRate1(old))} good="up" than={than} />}</span></div>
+          <button className="rkpi tm-kp s-skip" onClick={() => openList('skip')} title="Đăng ký rồi không ăn: bếp đã nấu nhưng bỏ phí · bấm để xem tên">
+            <small className="tm-kt">{ST_NAME.skip}</small>
+            <b className="tm-kn">{tot.skip}</b>
+            <span className="tm-kc">{tot.skip ? `${pctText(rateOfKind('skip', tot))} suất đã đăng ký · bỏ phí` : 'Không có suất nào bị bỏ'}</span>
+            <span className="tm-kf">{tot.skip > 0 && limitPill('skip')}{old && <Prev now={tot.skip} old={old.skip} text={`${old.skip}`} good="down" than={than} />}</span></button>
+          <button className={'rkpi tm-kp s-walk' + (tot.walk ? ' tm-danger' : '')} onClick={() => openList('walk')} title="Ăn mà không đăng ký: chỉ được phát Bánh ngọt, bếp không chuẩn bị phần này nên dễ thiếu bánh cho người đã đăng ký · bấm để xem tên">
+            <small className="tm-kt">{ST_NAME.walk}</small>
+            <b className="tm-kn">{tot.walk}</b>
+            <span className="tm-kc">{tot.walk ? `${pctText(rateOfKind('walk', tot))} lượt đi làm · nhận Bánh ngọt` : 'Không có ai'}</span>
+            <span className="tm-kf">{tot.walk > 0 && limitPill('walk')}{old && <Prev now={tot.walk} old={old.walk} text={`${old.walk}`} good="down" than={than} />}</span></button>
+          <button className={'rkpi tm-kp' + (next.miss ? ' warn' : '')} onClick={() => pickPeriod('n13')} title="Bấm để xem 13 ngày tới">
+            <small className="tm-kt">Chưa đăng ký · 13 ngày tới</small>
+            <b className="tm-kn">{next.miss}</b>
+            <span className="tm-kc">{next.miss ? `${nNext} người · ${next.working} lượt đi làm` : `Đủ cả ${next.working} lượt đi làm`}</span>
+            <span className="tm-kf">{next.miss ? <span className="tm-kgo">Xem ›</span> : <Pill ok>Đã đủ</Pill>}</span></button>
         </>}
       </div>
 
