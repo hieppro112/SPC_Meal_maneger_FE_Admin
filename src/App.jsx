@@ -24,7 +24,7 @@ import { routeFor, canSwitch, isMealManager, IT_SCREENS, pathFor, screenOf, canO
  */
 
 /** 3 màn của trang Meal Manager (thanh tab cố định, không đổi vị trí khi chuyển màn) */
-const IT_TABS = [['emp', 'Nhân viên', I.user], ['kitchen', 'Bếp', I.pot], ['admin', 'Thực đơn', I.menu]];
+const IT_TABS = [['kitchen', 'Bếp', I.pot], ['admin', 'Thực đơn', I.menu]];
 
 /**
  * Giữ đăng nhập khi tải lại trang (F5): lưu người đang đăng nhập trong sessionStorage của tab này.

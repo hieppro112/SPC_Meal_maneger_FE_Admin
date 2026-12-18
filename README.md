@@ -124,6 +124,8 @@ IIS chỉ phục vụ file tĩnh, không có plugin Vite, nên cần tạo **th�
 |---|---|---|
 | `login(code)` | `POST /api/manager/login` | Trả `role`: `manager` / `admin` (admin = màn đăng ký + thống kê toàn công ty). Lỗi `NOT_FOUND` / `FORBIDDEN` (không đủ Band 4) |
 | `getMenuDays()` | `GET /api/menu?days=14` | Thực đơn hôm nay + 13 ngày |
+| `getMenu(days)` | `GET /api/menu?from=&days=62` | Màn Thực đơn: tối đa 62 ngày tới, ngày chưa lên món có `main`/`banh` = null |
+| `setMenuDish(dates, opt, dishIds)` | `PUT /api/menu/{opt}` | Chọn món cho nhiều ngày; nhiều món → xếp xoay vòng theo thứ tự ngày |
 | `getTeam(manager)` | `GET /api/managers/{code}/team?days=14` | Nhân viên + 14 ngày `{date, isOff, choice}` mỗi người |
 | `findEmployee(code)` | `GET /api/employees/{code}/schedule` | Dùng khi thêm nhân viên (trả kèm 14 ngày) |
 | `saveMembers(manager, codes)` | `PUT /api/managers/{code}/members` | Gọi mỗi lần thêm/xóa |

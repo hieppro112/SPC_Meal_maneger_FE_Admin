@@ -159,8 +159,10 @@ export const BANH = { name: 'Bánh ngọt', kind: 'bread', c1: '#e7ad58', c2: '#
 
 /** Số ngày hiển thị cho nhân viên: hôm nay (đã chốt) + 13 ngày tới */
 export const DAYS = 14;
-/** Số ngày IT quản lý thực đơn */
+/** Số ngày có sẵn thực đơn mẫu (xoay vòng) khi mới mở demo */
 export const MENU_DAYS = 15;
+/** IT lên thực đơn trước được tối đa bao nhiêu ngày (tính cả hôm nay) */
+export const MENU_MAX = 62;
 
 /** Mức OT theo nhóm ca: HC 1h/2h; A1, B1, A2, B2 1.25h/2.25h */
 export const OT_OPTIONS = { HC: [1, 2], DAY: [1.25, 2.25], NIGHT: [1.25, 2.25] };

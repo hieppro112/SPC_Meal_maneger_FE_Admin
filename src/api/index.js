@@ -10,7 +10,7 @@
  *  - Ngày luôn là chuỗi 'yyyy-mm-dd'
  *  - choice: 'main' (món chính) | 'banh' (bánh ngọt) | null (không đăng ký)
  */
-import { EMPLOYEES, EXTRA_CODES, GA_CODES, ROLE_BY_GROUP, ADMIN_CODES, SHIFTS, DAYS, MENU_DAYS, MEAL_SLOTS, SHIFT_GROUPS, otHours, mealTime, slotOf, seed, dishOf, DISHES, BANH, BULK_CODES, isBulk, habit, rnd } from '../data/mockData';
+import { EMPLOYEES, EXTRA_CODES, GA_CODES, ROLE_BY_GROUP, ADMIN_CODES, SHIFTS, DAYS, MENU_DAYS, MENU_MAX, MEAL_SLOTS, SHIFT_GROUPS, otHours, mealTime, slotOf, seed, dishOf, DISHES, BANH, BULK_CODES, isBulk, habit, rnd } from '../data/mockData';
 import { addDays, keyOf, fromKey, today, hhmm, ddmm } from '../utils/date';
 import { isManager } from '../utils/route';
 
@@ -117,8 +117,12 @@ function load() {
       // qua ngày mới: suất hôm nay làm mới; GIỮ danh sách nhóm, đăng ký, kho món và món đã chọn cho các ngày còn trong 15 ngày
       if (saved.day !== keyOf(today())) {
         const s = seed();
-        const keep = Object.fromEntries(Object.keys(s.menu).filter((k) => saved.menu?.[k]).map((k) => [k, saved.menu[k]]));
-        return withDishes(withAdminTeam(fillAll({ ...saved, bulk: true, filled: { ...s.filled, ...saved.filled }, day: keyOf(today()), menu: { ...s.menu, ...keep }, picked: s.picked, regs: { ...s.regs, ...saved.regs } })));
+        // giữ mọi ngày từ hôm nay trở đi (kể cả ngày xa đã lên trước); ngày nào thiếu món chính / bánh thì lấy món mẫu
+        const tk = keyOf(today()), menu = { ...s.menu };
+        Object.entries(saved.menu || {}).forEach(([k, day]) => {
+          if (k >= tk) menu[k] = { ...s.menu[k], ...Object.fromEntries(Object.entries(day || {}).filter(([, v]) => v)) };
+        });
+        return withDishes(withAdminTeam(fillAll({ ...saved, bulk: true, filled: { ...s.filled, ...saved.filled }, day: tk, menu, picked: s.picked, regs: { ...s.regs, ...saved.regs } })));
       }
       return withDishes(withAdminTeam(withBulk(saved)));
     }
@@ -329,11 +333,14 @@ export function getKitchenPlan() {
 
 /* ---------------- IT: thực đơn ---------------- */
 
-/** Thực đơn 15 ngày.  BE: GET /api/menu?from=&days=15 */
-export function getMenu() {
-  return delay(Array.from({ length: MENU_DAYS }, (_, i) => {
+/**
+ * Thực đơn từ hôm nay, tối đa MENU_MAX ngày: [{ date, main, banh }]. Ngày chưa lên món: main / banh = null.
+ * BE: GET /api/menu?from=yyyy-mm-dd&days=62
+ */
+export function getMenu(days = MENU_MAX) {
+  return delay(Array.from({ length: Math.min(days, MENU_MAX) }, (_, i) => {
     const date = keyOf(addDays(today(), i));
-    return { date, ...db.menu[date] };
+    return { date, main: db.menu[date]?.main || null, banh: db.menu[date]?.banh || null };
   }));
 }
 
@@ -398,16 +405,23 @@ export function deleteDish(id) {
   return delay(true);
 }
 
-/** Chọn món trong kho cho 1 hoặc nhiều ngày.  BE: PUT /api/menu/{opt}  { dates, dishId } */
+/**
+ * Chọn món trong kho cho 1 hoặc nhiều ngày (từ hôm nay tới MENU_MAX ngày; ngày chưa có thực đơn thì tạo mới).
+ * dishId là mảng nhiều món → xếp xoay vòng: ngày thứ i (theo thứ tự ngày) lấy món i % số món. Trả về số ngày đã đổi.
+ * BE: PUT /api/menu/{opt}  { dates, dishIds }
+ */
 export function setMenuDish(dates, opt, dishId) {
-  const d = db.dishes.find((x) => x.id === dishId);
-  if (!d) return fail('NOT_FOUND', 'Không tìm thấy món trong kho');
-  if (d.type !== opt) return fail('INVALID', 'Món không đúng loại');
+  const ids = [].concat(dishId), list = ids.map((id) => db.dishes.find((x) => x.id === id));
+  if (!ids.length || list.some((d) => !d)) return fail('NOT_FOUND', 'Không tìm thấy món trong kho');
+  if (list.some((d) => d.type !== opt)) return fail('INVALID', 'Món không đúng loại');
+  const tk = keyOf(today()), last = keyOf(addDays(today(), MENU_MAX - 1));
+  const ok = [].concat(dates).filter((k) => k >= tk && k <= last).sort();
+  if (!ok.length) return fail('INVALID', `Chỉ lên thực đơn được từ hôm nay tới ${MENU_MAX} ngày`);
   const menu = { ...db.menu };
-  [].concat(dates).forEach((k) => { if (menu[k]) menu[k] = { ...menu[k], [opt]: dishCopy(d) }; });
+  ok.forEach((k, i) => { menu[k] = { ...menu[k], [opt]: dishCopy(list[i % list.length]) }; });   // nhiều món → xếp lần lượt theo ngày
   db = { ...db, menu };
   persist();
-  return delay(dishCopy(d));
+  return delay(ok.length);
 }
 
 /* ---------------- Thống kê toàn công ty (quản lý bếp / admin / IT quản lý) ---------------- */

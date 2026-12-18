@@ -290,7 +290,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
         <Icon d={I.chart} size={18} w={2.6} />{company ? 'Thống kê' : 'Thống kê nhóm'}
         {noShow7 > 0 && <span className="ts-badge" aria-label={`${noShow7} suất không nhận trong 7 ngày qua`}><b>{noShow7}</b>suất không nhận</span>}</button>}
       {/* IT / admin từ Band 5 trở lên: chuyển sang trang Meal Manager (Nhân viên / Bếp / Thực đơn) */}
-      {onSwitch && <button className="btn ws-go" onClick={onSwitch}><Icon d={I.menu} size={18} w={2.6} />Meal Manager<Icon d={I.right} size={16} w={3} /></button>}
+      {onSwitch && <button className="btn ws-go" onClick={onSwitch} title="Sang trang quản lý bếp và thực đơn"><Icon d={I.pot} size={18} w={2.6} />Bếp & Thực đơn<Icon d={I.right} size={16} w={3} /></button>}
       <button className="btn xong" onClick={() => { setZoom(null); setBrush(null); setDone(true); }}><Icon d={I.check} size={20} w={3} />Xong</button>
     </div>
   );
