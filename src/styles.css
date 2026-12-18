@@ -1951,6 +1951,9 @@ span.mt-line span{display:inline;gap:0}
 .optbtn.dkbt-go{border-style:dashed}
 /* nút + hộp "Đăng ký bất thường hôm nay" ở màn quản lý */
 .dkbt-btn{border-color:var(--s-late);color:var(--s-late);font-weight:800;white-space:nowrap}
+/* hôm nay sau giờ chốt sổ: món chính khóa, chỉ còn Bánh ngọt */
+.optbtn.shut,.optbtn.shut:hover{background:#eef0f3;border-color:#d5dae1;color:#8a94a3;box-shadow:none;filter:none;cursor:not-allowed;transform:none}
+.optbtn.shut .one{text-decoration:line-through}
 .dkbt-btn.has{background:color-mix(in srgb,var(--s-late) 9%,var(--card))}
 .dkbt-btn .n{font-style:normal;margin-left:6px;min-width:20px;padding:0 6px;border-radius:99px;background:var(--s-late);color:#fff;font-size:12px;line-height:20px;text-align:center}
 .od.dkbt-dlg{width:min(620px,100%);display:flex;flex-direction:column;gap:12px;padding:18px 20px 0}
