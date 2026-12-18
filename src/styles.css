@@ -1946,7 +1946,8 @@ span.mt-line span{display:inline;gap:0}
 /* màn đăng ký: hôm nay sau giờ chốt sổ · ô trống bấm được để đăng ký bất thường, suất bất thường gắn nhãn BT */
 .sq.t0.dkbt-open,.tbl[class*=br-] .tbody .sq.t0.dkbt-open{cursor:pointer;border-style:dashed;border-color:var(--s-late)}
 .sq.t0.dkbt-open:hover{background:color-mix(in srgb,var(--s-late) 10%,var(--card))}
-.dkbt-tag{position:absolute;right:2px;top:2px;z-index:1;font-style:normal;font-size:9px;font-weight:800;line-height:1;padding:2px 3px;border-radius:4px;background:var(--s-late);color:#fff;pointer-events:none}
+.dkbt-tag{position:absolute;right:-7px;top:-7px;z-index:2;font-style:normal;font-size:9px;font-weight:800;line-height:1;padding:2px 4px;border-radius:6px;border:1.5px solid #fff;background:var(--s-late);color:#fff;pointer-events:none;box-shadow:0 1px 3px rgb(0 0 0/.18)}
+.sq.dkbt{overflow:visible}   /* để nhãn BT nhô ra góc trên phải của ô */
 .dkbt-tag.key{position:static;display:inline-block;margin-right:5px;vertical-align:1px}
 .optbtn.dkbt-go{border-style:dashed}
 /* nút + hộp "Đăng ký bất thường hôm nay" ở màn quản lý */
@@ -1987,7 +1988,7 @@ span.mt-line span{display:inline;gap:0}
 .tl-add{color:var(--s-late);font-size:11.5px}
 .tl-lb{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:800;line-height:1;white-space:nowrap;pointer-events:none}
 .tl-lb svg{flex:none;opacity:.8}
-.tbl.tl-text .dkbt-tag{top:50%;right:4px;transform:translateY(-50%)}
+.tbl.tl-text .dkbt-tag{top:-7px;right:-7px}   /* nhãn BT nằm góc trên phải của ô, không đè chữ */
 .tfoot .sq.tl-k{width:auto;padding:0 7px;font-size:11px;font-weight:800;display:inline-grid;place-items:center}
 .tfoot .sq.main.tl-k{background:var(--brand-bg);border:1.5px solid color-mix(in srgb,var(--brand) 45%,transparent);color:var(--brand)}
 .tfoot .sq.banh.tl-k{background:var(--gold-bg);border:1.5px solid color-mix(in srgb,var(--gold) 70%,transparent);color:var(--gold-ink)}
