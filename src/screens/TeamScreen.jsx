@@ -277,7 +277,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
     if (c === user.code) { setQ(''); setFresh(c); return setFb({ tone: 'warn', text: 'Bạn đã ở đầu danh sách' }); }
     if (team.some((m) => m.code === c)) { setFresh(c); return setFb({ tone: 'warn', text: `${c} đã có trong danh sách` }); }
     try {
-      const m = await api.findEmployee(c);
+      const m = await api.findEmployee(c, user.code);
       const list = sortTeam([m, ...teamRef.current]);
       setTeam(list);
       setQ('');
@@ -338,7 +338,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
         <div className="ttool">
           <form className="tscan" onSubmit={(e) => { e.preventDefault(); add(code); }}>
             <Icon d={I.scan} size={18} />
-            <input ref={inp} inputMode="numeric" autoComplete="off" maxLength={10} placeholder="Quét / nhập MSNV để thêm"
+            <input ref={inp} inputMode="numeric" autoComplete="off" maxLength={10} placeholder=" Quét thêm NV"
               aria-label="Thêm nhân viên bằng MSNV" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
           </form>
           {fb && <div className={'mfb ' + fb.tone} role="status">{fb.text}</div>}

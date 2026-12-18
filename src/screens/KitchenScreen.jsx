@@ -30,7 +30,8 @@ const Timing = ({ t }) => <span className={'ktiming ' + t}>{TIMING[t]}</span>;
  *  0. Chuẩn bị suất ăn (MẶC ĐỊNH, KitchenPlan): số suất các ngày tới, chia theo đợt, gợi ý mua thực phẩm
  *  1. Phát suất (màn phụ, nút "Phát suất hôm nay"): chờ quét thẻ → hình món phóng to + âm báo / giọng đọc
  *  2. Thống kê hôm nay (từ màn phát suất): số suất, đợt đang phát / sắp phát, danh sách từng đợt
- *     - Ca A1, B1 (làm ngày), HC ăn sau ca; ca A2, B2 (làm đêm) ăn trước ca
+ *     - Ca B1, A1, HC ăn sau ca; ca B2 (làm đêm) ăn trước ca
+ *     - Mỗi ca + mức OT có KHUNG giờ ăn [time, end]: BE chỉ phát trong khung (quét sớm / trễ → early / over, không phát)
  *  Quét thẻ khi đang ở màn Chuẩn bị → tự chuyển sang màn Phát suất và phát luôn (không mất lượt quét).
  */
 const VIEW_KEY = 'kitchen-view';
@@ -97,6 +98,8 @@ export default function KitchenScreen({ toast }) {
     const dish = r.choice === 'banh' ? 'bánh' : 'món chính';   // chỉ đọc loại suất, không đọc tên món
     const nm = (r.name || '').trim();                          // đọc đủ họ và tên
     if (r.result === 'not_registered') return ['bad', 'Không có đăng ký'];
+    if (r.result === 'early') return ['bad', 'Chưa tới giờ ăn'];
+    if (r.result === 'over') return ['bad', 'Quá giờ ăn'];
     if (r.result === 'already') return ['warn', vc.say === 'name-dish' && nm ? `${nm}, đã nhận rồi` : 'Đã nhận rồi'];
     return ['ok', vc.say === 'name-dish' && nm ? `${nm}, ${dish}` : dish];
   };
@@ -111,7 +114,7 @@ export default function KitchenScreen({ toast }) {
       } else announce(kind, text);
       const who = `${code}${r.name ? ' · ' + r.name : ''}`;
       const dish = r.choice === 'banh' ? 'Bánh ngọt' : data?.menu.main.name || 'Món chính';
-      const where = r.mealTime && `${r.shiftName} · ${fmtOt(r.otHours)} · đợt ${r.mealTime}`;
+      const where = r.mealTime && `${r.shiftName} · ${fmtOt(r.otHours)} · giờ ăn ${r.mealTime}–${r.mealEnd}`;
       const early = r.mealTime ? toMin(r.mealTime) - toMin(hhmm()) : 0;
       if (r.group) {   // mở đợt của người vừa quét: hiện 2 cột Chưa nhận / Đã nhận
         const key = r.group + r.otHours;
@@ -121,6 +124,8 @@ export default function KitchenScreen({ toast }) {
       const n = (flash?.n || 0) + 1;   // đổi key → khung kết quả chạy lại hiệu ứng mỗi lần quét
       const choice = r.choice === 'banh' ? 'banh' : 'main';
       if (r.result === 'not_registered') setFlash({ n, tone: 'bad', code, who, text: 'Không đăng ký suất hôm nay' });
+      else if (r.result === 'early') setFlash({ n, tone: 'bad', code, who, big: 'CHƯA TỚI GIỜ ĂN', text: `Chưa tới giờ ăn — ${where}. Quay lại lúc ${r.mealTime}` });
+      else if (r.result === 'over') setFlash({ n, tone: 'bad', code, who, big: 'QUÁ GIỜ ĂN', text: `Quá giờ ăn — ${where} (hết ${r.mealEnd}). Sai quy định, không phát` });
       else if (r.result === 'already') setFlash({ n, tone: 'warn', code, who, choice, dish, text: `Đã lấy lúc ${r.pickedAt} · ${where}` });
       // được nhận phần (kể cả đến sớm) → luôn màu xanh, chỉ ghi chú thêm
       else if (early > EARLY_WARN) setFlash({ n, tone: 'ok', code, who, choice, dish, text: `${where} — đến sớm ${fmtDur(early)}`, picked: true });
@@ -172,9 +177,10 @@ export default function KitchenScreen({ toast }) {
   const slots = data.slots.map((s) => {
     const list = items.filter((x) => x.group === s.group && x.otHours === s.ot);
     const done = list.filter((x) => x.pickedAt).length;
-    const t = toMin(s.time);
-    const status = !list.length ? 'empty' : done === list.length ? 'done' : t - OPEN_BEFORE <= nowM ? 'open' : 'soon';
-    return { ...s, key: s.group + s.ot, list, total: list.length, done, remain: list.length - done,
+    const t = toMin(s.time), e = toMin(s.end || s.time);
+    // over = hết khung giờ ăn (bếp không phát nữa), còn người chưa nhận
+    const status = !list.length ? 'empty' : done === list.length ? 'done' : nowM > e ? 'over' : t - OPEN_BEFORE <= nowM ? 'open' : 'soon';
+    return { ...s, key: s.group + s.ot, e, list, total: list.length, done, remain: list.length - done,
       nMain: list.filter((x) => x.choice === 'main').length, nBanh: list.filter((x) => x.choice === 'banh').length, t, status };
   });
   const openSlots = slots.filter((s) => s.status === 'open');
@@ -190,11 +196,12 @@ export default function KitchenScreen({ toast }) {
   const slotLabel = (s) => {
     if (s.status === 'empty') return s.t < nowM ? 'Không có suất' : 'Chưa có đăng ký';
     if (s.status === 'done') return 'Đã phát xong';
+    if (s.status === 'over') return `Hết giờ · ${s.remain} chưa nhận`;
     if (s === cur) return 'Đang phát';
-    if (s.status === 'open') return `Quá giờ · còn ${s.remain}`;
+    if (s.status === 'open') return s.t > nowM ? `Mở lúc ${s.time}` : `Đang phát · còn ${s.remain}`;   // các khung giờ có thể chồng nhau
     return `${fmtDur(s.t - nowM)} nữa`;
   };
-  const tone = (s) => (s === cur ? 'now' : s.status === 'open' ? 'late' : s.status);
+  const tone = (s) => (s === cur || s.status === 'open' ? 'now' : s.status === 'over' ? 'late' : s.status);
 
   const waitingAll = items.filter((x) => !x.pickedAt);
   const pickNow = () => {
@@ -221,7 +228,7 @@ export default function KitchenScreen({ toast }) {
     <button className="btn" disabled={!earlyPool.length} onClick={() => scan(earlyPool[Math.floor(Math.random() * earlyPool.length)].code)}>Giả lập: quét người đến sớm</button>
     <button className="btn" disabled={!doneAll} onClick={() => scan(items.find((x) => x.pickedAt).code)}>Giả lập: quét lại người đã lấy</button>
     <button className="btn" onClick={() => scan('99990')}>Giả lập: quét người không đăng ký</button>
-    <button className="btn" style={{ marginLeft: 'auto' }} onClick={resetData}><Icon d={I.reset} />Đặt lại dữ liệu test</button>
+    {api.IS_DEMO && <button className="btn" style={{ marginLeft: 'auto' }} onClick={resetData}><Icon d={I.reset} />Đặt lại dữ liệu test</button>}
   </div>;
   /* tải sẵn ảnh 2 món để khi quét ảnh hiện ngay + hình món phóng to (hiện ở cả 2 màn) */
   const popLayer = <>
@@ -260,7 +267,7 @@ export default function KitchenScreen({ toast }) {
           <div className="kres-body">
             <span className="kres-tag"><Icon d={flash.tone === 'ok' ? I.check : I.alert} size={18} w={3} />
               {flash.tone === 'ok' ? 'Phát suất' : flash.tone === 'warn' ? 'Đã nhận rồi · không phát thêm' : 'Không phát suất'}</span>
-            <b className="kres-kind">{flash.choice ? (flash.choice === 'banh' ? 'BÁNH NGỌT' : 'MÓN CHÍNH') : 'KHÔNG CÓ SUẤT'}</b>
+            <b className="kres-kind">{flash.choice ? (flash.choice === 'banh' ? 'BÁNH NGỌT' : 'MÓN CHÍNH') : flash.big || 'KHÔNG CÓ SUẤT'}</b>
             {flash.choice && <span className="kres-dish">{flash.choice === 'banh' ? m.banh.name : m.main.name}</span>}
             <div className="kres-who"><Icon d={I.user} size={18} /><b>{flash.who}</b><span>{flash.text}</span></div>
           </div>
@@ -272,7 +279,7 @@ export default function KitchenScreen({ toast }) {
           </div>
           <p className="kres-hint">Quét thẻ → món người đó đăng ký hiện to ở đây</p>
         </section>}
-    {hero && <div className="kwait-call"><Icon d={I.clock} size={16} />{hero === cur ? 'Đang phát' : 'Sắp phát'} đợt <b>{hero.time}</b> · {hero.shiftName} · {fmtOt(hero.ot)}</div>}
+    {hero && <div className="kwait-call"><Icon d={I.clock} size={16} />{hero === cur ? 'Đang phát' : 'Sắp phát'} đợt <b>{hero.time}–{hero.end}</b> · {hero.shiftName} · {fmtOt(hero.ot)}</div>}
 
     {voiceSupported && <div className={'kvoice' + (vOpen ? ' open' : '')}>
       <div className="kvoice-bar">
@@ -344,7 +351,7 @@ export default function KitchenScreen({ toast }) {
     {hero && <section className={'khero' + (hero === cur ? '' : ' soon')}>
       <div className="khero-top">
         <span className="kbadge">{hero === cur ? 'Đang phát' : `Sắp phát · ${fmtDur(hero.t - nowM)} nữa`}</span>
-        <h2>Đợt {hero.time} · {hero.shiftName} · {fmtOt(hero.ot)}</h2>
+        <h2>Đợt {hero.time}–{hero.end} · {hero.shiftName} · {fmtOt(hero.ot)}</h2>
         <Timing t={hero.timing} />
       </div>
       <div className="khero-mini">
@@ -355,7 +362,7 @@ export default function KitchenScreen({ toast }) {
         <div className="kbar sm"><i style={{ width: (hero.total ? (hero.done / hero.total) * 100 : 0) + '%' }} /></div>
       </div>
       {next
-        ? <div className="khero-next"><Icon d={I.pot} size={18} />Chuẩn bị đợt kế: <b>{next.time} · {next.shiftName} {fmtOt(next.ot)}</b> — {next.nMain} {m.main.name} · {next.nBanh} bánh ngọt ({fmtDur(next.t - nowM)} nữa)</div>
+        ? <div className="khero-next"><Icon d={I.pot} size={18} />Chuẩn bị đợt kế: <b>{next.time}–{next.end} · {next.shiftName} {fmtOt(next.ot)}</b> — {next.nMain} {m.main.name} · {next.nBanh} bánh ngọt ({fmtDur(next.t - nowM)} nữa)</div>
         : <div className="khero-next"><Icon d={I.check} size={18} />Đây là đợt cuối có đăng ký hôm nay</div>}
     </section>}
     {!hero && <div className="flash idle2"><Icon d={I.check} size={24} />Đã phát hết các đợt hôm nay</div>}
@@ -391,7 +398,7 @@ export default function KitchenScreen({ toast }) {
         const isHit = hit?.key === s.key;
         return <div key={s.key + (isHit ? '#' + hit.n : '')} id={'slot-' + s.key} className={'kslot ' + tone(s) + (isHit ? ' hit' : '')}>
           <button className="kslot-row" onClick={() => setOpen(isOpen ? null : s.key)} aria-expanded={isOpen} disabled={!s.total}>
-            <div className="kslot-time"><b>{s.time}</b><small>{slotLabel(s)}</small></div>
+            <div className="kslot-time"><b>{s.time}<i>–{s.end}</i></b><small>{slotLabel(s)}</small></div>
             <div className="kslot-who"><div><b>{s.shiftName} · {fmtOt(s.ot)}</b><Timing t={s.timing} /></div>
               <small>{s.total ? `${m.main.name} ${s.nMain} · Bánh ngọt ${s.nBanh}` : '—'}</small></div>
             <div className="kslot-prog"><div className="kbar sm"><i style={{ width: (s.total ? (s.done / s.total) * 100 : 0) + '%' }} /></div>
@@ -407,7 +414,7 @@ export default function KitchenScreen({ toast }) {
         </div>;
       })}
     </div>
-    <div className="klegend"><Timing t="after" /> Ca A1, B1 (làm ngày), HC <Timing t="before" /> Ca A2, B2 (làm đêm) · Bấm vào đợt để xem danh sách{mode === 'flex' && ' · Đợt vừa quét được đưa lên đầu'}</div>
+    <div className="klegend"><Timing t="after" /> Ca B1, A1, HC <Timing t="before" /> Ca B2 (làm đêm) · Chỉ phát trong khung giờ ăn · Bấm vào đợt để xem danh sách{mode === 'flex' && ' · Đợt vừa quét được đưa lên đầu'}</div>
 
     {popLayer}
   </>;

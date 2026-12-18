@@ -951,6 +951,7 @@ body:has(.tlay.solo) #root>.topbar,main:has(.tlay.solo){width:100%;box-sizing:bo
 .kslot-row:disabled{cursor:default}
 .kslot-row:focus-visible{outline:3px solid var(--brand);outline-offset:-3px}
 .kslot-time b{display:block;font-size:24px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.kslot-time b i{font-style:normal;font-size:15px;font-weight:700;color:var(--muted)}   /* giờ hết khung ăn */
 .kslot-time small,.kslot-who small,.kslot-prog small{color:var(--muted);font-size:13px;font-weight:600}
 .kslot.now .kslot-time small{color:var(--brand)}.kslot.late .kslot-time small{color:var(--warn)}.kslot.done .kslot-time small{color:var(--ok)}
 .kslot-who>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1946,9 +1947,13 @@ span.mt-line span{display:inline;gap:0}
 /* màn đăng ký: hôm nay sau giờ chốt sổ · ô trống bấm được để đăng ký bất thường, suất bất thường gắn nhãn BT */
 .sq.t0.dkbt-open,.tbl[class*=br-] .tbody .sq.t0.dkbt-open{cursor:pointer;border-style:dashed;border-color:var(--s-late)}
 .sq.t0.dkbt-open:hover{background:color-mix(in srgb,var(--s-late) 10%,var(--card))}
-.dkbt-tag{position:absolute;right:2px;top:2px;z-index:1;font-style:normal;font-size:9px;font-weight:800;line-height:1;padding:2px 3px;border-radius:4px;background:var(--s-late);color:#fff;pointer-events:none}
+.dkbt-tag{position:absolute;right:-7px;top:-7px;z-index:2;font-style:normal;font-size:9px;font-weight:800;line-height:1;padding:2px 4px;border-radius:6px;border:1.5px solid #fff;background:var(--s-late);color:#fff;pointer-events:none;box-shadow:0 1px 3px rgb(0 0 0/.18)}
+.sq.dkbt{overflow:visible}   /* để nhãn BT nhô ra góc trên phải của ô */
 .dkbt-tag.key{position:static;display:inline-block;margin-right:5px;vertical-align:1px}
 .optbtn.dkbt-go{border-style:dashed}
+/* hôm nay sau giờ chốt sổ: món chính khóa, chỉ còn Bánh ngọt */
+.optbtn.shut,.optbtn.shut:hover{background:#eef0f3;border-color:#d5dae1;color:#8a94a3;box-shadow:none;filter:none;cursor:not-allowed;transform:none}
+.optbtn.shut .one{text-decoration:line-through}
 /* nút + hộp "Đăng ký bất thường hôm nay" ở màn quản lý */
 .dkbt-btn{border-color:var(--s-late);color:var(--s-late);font-weight:800;white-space:nowrap}
 .dkbt-btn.has{background:color-mix(in srgb,var(--s-late) 9%,var(--card))}
@@ -1984,7 +1989,7 @@ span.mt-line span{display:inline;gap:0}
 .tl-add{color:var(--s-late);font-size:11.5px}
 .tl-lb{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:800;line-height:1;white-space:nowrap;pointer-events:none}
 .tl-lb svg{flex:none;opacity:.8}
-.tbl.tl-text .dkbt-tag{top:50%;right:4px;transform:translateY(-50%)}
+.tbl.tl-text .dkbt-tag{top:-7px;right:-7px}   /* nhãn BT nằm góc trên phải của ô, không đè chữ */
 .tfoot .sq.tl-k{width:auto;padding:0 7px;font-size:11px;font-weight:800;display:inline-grid;place-items:center}
 .tfoot .sq.main.tl-k{background:var(--brand-bg);border:1.5px solid color-mix(in srgb,var(--brand) 45%,transparent);color:var(--brand)}
 .tfoot .sq.banh.tl-k{background:var(--gold-bg);border:1.5px solid color-mix(in srgb,var(--gold) 70%,transparent);color:var(--gold-ink)}
