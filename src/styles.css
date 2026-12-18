@@ -1514,8 +1514,8 @@ main:has(.ov-one){padding-block:8px}
 .ov-odd .empty .btn{display:flex;margin:10px auto 0}
 /* đường dẫn khi đi sâu: Toàn công ty › Xưởng › Tổ */
 .ov-crumb{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:-2px 0 6px;font-size:12.5px;color:var(--muted)}
-.ov-crumb button,.ov-more button{all:unset;cursor:pointer;font-weight:700;color:var(--brand);text-decoration:underline;text-underline-offset:3px}
-.ov-crumb button:focus-visible,.ov-more button:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:4px}
+.ov-crumb button,.ov-more button:not(.btn){all:unset;cursor:pointer;font-weight:700;color:var(--brand);text-decoration:underline;text-underline-offset:3px}
+.ov-crumb button:focus-visible,.ov-more button:not(.btn):focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:4px}
 .ov-crumb b{color:var(--ink)}.ov-crumb em{font-style:normal;font-weight:700;color:var(--gold-ink);background:var(--gold-bg);border-radius:6px;padding:0 6px}
 .ov-more{flex:none;display:flex;justify-content:space-between;gap:12px;padding:5px 4px 0;font-size:12.5px;font-weight:600;color:var(--muted)}
 /* chia trang danh sách nhân viên */
@@ -2039,3 +2039,47 @@ button.sumchip.tl-go.on{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--warn)}
 .rkpi span.r-ln .k{margin:0}
 /* bảng tổng hợp: Không ăn / Không ĐK mà ăn cùng màu với màn Nhóm */
 .rtbl td.c-skip,.rtbl th.c-skip{color:var(--s-skip);font-weight:800}.rtbl td.c-walk,.rtbl th.c-walk{color:var(--s-walk);font-weight:800}
+/* ===== Màn công ty: ô số chính cùng 1 khuôn (tên → số → chi tiết → chân) · tiền tố ck- · hộp biểu đồ ckc- ===== */
+.ov-one .rkpis.ck-row{gap:10px;align-items:stretch}
+.ov-one .rkpi.ck{display:grid;grid-template-rows:auto auto 1fr auto;align-items:start;gap:1px;padding:9px 14px;min-height:0;text-align:left}
+.ov-one .rkpi.ck>.ck-t{font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-one .rkpi.ck>.ck-n{display:flex;align-items:baseline;gap:5px;min-width:0;font-size:30px;font-weight:800;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums}
+.ov-one .rkpi.ck>.ck-n i{font-style:normal;font-size:13px;font-weight:700;color:var(--muted)}
+.ov-one .rkpi.ck>.ck-c{display:block;font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-one .rkpi.ck>.ck-c .k{margin:0 4px 0 0;vertical-align:-1px}
+.ov-one .rkpi.ck>.ck-c .k:not(:first-child){margin-left:10px}
+.ov-one .rkpi.ck>.ck-f{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;margin-top:3px;min-height:18px;font-size:12px;font-weight:700;color:var(--muted)}
+.ov-one .rkpi.ck>.ck-f>span{font-size:12px;font-weight:700}
+.ov-one .rkpi.ck .ck-go{margin-left:auto;color:var(--brand)}
+/* ô đầu (số đăng ký): ô trắng như các ô khác, viền trái + số màu xanh; "ĐK bất thường" là 1 nhãn nhỏ */
+.ov-one .rkpi.ck.ck-reg{border-left:6px solid var(--brand)}
+.ov-one .rkpi.ck.ck-reg>.ck-n{color:var(--brand);font-size:34px}
+.ov-one .rkpi.ck .ck-late{gap:5px;padding:1px 9px 1px 7px;border-radius:99px;background:color-mix(in srgb,var(--s-late) 12%,var(--card));color:var(--s-late)}
+.ov-one .rkpi.ck .ck-late.z{background:none;padding-left:0;color:var(--muted)}
+.ov-one .rkpi.ck .ck-late .k{margin:0}
+.ov-one .rkpi.ck.warn>.ck-n{color:var(--warn)}
+.ov-one .rkpi.ck.tmr>.ck-n{color:var(--brand)}
+.ov-one .rkpi.ck.tm-danger{background:var(--card)}
+.ov-one .rkpi.ck.tm-danger>.ck-n{color:var(--bad)}
+/* bảng tổng hợp dài (tổ / ngày): nút xem hết rõ ràng */
+.ov-more.ck-more{align-items:center;padding-top:6px}
+.ov-more.ck-more .btn{min-height:30px;padding:3px 12px;font-size:13px;font-weight:700;color:var(--brand);border-color:color-mix(in srgb,var(--brand) 40%,var(--line))}
+.ov-more.ck-more .btn:hover{background:var(--brand-bg)}
+/* nút + hộp biểu đồ */
+.ckc-btn{color:var(--brand);border-color:color-mix(in srgb,var(--brand) 40%,var(--line))}
+.ckc-btn:hover{background:var(--brand-bg)}
+.od.ckc{width:min(1240px,100%);display:flex;flex-direction:column;gap:12px}
+.od.ckc header{margin-bottom:0}
+.od.ckc header .ckc-ic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--brand-bg);color:var(--brand)}
+.od.ckc h2{font-size:20px}
+.od.ckc header p{margin:2px 0 0;font-size:13.5px;color:var(--muted)}.od.ckc header p b{color:var(--ink)}
+.od.ckc .ov-charts{grid-template-columns:minmax(0,1fr);gap:12px}
+.od.ckc .ov-charts>.rcard{display:flex;flex-direction:column;padding:10px 14px}
+.od.ckc .ov-head{margin-bottom:6px}
+.od.ckc .rchart.fit{flex:none;height:clamp(220px,32vh,320px)}
+/* hộp "Xem tất cả" của bảng tổng hợp dài (tổ / ngày): ô tìm + xếp theo ở đầu hộp, bảng cuộn trong hộp, đầu bảng đứng yên */
+.ckt-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ckt-tools .seg button{padding:4px 11px;font-size:12.5px}
+.od.ckc .rtw.ckt-tw{max-height:calc(100svh - 200px);overflow:auto;border:1px solid var(--line);border-radius:12px}
+.od.ckc .ckt-tw .rtbl tbody tr{cursor:pointer}
+.od.ckc .ckt-tw .rtbl tfoot td{position:sticky;bottom:0;background:var(--card);z-index:1}
