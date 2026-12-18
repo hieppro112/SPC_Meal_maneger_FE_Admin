@@ -126,7 +126,7 @@ export default function AdminScreen({ toast, ask }) {
     <div className="mhead">
       <h1>Thực đơn</h1>
       <span className="note">Khai báo món ở kho → chọn món cho từng ngày, lên trước được tối đa {MENU_MAX} ngày</span>
-      <button className="btn sm danger" onClick={reset}><Icon d={I.reset} size={15} />Đặt lại dữ liệu demo</button>
+      {api.IS_DEMO && <button className="btn sm danger" onClick={reset}><Icon d={I.reset} size={15} />Đặt lại dữ liệu demo</button>}
     </div>
 
     {/* ===== 1. Kho món ===== */}

@@ -277,7 +277,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
     if (c === user.code) { setQ(''); setFresh(c); return setFb({ tone: 'warn', text: 'Bạn đã ở đầu danh sách' }); }
     if (team.some((m) => m.code === c)) { setFresh(c); return setFb({ tone: 'warn', text: `${c} đã có trong danh sách` }); }
     try {
-      const m = await api.findEmployee(c);
+      const m = await api.findEmployee(c, user.code);
       const list = sortTeam([m, ...teamRef.current]);
       setTeam(list);
       setQ('');

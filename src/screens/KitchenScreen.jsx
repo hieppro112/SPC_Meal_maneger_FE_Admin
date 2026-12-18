@@ -221,7 +221,7 @@ export default function KitchenScreen({ toast }) {
     <button className="btn" disabled={!earlyPool.length} onClick={() => scan(earlyPool[Math.floor(Math.random() * earlyPool.length)].code)}>Giả lập: quét người đến sớm</button>
     <button className="btn" disabled={!doneAll} onClick={() => scan(items.find((x) => x.pickedAt).code)}>Giả lập: quét lại người đã lấy</button>
     <button className="btn" onClick={() => scan('99990')}>Giả lập: quét người không đăng ký</button>
-    <button className="btn" style={{ marginLeft: 'auto' }} onClick={resetData}><Icon d={I.reset} />Đặt lại dữ liệu test</button>
+    {api.IS_DEMO && <button className="btn" style={{ marginLeft: 'auto' }} onClick={resetData}><Icon d={I.reset} />Đặt lại dữ liệu test</button>}
   </div>;
   /* tải sẵn ảnh 2 món để khi quét ảnh hiện ngay + hình món phóng to (hiện ở cả 2 màn) */
   const popLayer = <>
