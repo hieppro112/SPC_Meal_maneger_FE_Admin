@@ -2001,3 +2001,15 @@ button.sumchip.tl-go.on{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--warn)}
 .tbl.tl-text .sq:where(:not(.main,.banh,.off,.t0)):hover{border-style:solid;border-color:var(--warn)}
 .tbl.tl-text .sq.tl-miss{border:2px solid var(--warn);background:var(--warn-bg)}
 .tbl.tl-text.br-main .sq.hov{background:color-mix(in srgb,var(--brand) 25%,#fff)}.tbl.tl-text.br-banh .sq.hov{background:color-mix(in srgb,var(--gold) 35%,#fff)}
+
+/* thống kê nhóm · ô số chính dễ đọc: tên ô đậm màu chữ chính, nhãn đạt / chưa đạt, chữ đậm trong ô đầu không phóng to */
+.tm-one .rkpi>div>small{font-size:13px;font-weight:800;color:var(--ink)}
+.tm-one .rkpi.hero>div>small{color:#fff}
+.tm-one .rkpi>div>span{color:var(--muted);font-weight:600}
+.rkpi.hero span b{font-size:inherit;line-height:inherit}
+.tm-pill{display:inline-flex;align-items:center;gap:3px;font-style:normal;font-size:11.5px;font-weight:800;border-radius:99px;padding:0 8px;white-space:nowrap}
+.tm-pill.ok{background:#e1f4ec;color:#0f7a5a}
+.tm-pill.hi{background:#fdeadb;color:#a83f04}
+.rkpi.hero .tm-pill.ok{background:#fff;color:#0f7a5a}
+.rkpi.hero .tm-pill.hi{background:#fff;color:#a83f04}
+
