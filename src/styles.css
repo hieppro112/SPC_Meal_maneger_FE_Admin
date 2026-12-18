@@ -1636,7 +1636,9 @@ button.kp-mimg:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .pz-x:hover{background:#fff}
 .kp-mi>span:nth-child(2){flex:1;min-width:0}
 .kp-mi small{display:block;color:var(--muted);font-weight:700;font-size:.85em}
-.kp-mi b{display:block;font-size:1.9em;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kp-mi b{display:block;font-size:1.9em;font-weight:800;line-height:1.15;overflow-wrap:anywhere;text-wrap:balance}
+.kp-mi b.l{font-size:1.55em}
+.kp-mi b.xl{font-size:1.25em}
 .kp-mi em{display:block;font-style:normal;font-weight:800;font-size:4.4em;line-height:1;margin-top:.05em;color:var(--brand);font-variant-numeric:tabular-nums}
 .kp-mi em small{font-size:.22em;color:var(--muted);margin-left:4px;display:inline}
 .kp-mi.b em{color:var(--gold-ink)}
@@ -1675,7 +1677,7 @@ button.kp-mimg:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .kp-tot{font-size:1.3em;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
 .kp-dish{font-size:.68em;color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kp-day .kp-plus{font-size:.72em}
-@media (min-width:1101px) and (max-width:1500px){.kp-mimg{width:6.6em;height:6.6em}.kp-mi b{font-size:1.6em}.kp-mi em{font-size:3.6em}}
+@media (min-width:1101px) and (max-width:1500px){.kp-mimg{width:6.6em;height:6.6em}.kp-mi b{font-size:1.6em}.kp-mi b.l{font-size:1.35em}.kp-mi b.xl{font-size:1.1em}.kp-mi em{font-size:3.6em}}
 @media (max-width:1100px){.kp-pair{grid-template-columns:1fr}}
 /* màn rộng + đủ cao: lấp đúng chiều cao màn hình, 2 ô ngày giãn ra, bảng đợt ăn giãn theo, dải ngày tới nằm dưới cùng */
 @media (min-width:1101px) and (min-height:760px){

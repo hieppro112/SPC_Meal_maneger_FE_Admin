@@ -10,6 +10,8 @@ const short = (k) => { const d = fromKey(k); return `${WD[d.getDay()]} ${ddmm(d)
 const long = (k) => { const d = fromKey(k); return `${WDL[d.getDay()]} ${ddmm(d)}`; };
 const mins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 const SERVE = 60;   // phút sau giờ ăn vẫn còn người tới nhận (giống NO_SHOW_AFTER)
+/** Tên món dài thì chữ nhỏ lại 1 nấc (vẫn xuống dòng được, không cắt chữ) */
+const nameCls = (it) => ((it?.name || '').length > 22 ? 'xl' : (it?.name || '').length > 11 ? 'l' : undefined);
 const gap = (m) => (m >= 60 ? `${Math.floor(m / 60)} giờ ${String(m % 60).padStart(2, '0')}` : `${m} phút`);
 
 /**
@@ -89,8 +91,8 @@ function DayCard({ d, tag, now, picked, prev, onZoom }) {
     </div>
 
     <div className="kp-dm">
-      <div className="kp-mi">{pic(main, 'Món chính', d.main)}<span><small>Món chính</small><b title={main?.name}>{main?.name || '—'}</b><em>{d.main}<small>suất</small></em></span></div>
-      <div className="kp-mi b">{pic(banh, 'Bánh', d.banh)}<span><small>Bánh</small><b title={banh?.name}>{banh?.name || '—'}</b><em>{d.banh}<small>suất</small></em></span></div>
+      <div className="kp-mi">{pic(main, 'Món chính', d.main)}<span><small>Món chính</small><b className={nameCls(main)}>{main?.name || '—'}</b><em>{d.main}<small>suất</small></em></span></div>
+      <div className="kp-mi b">{pic(banh, 'Bánh', d.banh)}<span><small>Bánh</small><b className={nameCls(banh)}>{banh?.name || '—'}</b><em>{d.banh}<small>suất</small></em></span></div>
     </div>
 
     {isToday
