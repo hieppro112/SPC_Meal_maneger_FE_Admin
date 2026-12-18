@@ -338,7 +338,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
         <div className="ttool">
           <form className="tscan" onSubmit={(e) => { e.preventDefault(); add(code); }}>
             <Icon d={I.scan} size={18} />
-            <input ref={inp} inputMode="numeric" autoComplete="off" maxLength={10} placeholder="Quét / nhập MSNV để thêm"
+            <input ref={inp} inputMode="numeric" autoComplete="off" maxLength={10} placeholder=" Quét thêm NV"
               aria-label="Thêm nhân viên bằng MSNV" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
           </form>
           {fb && <div className={'mfb ' + fb.tone} role="status">{fb.text}</div>}
