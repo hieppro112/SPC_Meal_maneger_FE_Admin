@@ -10,8 +10,8 @@
  *  - Ngày luôn là chuỗi 'yyyy-mm-dd'
  *  - choice: 'main' (món chính) | 'banh' (bánh ngọt) | null (không đăng ký)
  */
-import { EMPLOYEES, EXTRA_CODES, ROLE_BY_GROUP, ADMIN_CODES, SHIFTS, DAYS, MENU_DAYS, MEAL_SLOTS, SHIFT_GROUPS, otOptions, otHours, mealTime, slotOf, seed, DISHES, BANH } from '../data/mockData';
-import { addDays, keyOf, today, hhmm, ddmm } from '../utils/date';
+import { EMPLOYEES, EXTRA_CODES, GA_CODES, ROLE_BY_GROUP, ADMIN_CODES, SHIFTS, DAYS, MENU_DAYS, MEAL_SLOTS, SHIFT_GROUPS, otHours, mealTime, slotOf, seed, dishOf, DISHES, BANH, BULK_CODES, isBulk, habit, rnd } from '../data/mockData';
+import { addDays, keyOf, fromKey, today, hhmm, ddmm } from '../utils/date';
 import { isManager } from '../utils/route';
 
 export class ApiError extends Error {
@@ -26,9 +26,9 @@ const LATENCY = 150; // giả lập độ trễ mạng (ms)
    Mỗi người nhớ ngày xa nhất đã tự gắn (filled[code]) → ngày đã tự gắn mà quản lý bỏ chọn sẽ KHÔNG bị gắn lại,
    chỉ ngày mới xuất hiện (qua ngày mới) hoặc người mới thêm mới được gắn.
    BE: làm phía server khi tạo lịch / thêm nhân viên vào nhóm. */
-function withDefaults(regs, filled, code) {
+function fillOne(regs, filled, code) {   // ghi thẳng vào regs, filled (bản sao do nơi gọi tạo)
   const e = EMPLOYEES[code];
-  if (!e) return { regs, filled };
+  if (!e) return;
   const s = SHIFTS[e.shift], from = filled[code] || '', mine = { ...(regs[code] || {}) };
   let last = from;
   for (let n = 1; n < DAYS; n++) {
@@ -37,22 +37,49 @@ function withDefaults(regs, filled, code) {
     if (s.works(d) && !mine[k]) mine[k] = 'main';
     last = k;
   }
-  return { regs: { ...regs, [code]: mine }, filled: { ...filled, [code]: last } };
+  regs[code] = mine;
+  filled[code] = last;
 }
-function allCodes(members) { return [...new Set(Object.keys(members).concat(...Object.values(members).map((l) => l.map((m) => m.code))))]; }
+function withDefaults(regs, filled, code) {
+  const r = { ...regs }, f = { ...filled };
+  fillOne(r, f, code);
+  return { regs: r, filled: f };
+}
+function allCodes(members) { return [...new Set(Object.keys(members).concat(...Object.values(members).map((l) => l.map((m) => m.code)), BULK_CODES))]; }
 function fillAll(state) {
-  let { regs, filled = {} } = state;
-  allCodes(state.members || {}).forEach((c) => ({ regs, filled } = withDefaults(regs, filled, c)));
+  const regs = { ...state.regs }, filled = { ...state.filled };
+  allCodes(state.members || {}).forEach((c) => fillOne(regs, filled, c));
   return { ...state, regs, filled };
 }
 function fresh() {
   const now = `${hhmm()} · ${ddmm(new Date())}`;
-  // nhóm mẫu: quản lý 2111 có 30 người, quản lý IT 2205 có 6 người
+  // nhóm mẫu: quản lý 2111 có 30 người, quản lý IT 2205 có 6 người, admin 7241 có 15 người (GA)
   const members = {
+    [ADMIN_CODES[0]]: GA_CODES.map((code) => ({ code, addedAt: now })),
     '2111': ['23004', '23111', ...EXTRA_CODES.slice(0, 28)].map((code) => ({ code, addedAt: now })),
     '2205': ['23098', ...EXTRA_CODES.slice(0, 5)].map((code) => ({ code, addedAt: now })),
   };
-  return withDishes(fillAll({ day: keyOf(today()), lastSaved: {}, ...seed(), members, filled: {} }));
+  return withDishes(fillAll({ day: keyOf(today()), lastSaved: {}, ...seed(), members, adminTeam: true, bulk: true }));
+}
+/** Dữ liệu đã lưu trên máy từ trước khi có nhóm mẫu của admin: thêm nhóm 1 LẦN nếu danh sách đang rỗng
+    (cờ adminTeam → sau này admin tự xóa hết người thì không bị thêm lại) */
+function withAdminTeam(state) {
+  if (state.adminTeam) return state;
+  const admin = ADMIN_CODES[0];
+  if (state.members?.[admin]?.length) return { ...state, adminTeam: true };
+  const s = seed(), tk = keyOf(today()), now = `${hhmm()} · ${ddmm(new Date())}`;
+  const only = (o = {}) => Object.fromEntries(GA_CODES.filter((c) => o[c]).map((c) => [c, o[c]]));
+  return fillAll({ ...state, adminTeam: true,
+    members: { ...state.members, [admin]: GA_CODES.map((code) => ({ code, addedAt: now })) },
+    regs: { ...only(s.regs), ...state.regs },
+    picked: { ...state.picked, [tk]: { ...only(s.picked[tk]), ...state.picked?.[tk] } } });
+}
+
+/** Dữ liệu đã lưu trên máy từ trước khi có nhân sự quy mô lớn: thêm đăng ký mẫu của họ 1 LẦN, giữ nguyên phần đã có */
+function withBulk(state) {
+  if (state.bulk) return state;
+  const s = seed(), only = (o) => Object.fromEntries(BULK_CODES.map((c) => [c, o[c]]));
+  return { ...state, bulk: true, regs: { ...only(s.regs), ...state.regs }, filled: { ...s.filled, ...state.filled } };
 }
 
 /* KHO MÓN: IT khai báo món (tên + ảnh) 1 lần ở db.dishes, mỗi ngày chỉ chọn món từ kho.
@@ -91,9 +118,9 @@ function load() {
       if (saved.day !== keyOf(today())) {
         const s = seed();
         const keep = Object.fromEntries(Object.keys(s.menu).filter((k) => saved.menu?.[k]).map((k) => [k, saved.menu[k]]));
-        return withDishes(fillAll({ ...saved, day: keyOf(today()), menu: { ...s.menu, ...keep }, picked: s.picked, regs: { ...s.regs, ...saved.regs } }));
+        return withDishes(withAdminTeam(fillAll({ ...saved, bulk: true, filled: { ...s.filled, ...saved.filled }, day: keyOf(today()), menu: { ...s.menu, ...keep }, picked: s.picked, regs: { ...s.regs, ...saved.regs } })));
       }
-      return withDishes(saved);
+      return withDishes(withAdminTeam(withBulk(saved)));
     }
   } catch { /* bỏ qua */ }
   return fresh();
@@ -234,6 +261,15 @@ export function saveRegistrations(manager, changes) {
 
 /* ---------------- Bếp ---------------- */
 
+/** Giờ nhận suất HÔM NAY ('HH:MM' | null): lượt quét thật ở màn bếp; nhân sự mẫu quy mô lớn thì tự "đến nhận" dần theo giờ ăn */
+function gotAt(code, date) {
+  const real = db.picked[date]?.[code];
+  if (real || !isBulk(code) || date !== keyOf(today()) || !db.regs[code]?.[date]) return real || null;
+  if (rnd(code + date + 'p') >= 0.93 + habit(code, 'got')) return null;
+  const sh = EMPLOYEES[code].shift, at = addMinStr(mealTime(sh, otHours(code, today(), sh)), 1 + Math.floor(rnd(code + date + 't') * 25));
+  return at <= hhmm() ? at : null;
+}
+
 /** Ca + OT + đợt ăn hôm nay của 1 nhân viên */
 function mealInfo(code, d) {
   const p = EMPLOYEES[code], shift = SHIFTS[p?.shift] ? p.shift : 'HC', ot = otHours(code, d, shift);
@@ -244,10 +280,10 @@ function mealInfo(code, d) {
 
 /** Danh sách suất hôm nay + trạng thái đã lấy.  BE: GET /api/kitchen/today */
 export function getKitchenToday() {
-  const d = today(), date = keyOf(d), picked = db.picked[date] || {};
+  const d = today(), date = keyOf(d);
   const items = Object.keys(db.regs).filter((c) => db.regs[c][date] && EMPLOYEES[c]).map((c) => ({
     code: c, name: EMPLOYEES[c].name, choice: db.regs[c][date],
-    ...mealInfo(c, d), pickedAt: picked[c] || null,
+    ...mealInfo(c, d), pickedAt: gotAt(c, date),
   }));
   const slots = MEAL_SLOTS.map((s) => ({ ...s, shiftName: SHIFT_GROUPS[s.group].name }));
   return delay({ date, menu: db.menu[date], slots, items });
@@ -258,7 +294,7 @@ export function pickup(code) {
   const d = today(), date = keyOf(d), choice = db.regs[code]?.[date] || null, name = EMPLOYEES[code]?.name || '';
   if (!choice) return delay({ result: 'not_registered', code, name });
   const info = mealInfo(code, d);
-  const prev = db.picked[date]?.[code];
+  const prev = gotAt(code, date);
   if (prev) return delay({ result: 'already', code, name, choice, ...info, pickedAt: prev });
   const pickedAt = hhmm();
   db = { ...db, picked: { ...db.picked, [date]: { ...(db.picked[date] || {}), [code]: pickedAt } } };
@@ -287,7 +323,7 @@ export function getKitchenPlan() {
     });
     return { date, isToday: n === 0, menu: db.menu[date] || null, main, banh, total: main + banh, working, miss, slots };
   });
-  const picked = Object.keys(db.picked[keyOf(t)] || {}).length;
+  const tk = keyOf(t), picked = codes.filter((c) => gotAt(c, tk)).length;
   return delay({ generatedAt: hhmm(), days, picked });
 }
 
@@ -374,70 +410,70 @@ export function setMenuDish(dates, opt, dishId) {
   return delay(dishCopy(d));
 }
 
-/* ---------------- Báo cáo ---------------- */
+/* ---------------- Thống kê toàn công ty (quản lý bếp / admin / IT quản lý) ---------------- */
+
+/** Quá giờ ăn bao nhiêu phút mà chưa nhận thì tính là "đăng ký mà không ăn" */
+const NO_SHOW_AFTER = 60;
+/** MẪU: người đi làm không đăng ký nhưng vẫn ăn → giờ nhận, không ăn → null. BE: lượt phát của người không có đăng ký */
+const walkIn = (code, date, time) => (rnd(code + date + 'w') < 0.4 + habit(code, 'walk') ? addMinStr(time, 5 + Math.floor(rnd(code + date + 'v') * 25)) : null);
 
 /**
- * Báo cáo suất ăn: hôm nay (đăng ký vs thực nhận) + kế hoạch 13 ngày tới.
- * Phạm vi: mọi nhân viên đang có trong danh sách của các quản lý / admin + chính các quản lý / admin.
+ * Suất ăn của TOÀN BỘ nhân viên (trừ tổ bếp — cùng phạm vi với getKitchenPlan) trong khoảng ngày from → to.
+ * from / to: số ngày so với hôm nay (âm = đã qua, 0 = hôm nay, tối đa DAYS-1). Vd. (-7, -1) · (0, 0) · (1, 13).
  * Trả về:
- *  - days[14]: { date, isToday, dish, working, main, banh, miss, byShift: { A|B|HC: { working, main, banh, miss } } }
- *  - people[]: người có suất hôm nay { code, name, shift, slot ('18:00'|'19:00'), choice, pickedAt ('HH:MM'|null) }
- * Giờ nhận suất (pickedAt) lấy từ lượt quét ở màn Bếp (pickup) trong cùng kho dữ liệu.
- * slot: OT mức thấp ('18:00') / OT mức cao ('19:00') của ca đó — gom theo 2 mức OT để báo cáo.
- * BE: GET /api/reports/meals?days=14
+ *  - noShowAfter = số phút sau giờ ăn mà chưa nhận thì chuyển từ 'wait' sang 'skip'
+ *  - days[]   = { date, isToday, isPast, dish (tên món chính), banh (tên bánh) }
+ *  - slots[]  = { key, time, shiftName, ot, timing }   các đợt ăn (MEAL_SLOTS)
+ *  - people[] = { code, name, dept, plant, shift, shiftName, meals[] }
+ *      meals[i] ứng với days[i] = { date, works, choice, slot, st, at }   slot = key của đợt ăn · at = giờ nhận 'HH:MM' | null
+ *      st: 'ate'  đăng ký + đã ăn            | 'skip' đăng ký mà KHÔNG ăn (quá giờ ăn NO_SHOW_AFTER phút chưa nhận)
+ *          'wait' hôm nay, đăng ký, chưa nhận | 'walk' KHÔNG đăng ký mà ăn
+ *          'reg'  ngày tới, đã đăng ký        | 'none' đi làm, không đăng ký | 'off' nghỉ
+ *  'walk' hiện là DỮ LIỆU MẪU (walkIn): màn bếp chưa có thao tác ghi nhận phát cho người không đăng ký.
+ * Màn hình tự cộng theo xưởng / bộ phận / ca / giờ ăn / ngày. Ngày đã qua: lịch sử mẫu (pastDay).
+ * BE: GET /api/reports/meals?from=yyyy-mm-dd&to=yyyy-mm-dd  (kiểm tra quyền xem theo người gọi; nhiều nhân viên thì nên cộng sẵn ở SQL)
  */
-export function getReport(manager) {
+export function getReport(manager, from = 0, to = 0) {
+  const now = hhmm();
+  void manager;   // BE: dùng để kiểm tra quyền xem
   const t = today(), tk = keyOf(t);
-  void manager;   // BE: dùng để kiểm tra quyền xem báo cáo
-  const codes = [...new Set([...ADMIN_CODES, ...allCodes(db.members)])].filter((c) => EMPLOYEES[c]);
-  const days = Array.from({ length: DAYS }, (_, n) => {
-    const d = addDays(t, n), date = keyOf(d);
-    const byShift = Object.fromEntries(Object.keys(SHIFTS).map((s) => [s, { working: 0, main: 0, banh: 0, miss: 0 }]));
-    codes.forEach((c) => {
-      const s = EMPLOYEES[c].shift, b = byShift[s], ch = db.regs[c]?.[date], w = SHIFTS[s].works(d);
-      if (w) b.working++;
-      if (ch) b[ch]++; else if (w) b.miss++;
-    });
-    const sum = Object.values(byShift).reduce((a, b) => ({ working: a.working + b.working, main: a.main + b.main, banh: a.banh + b.banh, miss: a.miss + b.miss }),
-      { working: 0, main: 0, banh: 0, miss: 0 });
-    return { date, isToday: n === 0, dish: db.menu[date]?.main?.name || '—', ...sum, byShift };
+  const dates = Array.from({ length: to - from + 1 }, (_, i) => addDays(t, from + i));
+  const days = dates.map((d) => { const date = keyOf(d); return { date, isToday: date === tk, isPast: date < tk, dish: db.menu[date]?.main?.name || dishOf(d).name, banh: db.menu[date]?.banh?.name || BANH.name }; });
+  const people = Object.keys(EMPLOYEES).filter((c) => EMPLOYEES[c].group !== 'Cook').map((code) => {
+    const e = EMPLOYEES[code], s = SHIFTS[e.shift];
+    return { code, name: e.name, dept: e.dept, plant: e.plant || 'Chưa rõ', shift: s.code, shiftName: s.name,
+      meals: dates.map((d, i) => {
+        const { date, isPast } = days[i], works = s.works(d);
+        const m = isPast ? pastDay(code, date, works) : { choice: db.regs[code]?.[date] || null, pickedAt: gotAt(code, date) };
+        const ot = otHours(code, d, s.code), base = { date, works, choice: m.choice, slot: s.group + ot, at: null }, time = mealTime(s.code, ot);
+        if (date > tk) return { ...base, st: m.choice ? 'reg' : works ? 'none' : 'off' };
+        if (m.choice) return m.pickedAt ? { ...base, st: 'ate', at: m.pickedAt } : { ...base, st: isPast || addMinStr(time, NO_SHOW_AFTER) <= now ? 'skip' : 'wait' };
+        const at = works ? walkIn(code, date, time) : null;
+        return at && (isPast || at <= now) ? { ...base, st: 'walk', at } : { ...base, st: works ? 'none' : 'off' };
+      }) };
   });
-  const people = [];
-  codes.forEach((c) => {
-    const choice = db.regs[c]?.[tk];
-    if (!choice) return;
-    const e = EMPLOYEES[c], ot = otHours(c, t, e.shift);
-    const slot = otOptions(e.shift).indexOf(ot) > 0 ? '19:00' : '18:00';
-    people.push({ code: c, name: e.name, shift: e.shift, slot, choice, pickedAt: db.picked[tk]?.[c] || null });
-  });
-  return delay({
-    generatedAt: `${hhmm()} · ${ddmm(new Date())}`, scope: codes.length,
-    shifts: Object.values(SHIFTS).map(({ code, name, desc }) => ({ code, name, desc })), days, people,
-  });
+  const slots = MEAL_SLOTS.map((x) => ({ key: x.group + x.ot, time: x.time, shiftName: SHIFT_GROUPS[x.group].name, ot: x.ot, timing: x.timing }));
+  return delay({ generatedAt: `${hhmm()} · ${ddmm(new Date())}`, noShowAfter: NO_SHOW_AFTER, days, slots, people });
 }
 
 /* ---------------- Quản lý: tình hình nhóm ---------------- */
 
-/** Số giả ngẫu nhiên 0..1 cố định theo chuỗi (cùng người + cùng ngày → luôn ra cùng kết quả) */
-function rnd(s) {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return ((h >>> 0) % 10000) / 10000;
-}
 /**
  * LỊCH SỬ MẪU 1 ngày đã qua của 1 người (bản demo chưa lưu lịch sử thật).
  * Mỗi người có "thói quen" riêng: tỉ lệ đăng ký và tỉ lệ đến lấy khác nhau → có người hay bỏ suất / hay quên đăng ký.
  * BE: lấy từ bảng đăng ký + bảng lượt quét nhận suất.
  */
 function pastDay(code, date, works) {
-  // đa số đều đặn; khoảng 1/5 hay quên đăng ký, 1/5 hay bỏ suất
-  const regP = rnd(code + 'qr') < 0.2 ? 0.65 + rnd(code + 'r') * 0.15 : 0.9 + rnd(code + 'r') * 0.1;
-  const gotP = rnd(code + 'qg') < 0.2 ? 0.65 + rnd(code + 'g') * 0.15 : 0.92 + rnd(code + 'g') * 0.08;
+  const sh = EMPLOYEES[code].shift;   // giờ nhận bám theo đợt ăn của ca + OT ngày đó
+  // đa số đều đặn; nhóm mẫu nhỏ: khoảng 1/5 hay quên đăng ký, 1/5 hay bỏ suất; quy mô lớn: 3% mỗi loại + tổ lệch (HABIT)
+  const few = isBulk(code) ? 0.03 : 0.2;
+  const regP = habit(code, 'reg') + (rnd(code + 'qr') < few ? 0.65 + rnd(code + 'r') * 0.15 : 0.9 + rnd(code + 'r') * 0.1);
+  const gotP = habit(code, 'got') + (fromKey(date).getDay() === 0 ? habit(code, 'sun') : 0) + (rnd(code + 'qg') < few ? 0.65 + rnd(code + 'g') * 0.15 : 0.92 + rnd(code + 'g') * 0.08);
   const reg = rnd(code + date + 'a') < (works ? regP : 0.03);
   if (!reg) return { choice: null, pickedAt: null };
   const choice = rnd(code + date + 'c') < 0.2 + rnd(code + 'b') * 0.3 ? 'banh' : 'main';
   const got = rnd(code + date + 'p') < gotP;
-  return { choice, pickedAt: got ? addMinStr('18:00', Math.floor(rnd(code + date + 't') * 70)) : null };
+  return { choice, pickedAt: got ? addMinStr(mealTime(sh, otHours(code, fromKey(date), sh)), 1 + Math.floor(rnd(code + date + 't') * 25)) : null };
 }
 const addMinStr = (t, n) => { const m = Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) + n; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 
@@ -470,7 +506,7 @@ export function getTeamStats(manager, span = 30) {
       } else if (works) { p.noReg++; day.noReg++; st = 'noreg'; }
       p.cal.push({ date, st, choice: h.choice, pickedAt: h.pickedAt });
     });
-    p.today = { isOff: !s.works(t), choice: db.regs[c]?.[tk] || null, pickedAt: db.picked[tk]?.[c] || null };
+    p.today = { isOff: !s.works(t), choice: db.regs[c]?.[tk] || null, pickedAt: gotAt(c, tk) };
     const next = { working: 0, reg: 0, miss: [] };
     for (let n = 1; n < DAYS; n++) {
       const d = addDays(t, n), k = keyOf(d), w = s.works(d), ch = db.regs[c]?.[k];

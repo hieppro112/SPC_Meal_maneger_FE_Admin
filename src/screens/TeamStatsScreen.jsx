@@ -2,18 +2,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as api from '../api';
 import { Icon, I } from '../components/Icon';
+import ScopeSwitch from '../components/ScopeSwitch';
 import { WD, ddmm, fromKey } from '../utils/date';
 
 const SPANS = [7, 14, 30];
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const fold = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
 const short = (k) => { const d = fromKey(k); return `${WD[d.getDay()]} ${ddmm(d)}`; };
-const ST_NAME = { got: 'Đã nhận', noshow: 'Đã đăng ký nhưng không nhận', noreg: 'Ngày làm việc chưa đăng ký', off: 'Ngày nghỉ', extra: 'Ngày nghỉ · có nhận suất' };
+const ST_NAME = { got: 'Đã nhận', noshow: 'Đã đăng ký nhưng không nhận', noreg: 'Ngày làm việc chưa đăng ký', off: 'Ngày nghỉ', extra: 'Đi làm ngày nghỉ · đã nhận suất' };
 const CH_NAME = { main: 'Món chính', banh: 'Bánh ngọt' };
 
 /* ---- mục tiêu & mức đánh giá ----
  * hi = true: càng cao càng tốt · hi = false: càng thấp càng tốt · lệch mục tiêu không quá 5 điểm % = "Gần đạt" */
-const TARGET = { reg: 90, got: 95, noShow: 5, noReg: 5 };
+const TARGET = { reg: 90, got: 95 };
 const lv = (v, t, hi) => (v == null ? 'na' : (hi ? v >= t : v <= t) ? 'good' : (hi ? v >= t - 5 : v <= t + 5) ? 'warn' : 'bad');
 const LV_NAME = { good: 'Đạt', warn: 'Gần đạt', bad: 'Chưa đạt' };
 
@@ -56,11 +57,11 @@ function Delta({ now, before, hi, unit }) {
 /**
  * THỐNG KÊ SUẤT ĂN NHÓM (quản lý): nhân viên trong danh sách của mình ăn suất tăng ca thế nào.
  *  - Đánh giá chung: Đạt / Gần đạt / Chưa đạt so với mục tiêu · hôm nay · 13 ngày tới
- *  - 4 chỉ số có mục tiêu, so với kỳ trước · biểu đồ theo ngày (chọn 1 chỉ số) · danh sách cần theo dõi
+ *  - 2 chỉ số có mục tiêu, so với kỳ trước · biểu đồ theo ngày (chọn 1 chỉ số) · danh sách cần theo dõi
  *  - Chi tiết theo nhân viên: bảng sắp xếp được, lịch sử từng ngày, bấm để xem ngày cụ thể
  * Chỉ xem, không sửa. Đăng ký vẫn làm ở màn "Đăng ký cho nhân viên".
  */
-export default function TeamStatsScreen({ user, slot, onBack, toast }) {
+export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) {
   const [span, setSpan] = useState(30);
   const [data, setData] = useState(null);
   const [q, setQ] = useState('');
@@ -77,8 +78,8 @@ export default function TeamStatsScreen({ user, slot, onBack, toast }) {
     <div className="ehead">
       <div className="eh-mid rp-mid">
         <div className="eh-who"><span className="eh-av" aria-hidden="true">{user.name.split(' ').slice(-1)[0][0]}<i><Icon d={I.check} size={9} w={4} /></i></span><div><b>{user.name}</b><span>MSNV {user.code} · {user.band} · {user.role === 'admin' ? 'Admin' : 'Quản lý'}</span></div></div>
-        <div className="rp-title"><b><Icon d={I.chart} size={16} w={2.6} />Thống kê suất ăn nhóm</b>
-          <span>{data ? <>{data.people.length} nhân viên · cập nhật {data.generatedAt} · <em title="Bản demo: các ngày đã qua là dữ liệu mẫu sinh tự động; hôm nay và 13 ngày tới là dữ liệu thật">dữ liệu quá khứ: mẫu</em></> : 'Đang tải…'}</span></div>
+        {onScope ? <ScopeSwitch value="teamStats" onChange={onScope} /> : <div className="rp-title"><b><Icon d={I.chart} size={16} w={2.6} />Thống kê suất ăn nhóm</b>
+          <span>{data ? <>{data.people.length} nhân viên · cập nhật {data.generatedAt} · <em title="Bản demo: các ngày đã qua là dữ liệu mẫu sinh tự động; hôm nay và 13 ngày tới là dữ liệu thật">dữ liệu quá khứ: mẫu</em></> : 'Đang tải…'}</span></div>}
         <div className="seg rp-filter" role="group" aria-label="Khoảng thời gian">
           {SPANS.map((n) => <button key={n} aria-pressed={span === n} onClick={() => setSpan(n)}>{n} ngày qua</button>)}
         </div>
@@ -100,17 +101,13 @@ export default function TeamStatsScreen({ user, slot, onBack, toast }) {
   const from = fromKey(data.days[0].date), to = fromKey(data.days[data.days.length - 1].date);
   const goList = () => { setOnly(true); setOpen(null); document.getElementById('ts-list')?.scrollIntoView({ behavior: 'smooth' }); };
 
-  const K = { reg: pct(sum.reg, sum.working), got: pct(sum.got, sum.reg), noShow: pct(sum.noShow, sum.reg), noReg: pct(sum.noReg, sum.working) };
-  const KP = pv && { reg: pct(pv.reg, pv.working), got: pct(pv.got, pv.reg), noShow: pv.noShow, noReg: pv.noReg };
+  const K = { reg: pct(sum.reg, sum.working), got: pct(sum.got, sum.reg) };
+  const KP = pv && { reg: pct(pv.reg, pv.working), got: pct(pv.got, pv.reg) };
   const kpis = [
     { k: 'reg', name: 'Tỉ lệ đăng ký', big: K.reg, unit: '%', hi: true, max: 100,
-      sub: `${sum.reg}/${sum.working} ngày làm việc đã đăng ký`, tg: `Mục tiêu ≥ ${TARGET.reg}%`, d: KP && <Delta now={K.reg} before={KP.reg} hi unit="điểm %" /> },
+      sub: `Đã đăng ký ${sum.reg}/${sum.working} ngày làm việc`, miss: sum.noReg ? `${sum.noReg} ngày chưa đăng ký · ${nNoReg} nhân viên` : '', tg: `Mục tiêu ≥ ${TARGET.reg}%`, d: KP && <Delta now={K.reg} before={KP.reg} hi unit="điểm %" /> },
     { k: 'got', name: 'Tỉ lệ nhận suất', big: K.got, unit: '%', hi: true, max: 100,
-      sub: `Đã nhận ${sum.got}/${sum.reg} suất đã đăng ký`, tg: `Mục tiêu ≥ ${TARGET.got}%`, d: KP && <Delta now={K.got} before={KP.got} hi unit="điểm %" /> },
-    { k: 'noShow', name: 'Suất không nhận', big: sum.noShow, unit: 'suất', hi: false, max: 20,
-      sub: `${K.noShow}% số suất đăng ký · ${nNoShow} nhân viên`, tg: `Mục tiêu ≤ ${TARGET.noShow}%`, d: KP && <Delta now={sum.noShow} before={KP.noShow} unit="suất" /> },
-    { k: 'noReg', name: 'Ngày làm việc chưa đăng ký', big: sum.noReg, unit: 'ngày', hi: false, max: 20,
-      sub: `${K.noReg}% số ngày làm việc · ${nNoReg} nhân viên`, tg: `Mục tiêu ≤ ${TARGET.noReg}%`, d: KP && <Delta now={sum.noReg} before={KP.noReg} unit="ngày" /> },
+      sub: `Đã nhận ${sum.got}/${sum.reg} suất đã đăng ký`, miss: sum.noShow ? `${sum.noShow} suất không nhận · ${nNoShow} nhân viên` : '', tg: `Mục tiêu ≥ ${TARGET.got}%`, d: KP && <Delta now={K.got} before={KP.got} hi unit="điểm %" /> },
   ].map((x) => ({ ...x, rate: K[x.k], lv: lv(K[x.k], TARGET[x.k], x.hi) }));
 
   const nBad = kpis.filter((x) => x.lv === 'bad').length, nWarn = kpis.filter((x) => x.lv === 'warn').length;
@@ -165,7 +162,7 @@ export default function TeamStatsScreen({ user, slot, onBack, toast }) {
       <section className={'ts-verdict lv-' + overall} aria-label="Đánh giá chung">
         <span className="ts-vic" aria-hidden="true"><Icon d={overall === 'good' ? I.check : I.alert} size={26} w={2.8} /></span>
         <div className="ts-vtx">
-          <small>Đánh giá chung · {span} ngày qua ({ddmm(from)} – {ddmm(to)}) · {P.length} nhân viên</small>
+          <small>Đánh giá chung · {span} ngày qua ({ddmm(from)} – {ddmm(to)}) · {P.length} nhân viên{onScope && <> · cập nhật {data.generatedAt} · số các ngày đã qua là dữ liệu mẫu</>}</small>
           <b>{verdict}</b>
           <p>{issues.length
             ? <>Chưa đạt mục tiêu: {issues.map((x, i) => <span key={x.k}>{i > 0 && ' · '}<strong>{x.name.toLowerCase()} {x.rate}%</strong> ({x.tg.toLowerCase()})</span>)}</>
@@ -179,13 +176,13 @@ export default function TeamStatsScreen({ user, slot, onBack, toast }) {
         </div>
       </section>
 
-      {/* 4 chỉ số */}
+      {/* 2 chỉ số: số suất không nhận / ngày chưa đăng ký là phần còn lại của 2 tỉ lệ này → ghi cùng ô, không tách ô riêng */}
       <div className="ts-kpis">
         {kpis.map((x) => <div key={x.k} className={'ts-kpi lv-' + x.lv}>
           <div className="ts-kpi-top"><small>{x.name}</small><em className="ts-lv">{LV_NAME[x.lv]}</em></div>
           <b>{x.big}<span>{x.unit}</span></b>
           <div className="ts-gauge" title={x.tg}><i style={{ width: Math.min(100, (x.rate / x.max) * 100) + '%' }} /><u style={{ left: (TARGET[x.k] / x.max) * 100 + '%' }} /></div>
-          <p>{x.sub}</p>
+          <p>{x.sub}{x.miss && <> · <strong>{x.miss}</strong></>}</p>
           <p className="tg"><span>{x.tg}</span>{x.d}</p>
         </div>)}
       </div>
