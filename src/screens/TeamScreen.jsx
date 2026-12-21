@@ -10,6 +10,7 @@ import Celebrate from '../components/Celebrate';
 import MealTimes, { otText } from '../components/MealTimes';
 import LateReg from '../components/LateReg';
 import { keep2 } from '../utils/text';
+import Loading from '../components/Loading';
 
 const OPT_NAME = { main: 'Món chính', banh: 'Bánh ngọt' };
 const NEXT = { null: 'main', main: 'banh', banh: null };
@@ -123,7 +124,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
     window.addEventListener('pointercancel', up);
   };
 
-  if (!menuDays || !team) return <div className="empty">Đang tải danh sách nhân viên…</div>;
+  if (!menuDays || !team) return <Loading kind="table" text="Đang tải danh sách nhân viên…" />;
 
   const all = sel === null;
   const closed = api.isClosed();   // đã qua giờ chốt sổ hôm nay

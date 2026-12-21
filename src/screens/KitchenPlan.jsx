@@ -4,6 +4,7 @@ import { Icon, I } from '../components/Icon';
 import FoodArt from '../components/FoodArt';
 import PhotoZoom from '../components/PhotoZoom';
 import { WD, WDL, ddmm, fromKey, hhmm } from '../utils/date';
+import Loading from '../components/Loading';
 import { nz } from '../utils/mealStats';
 
 const TIMING = { after: 'Ăn sau ca', before: 'Ăn trước ca' };
@@ -33,7 +34,7 @@ export default function KitchenPlan({ toast, onScan }) {
 
   const days = plan?.days || [];
 
-  if (!plan) return <div className="empty">Đang tải kế hoạch bếp…</div>;
+  if (!plan) return <Loading kind="stats" text="Đang tải kế hoạch bếp…" />;
   const t0 = days[0], d = days[sel];
   const week = days.slice(1, 8).reduce((a, x) => a + x.total, 0);
 

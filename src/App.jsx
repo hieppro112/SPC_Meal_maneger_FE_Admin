@@ -8,6 +8,7 @@ import TeamScreen from './screens/TeamScreen';
 import ReportScreen from './screens/ReportScreen';
 import TeamStatsScreen from './screens/TeamStatsScreen';
 import Modal from './components/Modal';
+import TopProgress from './components/TopProgress';
 import { Icon, I } from './components/Icon';
 import APPLOGO from './assets/app-logo.png';
 import { keep2 } from './utils/text';
@@ -113,6 +114,7 @@ export default function App() {
   const anim = slide ? ' ws-in ' + slide : '';
 
   return <>
+    <TopProgress />
     {inIT ? (
       /* Trang Meal Manager: hàng 1 cố định (logo | 3 tab ở giữa | nút chuyển + Thoát), hàng 2 chỉ có ở màn Nhân viên */
       <header className="topbar it">

@@ -6,6 +6,7 @@ import useScanner from '../hooks/useScanner';
 import KitchenPlan from './KitchenPlan';
 import { WDL, ddmm, hhmm, today } from '../utils/date';
 import { voiceSupported, loadVoices, speak, chime, loadVoiceCfg, saveVoiceCfg, voiceDiag } from '../utils/voice';
+import Loading from '../components/Loading';
 
 /** Hình món phóng to: hiện bao lâu (ms), và chờ bao lâu sau khi hiện mới phát tiếng */
 const POP_MS = 1000;   // tổng thời gian: ~0.17s phóng lên + ~0.7s đứng yên để nhìn + ~0.13s mờ đi
@@ -170,7 +171,7 @@ export default function KitchenScreen({ toast }) {
   };
 
   if (view === 'plan') return <KitchenPlan toast={toast} onScan={() => goView('scan')} />;
-  if (!data) return <div className="empty">Đang tải dữ liệu bếp…</div>;
+  if (!data) return <Loading kind="kitchen" text="Đang tải dữ liệu bếp…" />;
 
   const { items, menu: m } = data;
   const nowM = toMin(now);

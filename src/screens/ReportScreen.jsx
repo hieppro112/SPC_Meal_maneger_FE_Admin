@@ -16,6 +16,7 @@ import ChartBox from '../components/ChartBox';
 import { ST_NAME, ODD, byName, nz, pct, blank, addMeal, sumOf, ateRate, leftover, findOdd, facts } from '../utils/mealStats';
 import { WD, ddmm, dayLabel, fromKey } from '../utils/date';
 import { CUTOFF } from '../data/mockData';
+import Loading from '../components/Loading';
 
 /**
  * THỐNG KÊ TOÀN CÔNG TY (quản lý bếp / admin / IT quản lý · chỉ xem).
@@ -169,7 +170,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
       <button className="btn xong" onClick={onBack}><Icon d={I.left} size={18} w={3} />Về đăng ký</button>
     </div>
   );
-  if (!rep) return <>{slot && createPortal(header, slot)}<div className="empty">Đang tải số liệu…</div></>;
+  if (!rep) return <>{slot && createPortal(header, slot)}<Loading kind="stats" text="Đang tải số liệu…" /></>;
 
   /* ---- khoảng đang xem ---- */
   const per = PERIODS.find((x) => x[0] === rep.period);
