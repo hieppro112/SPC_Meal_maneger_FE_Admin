@@ -143,6 +143,12 @@ export const isClosed = (now = hhmm()) => now >= CUTOFF;
  */
 export const login = (code) => get(`/api/Employees/${enc(code)}`);
 
+/**
+ * Đăng nhập bằng mật khẩu (bảng HSE_Patrol_Account, Account = MSNV) → cùng dạng dữ liệu như login(code).
+ * Lỗi: NO_ACCOUNT (chưa có tài khoản) · WRONG_PASSWORD (kèm số lần còn thử) · LOCKED_OUT (sai 5 lần, khóa 5 phút)
+ */
+export const signIn = (code, password) => post('/api/Auth/Login', { code, password });
+
 /* ---------------- Nhân viên ---------------- */
 
 /** Lịch 14 ngày (hôm nay + 13 ngày tới) kèm món, giờ ăn, lựa chọn, late (hôm nay) → { days, lastSavedAt } */

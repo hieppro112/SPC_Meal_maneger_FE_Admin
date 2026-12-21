@@ -487,6 +487,12 @@ padding-top:calc(var(--pad) + 6px)!important;border-radius:16px;overflow:hidden;
 .msnv-go:active{transform:scale(.95)}
 .msnv-go:disabled{opacity:.35}
 .idcard.found .msnv-go,.idcard.leaving .msnv-go{display:none}
+/* bước 2 màn quét thẻ: nhập mật khẩu */
+.msnv.pass input{letter-spacing:.3em;font-family:"Be Vietnam Pro",system-ui,sans-serif}
+.msnv.pass input::placeholder{letter-spacing:0}
+.msnv.pass.bad{border-color:#d92d20;color:#d92d20;box-shadow:0 0 0 5px rgb(217 45 32/.16)}
+.hstatus .linkbtn{display:block;margin:8px auto 0;border:0;background:none;color:var(--cb);font:inherit;font-size:14px;font-weight:700;text-decoration:underline;cursor:pointer}
+.hstatus .linkbtn:disabled{opacity:.4;cursor:default}
 
 /* ===== ô vuông · nút co theo độ rộng bảng · thanh chia kéo được ===== */
 .tlay{grid-template-columns:minmax(0,1fr) 14px var(--menu-w,300px);gap:0}
