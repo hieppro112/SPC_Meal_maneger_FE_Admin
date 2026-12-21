@@ -11,6 +11,8 @@ export const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 /** Phần trăm có 1 số lẻ (để so với trung bình công ty) · cách viết: 6.3 → "6,3%", 10 → "10,0%" (luôn 1 số lẻ cho thẳng cột) */
 export const pct1 = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
 export const pctText = (v) => `${v.toFixed(1).replace('.', ',')}%`;
+/** Ô số trong bảng báo cáo: 0 → "–" cho dễ nhìn chỗ nào có số */
+export const nz = (n) => n || '–';
 
 const NUM = ['working', 'miss', 'offReg', 'main', 'banh', 'reg', 'ate', 'skip', 'wait', 'walk', 'late', 'lateAte', 'ateOn'];
 export const blank = () => ({ codes: new Set(), ...Object.fromEntries(NUM.map((k) => [k, 0])) });
@@ -105,9 +107,10 @@ export function versus(n, usual, unit) {
  */
 export const SAY = { skip: 'suất đăng ký rồi không ăn', walk: 'suất ăn mà không đăng ký', miss: 'lượt đi làm không đăng ký ăn' };
 export const unitOf = (kind) => SAY[kind].split(' ')[0];   // 'suất' | 'lượt'
+/** ref = null: không ghi mốc so sánh ở dòng 2 (màn nhóm) */
 export function sayOdd(x, day, ref = 'trung bình công ty') {
   return [`${x.n} ${SAY[x.kind]}${x.date ? ` ngày ${day(x.date)}` : ''}`,
-    `${x.n}/${x.of} ${x.unit} = ${pctText(x.rate)}, ${ref} ${pctText(x.avg)}`,
+    `${x.n}/${x.of} ${x.unit} = ${pctText(x.rate)}${ref ? `, ${ref} ${pctText(x.avg)}` : ''}`,
     x.n < ODD.min ? 'Số lần còn ít, chưa đủ để kết luận' : `So với ${ref}: ${versus(x.n, x.usual, unitOf(x.kind))[0]}`];
 }
 /** Có bất thường không; tests = số phép so trong cả bảng. Không → null */

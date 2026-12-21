@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, I } from './Icon';
 import { useDialog } from '../utils/useDialog';
-import { ODD, ODD_KINDS, blank, addMeal, pct1, pctText, timesText } from '../utils/mealStats';
+import { ODD, ODD_KINDS, blank, addMeal, nz, pct1, pctText, timesText } from '../utils/mealStats';
 import { WD, ddmm, fromKey, addDays, keyOf } from '../utils/date';
 
 /** Tên ngắn từng loại + việc nên làm (1 câu) */
@@ -165,7 +165,7 @@ export default function PersonDetail({ p, when, future, judge, refShort, refGood
             {!weeks ? <div className="empty">Đang tải…</div> : <table className="pd-tbl pd-wk">
               <thead><tr><th />{weeks.map((w) => <th key={w.from}>{ddmm(fromKey(w.from))}</th>)}</tr></thead>
               <tbody>{['skip', 'walk', 'miss'].map((k) => <tr key={k} className={isBad.has(k) ? 'bad' : ''}><th>{SHORT[k]}</th>
-                {weeks.map((w) => <td key={w.from} className={w.a[k] >= 2 ? 'hi' : w.a[k] ? '' : 'z'} title={`${w.a[k]} trong ${ODD_KINDS[k][1](w.a)} ${ODD_KINDS[k][2]}`}>{w.a[k]}</td>)}</tr>)}</tbody>
+                {weeks.map((w) => <td key={w.from} className={w.a[k] >= 2 ? 'hi' : w.a[k] ? '' : 'z'} title={`${w.a[k]} trong ${ODD_KINDS[k][1](w.a)} ${ODD_KINDS[k][2]}`}>{nz(w.a[k])}</td>)}</tr>)}</tbody>
             </table>}
           </div>
         </div>
