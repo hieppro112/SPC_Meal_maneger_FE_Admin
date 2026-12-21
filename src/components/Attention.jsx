@@ -15,7 +15,7 @@ export function topOdd(odd) {
  *  odd = kết quả findOdd · day(k) = ngày dạng ngắn · period = tên khoảng đang xem · onOpen(x) = mở trang chi tiết
  *  early = hôm nay chưa tới giờ ăn, chưa có số để xét
  *  list = (tùy chọn) danh sách đã chọn sẵn thay cho topOdd(odd) — màn nhóm: 3 người nặng nhất · none = câu khi không có gì
- *  refName = tên mốc so sánh (mặc định trung bình công ty; màn nhóm: mục tiêu tối đa)
+ *  refName = tên mốc so sánh (mặc định trung bình công ty; null = không ghi mốc, màn nhóm)
  */
 export default function Attention({ odd, list: given, none = 'Không có điểm bất thường trong phạm vi đang xem', refName, day, period, early, onOpen }) {
   const list = given || topOdd(odd);

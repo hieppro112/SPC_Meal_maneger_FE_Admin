@@ -5,6 +5,7 @@ import FoodArt from '../components/FoodArt';
 import PhotoZoom from '../components/PhotoZoom';
 import { WD, WDL, ddmm, fromKey, hhmm } from '../utils/date';
 import Loading from '../components/Loading';
+import { nz } from '../utils/mealStats';
 
 const TIMING = { after: 'Ăn sau ca', before: 'Ăn trước ca' };
 const short = (k) => { const d = fromKey(k); return `${WD[d.getDay()]} ${ddmm(d)}`; };
@@ -116,9 +117,9 @@ function DayCard({ d, tag, now, picked, prev, onZoom }) {
           return <tr key={s.time} className={(n ? '' : 'zero ') + st}>
             <td><b>{s.time}</b>{st && <small className="tag">{{ past: 'đã qua', serve: 'đang phát', next: 'sắp tới' }[st]}</small>}</td>
             <td>{s.shiftName} · OT {s.ot}h<small>{TIMING[s.timing]}</small></td>
-            <td>{s.main}</td><td>{s.banh}</td><td><b>{n}</b></td></tr>;
+            <td>{nz(s.main)}</td><td>{nz(s.banh)}</td><td><b>{nz(n)}</b></td></tr>;
         })}</tbody>
-        <tfoot><tr><td colSpan={2}>Cả ngày</td><td>{d.main}</td><td>{d.banh}</td><td><b>{d.total}</b></td></tr></tfoot>
+        <tfoot><tr><td colSpan={2}>Cả ngày</td><td>{nz(d.main)}</td><td>{nz(d.banh)}</td><td><b>{nz(d.total)}</b></td></tr></tfoot>
       </table>
     </div>
   </section>;
