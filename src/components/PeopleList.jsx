@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon, I } from './Icon';
-import { ST_NAME, byName } from '../utils/mealStats';
+import { ST_NAME, byName, nz } from '../utils/mealStats';
 
 const PAGE = 50;   // số người mỗi trang
+/** đơn vị khi cộng lại của từng tab: suất ăn hay lượt đi làm */
+const UNIT = { skip: 'suất', walk: 'suất', late: 'suất', wait: 'suất', miss: 'lượt', offReg: 'lượt' };
 const CH_NAME = { main: 'Món chính', banh: 'Bánh ngọt' };
 const fold = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
 const status = (m) => ({
@@ -29,7 +31,8 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
   useEffect(() => { if (cmd) { setTab(cmd.tab); setQ(cmd.q || ''); } }, [cmd]);
 
   const tabs = useMemo(() => [['all', 'Tất cả'], ...(future ? [] : [['skip', ST_NAME.skip], ['walk', ST_NAME.walk], ['late', ST_NAME.late], ['wait', ST_NAME.wait]]), ['miss', 'Chưa đăng ký'], ['offReg', 'Đi làm ngày nghỉ']]
-    .map(([k, n]) => [k, n, k === 'all' ? persons.length : persons.filter((p) => p.a[k] > 0).length])
+    // c = số NGƯỜI có ít nhất 1 lần · m = số SUẤT / LƯỢT cộng lại (= số trên các ô số đầu trang)
+    .map(([k, n]) => [k, n, k === 'all' ? persons.length : persons.filter((p) => p.a[k] > 0).length, k === 'all' ? 0 : persons.reduce((t, p) => t + p.a[k], 0)])
     .filter(([k, , n]) => !['wait', 'offReg', 'late'].includes(k) || n > 0), [persons, future]);
   const now = tabs.some(([k]) => k === tab) ? tab : 'all';
   const list = useMemo(() => {
@@ -48,7 +51,7 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
       <div className="ov-head">
         <h3>Nhân viên<small>{where} · {when}{onPick && ' · bấm 1 dòng để xem chi tiết'}</small></h3>
         <div className="seg" role="group" aria-label="Lọc danh sách">
-          {tabs.map(([k, n, c]) => <button key={k} aria-pressed={now === k} title={k === 'offReg' ? 'Ngày nghỉ theo ca nhưng có lịch đi làm nên đăng ký suất ăn' : k === 'late' ? LATE_TIP : undefined} onClick={() => setTab(k)}>{n}<i className="n">{c}</i></button>)}
+          {tabs.map(([k, n, c, m]) => <button key={k} aria-pressed={now === k} title={`${c} người${k !== 'all' ? ` · cộng ${m} ${UNIT[k]}` : ''}${k === 'offReg' ? ' · ngày nghỉ theo ca nhưng có lịch đi làm nên đăng ký suất ăn' : k === 'late' ? ' · ' + LATE_TIP : ''}`} onClick={() => setTab(k)}>{n}<i className="n">{c} người</i></button>)}
         </div>
         <label className={'tsearch r' + (q ? ' on' : '')}><Icon d={I.search} size={15} w={2.6} />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tên / MSNV" aria-label="Tìm nhân viên" autoComplete="off" /></label>
@@ -57,6 +60,7 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
           <span><b>{from + 1}–{Math.min(from + PAGE, list.length)}</b> / {list.length} người</span>
           <button className="btn sm" disabled={at === pages - 1} onClick={() => setPage(at + 1)}>Sau ›</button>
         </div>}
+        {now !== 'all' && (() => { const t = tabs.find(([k]) => k === now); return t && <p className="pl-sum"><b>{t[2]} người</b> · cộng <b>{t[3]} {UNIT[now]}</b> {t[1].toLowerCase()} <small>(số {UNIT[now]} = số trên ô ở đầu trang; 1 người có thể nhiều {UNIT[now]})</small></p>; })()}
         {calKeys.length > 0 && <p className="tm-calkey">Ô lịch:{calKeys.map((k) => <span key={k}><i className={'tm-c-' + k} />{CAL[k]}</span>)}</p>}
       </div>
       <div className="rtw ov-list" key={at}><table className="rtbl grid">
@@ -67,8 +71,8 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
           {list.slice(from, from + PAGE).map((p) => { const m = p.a.meal; return <tr key={p.code} className={onPick ? 'pick' : undefined} onClick={onPick ? () => onPick(p) : undefined} title={onPick ? 'Bấm để xem chi tiết' : undefined}>
             <td className="l">{onPick ? <button className="ov-pick"><b>{p.name}</b></button> : <b>{p.name}</b>}<small>{p.code}</small></td><td className="l">{p.plant}</td><td className="l">{p.dept}</td><td className="l">{p.shiftName}</td>
             {oneDay ? <><td className="l">{slotOf[m.slot].time}</td><td className="l">{CH_NAME[m.choice] || '–'}</td><td className="l">{statusOf(m)}</td></>
-              : <><td>{p.a.working}</td><td>{p.a.main}</td><td>{p.a.banh}</td>
-                {!future && <><td className={p.a.late ? 'dkbt-n' : 'z'} title={p.a.late ? `${p.a.late} suất đăng ký sau giờ chốt sổ: ${p.a.list.filter((x) => x.choice && x.late).map((x) => `${day(x.date)} lúc ${x.late}`).join(', ')}` : undefined}>{p.a.late}</td><td>{p.a.ate}</td><td className={p.a.skip ? 'w' : 'z'}>{p.a.skip}</td>{tot.wait > 0 && <td className={p.a.wait ? '' : 'z'}>{p.a.wait}</td>}<td className={p.a.walk ? 'b' : 'z'}>{p.a.walk}</td></>}<td className={p.a.miss ? '' : 'z'}>{p.a.miss}</td>{tot.offReg > 0 && <td className={p.a.offReg ? '' : 'z'}>{p.a.offReg}</td>}
+              : <><td>{nz(p.a.working)}</td><td>{nz(p.a.main)}</td><td>{nz(p.a.banh)}</td>
+                {!future && <><td className={p.a.late ? 'dkbt-n' : 'z'} title={p.a.late ? `${p.a.late} suất đăng ký sau giờ chốt sổ: ${p.a.list.filter((x) => x.choice && x.late).map((x) => `${day(x.date)} lúc ${x.late}`).join(', ')}` : undefined}>{nz(p.a.late)}</td><td>{nz(p.a.ate)}</td><td className={p.a.skip ? 'w' : 'z'}>{nz(p.a.skip)}</td>{tot.wait > 0 && <td className={p.a.wait ? '' : 'z'}>{nz(p.a.wait)}</td>}<td className={p.a.walk ? 'b' : 'z'}>{nz(p.a.walk)}</td></>}<td className={p.a.miss ? '' : 'z'}>{nz(p.a.miss)}</td>{tot.offReg > 0 && <td className={p.a.offReg ? '' : 'z'}>{nz(p.a.offReg)}</td>}
                 {showDays && <td className="l days">{p.a.list.filter((x) => (now === 'offReg' ? !x.works && x.choice : now === 'late' ? x.choice && x.late : x.st === now)).map((x) => day(x.date)).join(', ')}</td>}
                 {strip && <td className="l"><span className={'tm-cal' + (p.a.list.length > 14 ? ' sm' : '')}>{p.a.list.map((x) => <i key={x.date} className={'tm-c-' + calOf(x)} title={`${day(x.date)}: ${CAL[calOf(x)]}${x.at ? ' · ' + x.at : ''}`} />)}</span></td>}</>}
           </tr>; })}

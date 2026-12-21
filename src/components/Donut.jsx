@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { pct, pct1, pctText, versus } from '../utils/mealStats';
+import { nz, pct, pct1, pctText, versus } from '../utils/mealStats';
 
 const R = 46, W = 22, LEN = 2 * Math.PI * R, GAP = 2;   // bán kính, độ dày vòng, chu vi, khe giữa các miếng (đơn vị viewBox 120)
 /** 1 tông cam, đậm → nhạt theo thứ tự nhiều → ít (đã kiểm tra độ tách bậc); miếng thứ 6 / "Khác" = xám */
@@ -47,7 +47,7 @@ export default function Donut({ title, unit, parts, avg, sel, onPick, onAll, non
       <table className="cmp"><thead><tr><th />{avg.heads.map((h) => <th key={h}>{h}</th>)}<th>so với {ref.toLowerCase()}</th><th /></tr></thead>
         <tbody>{parts.map((p) => { const usual = (p.of * avg.n) / (avg.of || 1), [text, tone] = versus(p.n, usual, avg.per); return <tr key={p.name} className={cls(p)} {...act(p)}>
           <td title={p.name}><i className="k" style={{ background: p.color }} />{live(p) ? <button className="pie-go">{p.name}</button> : p.name}</td><td><b>{p.n}</b></td>
-          <td>{p.of}</td><td><b>{pctText(pct1(p.n, p.of))}</b></td><td title={`Nếu đúng bằng ${ref.toLowerCase()} (${pctText(pct1(avg.n, avg.of))} của ${p.of}) thì là ${Math.round(usual)} ${avg.per}`}><span className={'pie-vs ' + tone}>{text}</span></td><td className="pie-chev" aria-hidden="true">{live(p) && '›'}</td></tr>; })}</tbody>
+          <td>{nz(p.of)}</td><td><b>{pctText(pct1(p.n, p.of))}</b></td><td title={`Nếu đúng bằng ${ref.toLowerCase()} (${pctText(pct1(avg.n, avg.of))} của ${p.of}) thì là ${Math.round(usual)} ${avg.per}`}><span className={'pie-vs ' + tone}>{text}</span></td><td className="pie-chev" aria-hidden="true">{live(p) && '›'}</td></tr>; })}</tbody>
         <tfoot><tr><td>{ref}</td><td>{!avg.rateOnly && avg.n}</td><td>{!avg.rateOnly && avg.of}</td><td>{pctText(pct1(avg.n, avg.of))}</td><td /><td /></tr></tfoot></table>
     </>}
   </figure>;

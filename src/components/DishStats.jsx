@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, I } from './Icon';
-import { ODD, ST_NAME, byName, pct1, pctText, tail, versus } from '../utils/mealStats';
+import { ODD, ST_NAME, byName, nz, pct1, pctText, tail, versus } from '../utils/mealStats';
 import { useDialog } from '../utils/useDialog';
 
 const SORT = { rate: ['Bị bỏ nhiều nhất', (a, b) => b.n / b.of - a.n / a.of], reg: ['Đăng ký nhiều nhất', (a, b) => b.of - a.of] };
@@ -48,8 +48,8 @@ export default function DishStats({ tab, days, meals, avg, day, scope, onTab, on
         <div className="rtw"><table className="rtbl grid ds-tbl">
           <thead><tr><th className="l">{perDay ? 'Ngày' : 'Món'}</th><th className="l">{perDay ? 'Món chính hôm đó' : 'Ngày có món'}</th><th>Đăng ký</th><th>Suất bỏ</th><th>Tỉ lệ bỏ</th><th className="l">So với trung bình công ty</th></tr></thead>
           <tbody>{list.map((r) => { const [text, tone] = versus(r.n, r.of * mean, 'suất'); return <tr key={r.k}>
-            <td className="l"><b>{r.name}</b></td><td className="l sub">{r.sub}</td><td>{r.of}</td><td className="b">{r.n}</td><td className="b">{pctText(pct1(r.n, r.of))}</td><td className={'l ' + tone}>{text}</td></tr>; })}</tbody>
-          <tfoot><tr><td className="l" colSpan="2">Trung bình công ty <small>cả món chính và bánh</small></td><td>{avg.of}</td><td>{avg.n}</td><td>{pctText(pct1(avg.n, avg.of))}</td><td /></tr></tfoot>
+            <td className="l"><b>{r.name}</b></td><td className="l sub">{r.sub}</td><td>{nz(r.of)}</td><td className="b">{nz(r.n)}</td><td className="b">{pctText(pct1(r.n, r.of))}</td><td className={'l ' + tone}>{text}</td></tr>; })}</tbody>
+          <tfoot><tr><td className="l" colSpan="2">Trung bình công ty <small>cả món chính và bánh</small></td><td>{nz(avg.of)}</td><td>{nz(avg.n)}</td><td>{pctText(pct1(avg.n, avg.of))}</td><td /></tr></tfoot>
         </table></div>
         {once && onMore && <p className="od-note ds-note">Mỗi món mới có 1 ngày, nên có thể do ngày đó vắng chứ chưa chắc do món.<button className="btn sm" onClick={onMore}>Xem 30 ngày qua</button></p>}
       </>}
