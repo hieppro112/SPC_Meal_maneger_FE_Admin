@@ -10,6 +10,7 @@ import useScanner from '../hooks/useScanner';
 import { DISHES, BANH, CUTOFF } from '../data/mockData';
 import { dayLabel, fromKey } from '../utils/date';
 import { isMealManager } from '../utils/route';
+import Loading from '../components/Loading';
 
 const IDLE_SECONDS = 90;   // không thao tác 90 giây → tự đăng xuất
 
@@ -53,7 +54,7 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
       <p style={{ color: 'var(--bad)', fontWeight: 700 }}>{loadErr}</p>
       <button className="btn primary" onClick={onExit}><Icon d={I.out} size={18} />Quay lại quét thẻ</button>
     </div>);
-  if (!days) return <div className="empty">Đang tải lịch suất ăn…</div>;
+  if (!days) return <Loading kind="cards" text="Đang tải lịch suất ăn…" />;
 
   const t = days[0], future = days.slice(1), work = future.filter((x) => !x.isOff);
   const doneWork = work.filter((x) => x.choice).length;

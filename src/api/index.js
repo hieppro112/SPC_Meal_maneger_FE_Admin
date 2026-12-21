@@ -25,16 +25,60 @@ export class ApiError extends Error {
 
 const enc = encodeURIComponent;
 
-async function call(method, path, body) {
+/* ---------------- Trạng thái đang tải (cho thanh tiến trình + nút đang gửi) ---------------- */
+const TIMEOUT = 30000;   // quá 30 giây → báo lỗi, không chờ vô hạn
+let pending = 0, slowest = 0;
+const listeners = new Set();
+const emit = () => listeners.forEach((fn) => fn({ pending, since: slowest }));
+/** Theo dõi số yêu cầu đang chạy: fn({ pending, since }) · since = lúc yêu cầu lâu nhất bắt đầu (ms) */
+export const onActivity = (fn) => { listeners.add(fn); fn({ pending, since: slowest }); return () => listeners.delete(fn); };
+
+/* Nút vừa bấm (trong 600 ms) trước khi gửi PUT / POST / DELETE → gắn vòng quay + khóa tới khi xong */
+let lastBtn = null, lastAt = 0;
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (e) => { lastBtn = e.target.closest?.('button'); lastAt = Date.now(); }, true);
+}
+const markBusy = () => {
+  const b = Date.now() - lastAt < 600 && lastBtn?.isConnected ? lastBtn : null;
+  b?.classList.add('is-busy'); b?.setAttribute('aria-busy', 'true');
+  document.body.classList.add('api-saving');
+  return () => {
+    b?.classList.remove('is-busy'); b?.removeAttribute('aria-busy');
+    if (!pendingWrites) document.body.classList.remove('api-saving');
+  };
+};
+let pendingWrites = 0;
+
+/* ---------------- Bộ nhớ tạm GET ----------------
+   - Cùng 1 GET đang chạy → dùng chung (không gọi trùng)
+   - Một số dữ liệu ít đổi giữ lại 1 lúc → quay lại màn hiện ngay
+   - Mọi PUT / POST / DELETE → xóa hết bộ nhớ tạm (luôn thấy dữ liệu mới sau khi lưu) */
+const KEEP = [
+  [/^\/api\/Dishes/, 300000],          // kho món: 5 phút
+  [/^\/api\/Menu\b/, 120000],          // thực đơn: 2 phút
+  [/^\/api\/Reports\//, 60000],        // thống kê toàn công ty: 1 phút
+  [/\/TeamStats/, 60000],              // thống kê nhóm: 1 phút
+];
+const cache = new Map();      // path → { at, data }
+const inflight = new Map();   // path → Promise
+const keepFor = (path) => KEEP.find(([re]) => re.test(path))?.[1] || 0;
+
+async function send(method, path, body) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), TIMEOUT);
   let res;
   try {
     res = await fetch(BASE_URL + path, {
       method,
+      signal: ctl.signal,
       headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
-  } catch {
+  } catch (e) {
+    if (e?.name === 'AbortError') throw new ApiError('TIMEOUT', 'Máy chủ không phản hồi (quá 30 giây), thử lại sau');
     throw new ApiError('NETWORK', 'Không kết nối được máy chủ, thử lại sau');
+  } finally {
+    clearTimeout(timer);
   }
   const text = await res.text();
   let data = null;
@@ -45,7 +89,42 @@ async function call(method, path, body) {
   }
   return data;
 }
-const get = (path) => call('GET', path);
+
+async function call(method, path, body) {
+  const write = method !== 'GET';
+  if (write) { cache.clear(); pendingWrites++; }
+  const done = write ? markBusy() : null;
+  if (!pending) slowest = Date.now();
+  pending++; emit();
+  try {
+    try {
+      return await send(method, path, body);
+    } catch (e) {
+      // GET mất kết nối chốc lát → thử lại 1 lần sau 0,6 giây
+      if (!write && e.code === 'NETWORK') { await new Promise((r) => setTimeout(r, 600)); return await send(method, path, body); }
+      throw e;
+    }
+  } finally {
+    pending--;
+    if (write) pendingWrites--;
+    done?.();
+    emit();
+  }
+}
+function get(path) {
+  const keep = keepFor(path);
+  const hit = cache.get(path);
+  // trả bản sao: màn hình có sửa trực tiếp dữ liệu cũng không làm hỏng bản trong bộ nhớ tạm
+  if (hit && Date.now() - hit.at < keep) return Promise.resolve(structuredClone(hit.data));
+  if (!inflight.has(path)) {
+    const p = call('GET', path)
+      .then((data) => { if (keep) cache.set(path, { at: Date.now(), data: structuredClone(data) }); return data; })
+      .finally(() => inflight.delete(path));
+    inflight.set(path, p);
+    return p;
+  }
+  return inflight.get(path).then((d) => structuredClone(d));
+}
 const put = (path, body) => call('PUT', path, body);
 const post = (path, body) => call('POST', path, body);
 const del = (path) => call('DELETE', path);

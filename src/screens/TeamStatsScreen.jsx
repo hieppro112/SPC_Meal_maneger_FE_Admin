@@ -14,6 +14,7 @@ import { ST_NAME, ODD_KINDS, byName, blank, addMeal, sumOf, pct1, pctText } from
 import { NO_FILTER, TARGET, LIMIT, REF, match, teamOf, sumPeople, ofKind, rateOfKind, over, vsLimit, remindOf, weeksOf, changesOf, CHANGE_MIN, MIN_DAY, MAX_DAY, fixRange } from '../utils/teamStats';
 import { WD, ddmm, dayLabel, fromKey, today, keyOf, addDays } from '../utils/date';
 import { CUTOFF } from '../data/mockData';
+import Loading from '../components/Loading';
 
 /**
  * THỐNG KÊ NHÓM (quản lý nhân viên · chỉ xem): nhân viên trong danh sách của mình, cùng kiểu màn Thống kê toàn công ty.
@@ -164,7 +165,7 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
       <button className="btn xong" onClick={onBack}><Icon d={I.left} size={18} w={3} />Về đăng ký</button>
     </div>
   );
-  if (!rep) return <>{slot && createPortal(header, slot)}<div className="empty">Đang tải số liệu…</div></>;
+  if (!rep) return <>{slot && createPortal(header, slot)}<Loading kind="stats" text="Đang tải số liệu…" /></>;
   if (!rep.codes.length) return <>{slot && createPortal(header, slot)}<div className="empty">Chưa có nhân viên nào trong danh sách. Thêm nhân viên ở màn đăng ký trước.</div></>;
 
   /* ---- khoảng đang xem ---- */
@@ -437,7 +438,7 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
             <h3>Xu hướng 8 tuần<small>tỉ lệ từng tuần · vạch đứt = mức tối đa · nhắc có hiệu quả thì đường đi xuống</small></h3>
             <small className="ov-when r">{where}</small>
           </div>
-          {!weeks ? <div className="empty">Đang tải số liệu…</div> : !weeks.length ? <div className="empty">Không có số liệu</div>
+          {!weeks ? <Loading kind="stats" text="Đang tải số liệu…" /> : !weeks.length ? <div className="empty">Không có số liệu</div>
             : <TeamTrend weeks={weeks} kinds={['skip', 'miss']} names={{ skip: 'Đăng ký mà không ăn', miss: 'Đi làm mà chưa đăng ký' }} />}
         </div>
         <div className="rcard tm-change">

@@ -2088,3 +2088,34 @@ button.sumchip.tl-go.on{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--warn)}
 .od.ckc .rtw.ckt-tw{max-height:calc(100svh - 200px);overflow:auto;border:1px solid var(--line);border-radius:12px}
 .od.ckc .ckt-tw .rtbl tbody tr{cursor:pointer}
 .od.ckc .ckt-tw .rtbl tfoot td{position:sticky;bottom:0;background:var(--card);z-index:1}
+
+/* ===================== Đang tải / đang gửi ===================== */
+/* Thanh chạy mỏng trên cùng khi đang chờ máy chủ (components/TopProgress) */
+.topprog{position:fixed;left:0;right:0;top:0;height:3px;z-index:9999;pointer-events:none;opacity:0;transition:opacity .2s}
+.topprog.on{opacity:1}
+.topprog i{position:absolute;top:0;bottom:0;left:0;width:40%;border-radius:0 3px 3px 0;background:linear-gradient(90deg,transparent,var(--brand) 30%,#4f7df0);box-shadow:0 0 8px rgb(29 58 143/.45);animation:topprog 1.1s ease-in-out infinite}
+@keyframes topprog{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+.slowpill{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--ink);color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgb(0 0 0/.18);animation:slowin .25s ease-out}
+@keyframes slowin{from{opacity:0;transform:translate(-50%,-6px)}}
+/* vòng quay nhỏ dùng chung */
+.dotspin{flex:none;width:14px;height:14px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;opacity:.8;animation:dotspin .7s linear infinite}
+@keyframes dotspin{to{transform:rotate(360deg)}}
+/* Nút vừa bấm đang chờ lưu: vòng quay + khóa (gắn tự động trong lớp api) */
+button.is-busy{position:relative;pointer-events:none;cursor:progress}
+button.is-busy>*{opacity:.25}
+button.is-busy::after{content:"";position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;animation:dotspin .7s linear infinite}
+body.api-saving{cursor:progress}
+/* Khung chờ (components/Loading) */
+.skwrap{padding:6px 0 18px}
+.sk-cap{display:flex;align-items:center;gap:8px;color:var(--muted);font-weight:600;font-size:14px;margin:4px 0 14px}
+.sk{display:block;border-radius:8px;background:linear-gradient(90deg,#e6ebf3 0%,#f3f6fb 40%,#e6ebf3 80%);background-size:300% 100%;animation:sk 1.3s ease-in-out infinite}
+@keyframes sk{0%{background-position:100% 0}100%{background-position:0 0}}
+.sk-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.sk-card,.sk-tile{display:flex;flex-direction:column;gap:9px;padding:12px;border:1.5px solid var(--line);border-radius:14px;background:var(--card)}
+.sk-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.sk-tile.big{margin-bottom:14px}
+.sk-rows{display:flex;flex-direction:column;border:1.5px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+.sk-row{display:flex;align-items:center;gap:14px;padding:12px 14px;border-top:1px solid var(--line)}
+.sk-row:first-child{border-top:0}
+.sk-slow{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:14px;color:var(--muted);font-weight:600}
+@media(prefers-reduced-motion:reduce){.topprog i,.sk,.dotspin,button.is-busy::after{animation-duration:2.5s}}

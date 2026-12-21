@@ -5,6 +5,7 @@ import FoodArt from '../components/FoodArt';
 import { Icon, I } from '../components/Icon';
 import { WD, ddmm, fromKey } from '../utils/date';
 import { MENU_MAX } from '../data/mockData';
+import Loading from '../components/Loading';
 
 const TYPES = [['main', 'Món chính'], ['banh', 'Bánh']];
 const typeName = (t) => (t === 'banh' ? 'bánh' : 'món chính');
@@ -86,7 +87,7 @@ export default function AdminScreen({ toast, ask }) {
     } catch (e) { toast(e.message, 'bad'); }
   };
 
-  if (!menu || !dishes) return <div className="empty">Đang tải thực đơn…</div>;
+  if (!menu || !dishes) return <Loading kind="table" text="Đang tải thực đơn…" />;
 
   const use = {};
   menu.forEach((r) => ['main', 'banh'].forEach((o) => { const id = r[o]?.dishId; if (id) use[id] = (use[id] || 0) + 1; }));
