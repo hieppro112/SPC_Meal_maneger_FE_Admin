@@ -6,6 +6,8 @@ import { Icon, I } from '../components/Icon';
 import { WD, ddmm, fromKey } from '../utils/date';
 import { MENU_MAX } from '../data/mockData';
 import Loading from '../components/Loading';
+import MenuImport from '../components/MenuImport';
+import { downloadTemplate } from '../utils/menuExcel';
 
 const TYPES = [['main', 'Món chính'], ['banh', 'Bánh']];
 const typeName = (t) => (t === 'banh' ? 'bánh' : 'món chính');
@@ -41,6 +43,7 @@ export default function AdminScreen({ toast, ask }) {
   const [order, setOrder] = useState([]);         // món đã bấm trong bảng chọn (nhiều ngày) theo thứ tự
   const [sel, setSel] = useState([]);             // ngày đã đánh dấu để chọn món hàng loạt
   const [adding, setAdding] = useState({ name: '', img: null });
+  const [importFile, setImportFile] = useState(null);   // file Excel đang nhập → mở bảng xem trước
   const last = useRef(null);                      // ô đánh dấu gần nhất (Shift + bấm = cả dãy)
 
   const load = () => Promise.all([api.getMenu(), api.getDishes()])
@@ -127,6 +130,16 @@ export default function AdminScreen({ toast, ask }) {
     <div className="mhead">
       <h1>Thực đơn</h1>
       <span className="note">Khai báo món ở kho → chọn món cho từng ngày, lên trước được tối đa {MENU_MAX} ngày</span>
+      {/* Nhập nhanh từ Excel: ngày + tên món + ảnh → xem trước → lưu 1 lần */}
+      <div className="mhead-acts">
+        <button className="btn sm" onClick={() => downloadTemplate().catch((e) => toast(e.message, 'bad'))} title="Tải file Excel mẫu (Ngày | Món chính | Bánh ngọt | Hình ảnh)">
+          <Icon d={I.menu} size={15} />File mẫu</button>
+        <label className="btn sm primary mi-pick" title="Chọn file Excel thực đơn (.xlsx) có ngày, tên món và ảnh">
+          <Icon d={I.image} size={15} />Nhập từ Excel
+          <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) setImportFile(f); }} />
+        </label>
+      </div>
       {api.IS_DEMO && <button className="btn sm danger" onClick={reset}><Icon d={I.reset} size={15} />Đặt lại dữ liệu demo</button>}
     </div>
 
@@ -245,5 +258,12 @@ export default function AdminScreen({ toast, ask }) {
         <p className="note" style={{ margin: '10px 2px 0' }}>Chưa có món cần chọn? Thêm món ở mục <b>1. Kho món</b> trước.</p>
       </div>
     </div>, document.body)}
+
+    {importFile && createPortal(<MenuImport file={importFile} menu={menu} dishes={dishes} toast={toast}
+      onClose={() => setImportFile(null)}
+      onDone={(r) => {
+        setImportFile(null); setSel([]); load();
+        toast(`Đã nhập ${r.days} ngày${r.created ? ` · ${r.created} món mới vào kho` : ''}${r.imgFilled ? ` · bổ sung ảnh ${r.imgFilled} món` : ''}${r.kept ? ` · giữ ${r.kept} món cũ` : ''}`);
+      }} />, document.body)}
   </>;
 }

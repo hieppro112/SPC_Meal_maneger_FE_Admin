@@ -210,6 +210,12 @@ export function saveDish(dish) {
 export const deleteDish = (id) => del(`/api/Dishes/${id}`);
 
 /**
+ * Nhập thực đơn từ Excel 1 lần: items [{ date, main: { name, img }, banh: { name, img } | null }], overwrite
+ * → { days, set, kept, skipped, created, imgFilled }
+ */
+export const importMenu = (items, overwrite) => post('/api/Menu/Import', { items, overwrite });
+
+/**
  * Chọn món trong kho cho 1 hoặc nhiều ngày. dishId là mảng nhiều món → xếp xoay vòng theo ngày.
  * Trả về số ngày đã đổi.
  */
