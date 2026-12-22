@@ -58,15 +58,16 @@ export function vsLimit(kind, a) {
 
 /** Tự chọn từ ngày → đến ngày: trong 90 ngày qua đến 13 ngày tới (DAYS - 1) — số ngày so với hôm nay */
 export const MIN_DAY = -90, MAX_DAY = 13;
+/** Khung mặc định của 2 màn thống kê: 14 ngày = 6 ngày trước · hôm nay · 7 ngày sau (số ngày so với hôm nay) */
+export const WIN = [-6, 7];
 /**
  * Sửa khoảng tự chọn cho hợp lệ (a, b = số ngày so với hôm nay · moved = 'from' | 'to', ô vừa đổi) → [a, b]:
- * trong [MIN_DAY, MAX_DAY], từ ≤ đến, và không trộn ngày đã qua / hôm nay với ngày tới
- * (2 loại số khác nhau: đã ăn hay bỏ vs mới đăng ký) → kéo ô còn lại về cho khớp
+ * trong [MIN_DAY, MAX_DAY], từ ≤ đến → kéo ô còn lại về cho khớp.
+ * Được trộn ngày đã qua với ngày tới: biểu đồ theo ngày tự chọn đúng thành phần cho từng cột (ngày tới = số đăng ký).
  */
 export function fixRange(a, b, moved) {
   a = Math.min(MAX_DAY, Math.max(MIN_DAY, a)); b = Math.min(MAX_DAY, Math.max(MIN_DAY, b));
   if (a > b) { if (moved === 'from') b = a; else a = b; }
-  if (a <= 0 && b >= 1) { if (moved === 'from') b = a < 0 ? -1 : 0; else a = 1; }
   return [a, b];
 }
 
