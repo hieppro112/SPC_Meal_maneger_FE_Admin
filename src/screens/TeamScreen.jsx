@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as api from '../api';
 import FoodArt from '../components/FoodArt';
@@ -7,7 +7,8 @@ import { BANH, CUTOFF } from '../data/mockData';
 import { WD, ddmm, dayLabel, fromKey, hhmm } from '../utils/date';
 import useScanner from '../hooks/useScanner';
 import Celebrate from '../components/Celebrate';
-import MealTimes, { otText } from '../components/MealTimes';
+import { otText } from '../components/MealTimes';
+import TeamHelp from '../components/TeamHelp';
 import LateReg from '../components/LateReg';
 import { keep2 } from '../utils/text';
 import Loading from '../components/Loading';
@@ -64,6 +65,8 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
   const [shake, setShake] = useState(null);          // ô/tiêu đề bị khóa vừa bấm → rung
   const shakeT = useRef(null);
   const [lateOpen, setLateOpen] = useState(false);  // hộp đăng ký bất thường hôm nay (sau giờ chốt sổ)
+  const [help, setHelp] = useState(false);              // đang mở hộp hướng dẫn (nút ?)
+  const closeHelp = useCallback(() => setHelp(false), []);
   const [onlyMiss, setOnlyMiss] = useState(false);   // bấm "suất còn trống" → chỉ hiện người còn ngày làm chưa chọn, tô ô trống
   const [hist, setHist] = useState([]);              // lịch sử thao tác để hoàn tác: [{ inv:[{code,i,choice}], label }]
   const undoRef = useRef(null);
@@ -396,6 +399,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
         {noShow7 > 0 && <span className="ts-badge" aria-label={`${noShow7} suất không nhận trong 7 ngày qua`}><b>{noShow7}</b>suất không nhận</span>}</button>}
       {/* IT / admin từ Band 5 trở lên: chuyển sang trang Meal Manager (Nhân viên / Bếp / Thực đơn) */}
       {onSwitch && <button className="btn ws-go" onClick={onSwitch} title="Sang trang quản lý bếp và thực đơn"><Icon d={I.pot} size={18} w={2.6} />Bếp & Thực đơn<Icon d={I.right} size={16} w={3} /></button>}
+      <button className="btn sm tb-help" onClick={() => setHelp(true)} title="Hướng dẫn: ý nghĩa các ô, cách bấm, giờ ăn theo ca" aria-label="Hướng dẫn">?</button>
       {/* thoát về màn đăng nhập: mỗi lần bấm ô đã lưu ngay; đang đăng ký dở (chưa bấm Xong) thì hỏi lại */}
       <button className="btn sm tb-exit" onClick={exit} title="Về màn đăng nhập (đăng xuất) · các lựa chọn đã được lưu" aria-label="Thoát"><Icon d={I.out} size={16} /><span>Thoát</span></button>
       {/* chỉ hiện nút Xong khi có ô vừa đổi chưa xác nhận */}
@@ -462,7 +466,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
                   <b>{WD[d.getDay()]} {d.getDate()}</b>
                   <span className="dimg"><FoodArt item={x.menu.main} />{i === 0 && closed && <i className="lk"><Icon d={I.lock} size={22} w={2.6} /></i>}{live(i) && s.miss > 0 && <i className="miss">{s.miss}</i>}</span>
                   <span className="dname">{keep2(x.menu.main.name)}</span>
-                  <span className="dcnt"><i className="dm">{s.main}</i><i className="db">{s.banh}</i></span>
+                  <span className="dcnt"><i className={'dm' + (s.main ? '' : ' z')} title={`${s.main} món chính`}>{s.main}</i><i className={'db' + (s.banh ? '' : ' z')} title={`${s.banh} bánh`}>{s.banh}</i></span>
                 </button>;
               })}</div>
               <div className="allbar">
@@ -511,22 +515,13 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
                   </div>);
               })}
           </div>
-          <div className="tfoot">
-            <span><i className="sq main tl-k">✓ Chính</i>Đã đăng ký món chính (tên món ở tiêu đề ngày)</span><span><i className="sq banh tl-k">✓ Bánh</i>Đã đăng ký bánh ngọt</span>
-            <span><i className="sq main tl-k tl-pend">Chính<i className="tl-pdot" /></i>Vừa đổi · chưa bấm Xong</span>
-            <span><i className="sq tl-k tl-k-empty">Chưa ĐK</i>Đi làm · chưa đăng ký</span><span><i className="sq off" />Nghỉ</span>
-            <span><i className="sq tl-k tl-lock"><Icon d={I.lock} size={11} w={3} /></i>Đã chốt sổ (sau {CUTOFF}): không đổi / hủy được</span>
-            <span title={`Hôm nay chốt sổ lúc ${CUTOFF}. Sau giờ đó vẫn đăng ký được cho người chưa có suất nhưng chỉ Bánh ngọt`}><i className="sq banh tl-k tl-k-bt">✓ Bánh<em className="tl-bt">Bất thường</em></i>Đã đăng ký bất thường (sau {CUTOFF}, chỉ Bánh)</span>
-            <span><i className="sq tl-k tl-k-add">+ ĐK bất thường</i>Hôm nay chưa có suất · bấm để đăng ký bất thường</span>
-            <span className="hint">Bấm ô = đổi món: trống → Chính → Bánh → trống (đổi / hủy suất đã đăng ký sẽ hỏi lại) · Chọn nhiều: kéo qua nhiều ô</span>
-            {/* giờ ăn theo ca + OT (giờ của từng người từng ngày: rê chuột vào ô) */}
-            <MealTimes />
-          </div>
+          {/* chú thích ô, cách bấm, giờ ăn: nằm trong nút ? trên đầu trang (TeamHelp) */}
         </div>
       </section>
 
     </div>
 
+    {help && <TeamHelp onClose={closeHelp} />}
     {lateOpen && <LateReg people={sortTeam(lateFree)} onOk={lateMany} onClose={() => setLateOpen(false)} />}
 
     {done && (() => {
