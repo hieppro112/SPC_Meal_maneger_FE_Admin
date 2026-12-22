@@ -14,17 +14,19 @@ export const pctText = (v) => `${v.toFixed(1).replace('.', ',')}%`;
 /** Ô số trong bảng báo cáo: 0 → "–" cho dễ nhìn chỗ nào có số */
 export const nz = (n) => n || '–';
 
-const NUM = ['working', 'miss', 'offReg', 'main', 'banh', 'reg', 'ate', 'skip', 'wait', 'walk', 'late', 'lateAte', 'ateOn'];
+const NUM = ['working', 'miss', 'offReg', 'main', 'banh', 'reg', 'ate', 'skip', 'wait', 'walk', 'late', 'lateAte', 'ateOn', 'ateM', 'ateB', 'skipM', 'skipB'];
 export const blank = () => ({ codes: new Set(), ...Object.fromEntries(NUM.map((k) => [k, 0])) });
 /** reg = số suất đăng ký = ate + skip + wait (ngày tới: chỉ có main / banh) · miss = đi làm mà không đăng ký (gồm cả walk)
     working = lượt làm THEO CA · offReg = đi làm ngày nghỉ (ngày nghỉ theo ca nhưng có lịch đi làm nên đăng ký) → luôn đúng: working - miss + offReg = reg
-    late = đăng ký bất thường (sau giờ chốt sổ, nằm trong reg / banh) · cột chồng tách "đã ăn" = ateOn (đăng ký đúng hạn) + lateAte (đăng ký bất thường) */
+    late = đăng ký bất thường (sau giờ chốt sổ, nằm trong reg / banh) · cột chồng tách "đã ăn" = ateOn (đăng ký đúng hạn) + lateAte (đăng ký bất thường)
+    ateM / ateB, skipM / skipB = đã ăn / không ăn tách theo loại suất Món chính / Bánh (flow bước 15: báo cáo theo loại suất) */
 export const addMeal = (a, p, m) => {
   a.codes.add(p.code);
   if (m.works) a.working++;
   if (m.choice) { a[m.choice]++; a.reg++; if (!m.works) a.offReg++; if (m.late) a.late++; } else if (m.works) a.miss++;
   if (m.st in a) a[m.st] += m.st === 'reg' ? 0 : 1;
   if (m.st === 'ate') a[m.choice && m.late ? 'lateAte' : 'ateOn']++;
+  if (m.st === 'ate' || m.st === 'skip') a[m.st + (m.choice === 'banh' ? 'B' : 'M')]++;
   return a;
 };
 export const sumOf = (rows) => rows.reduce((t, r) => { NUM.forEach((k) => { t[k] += r[k]; }); return t; }, blank());
@@ -45,6 +47,51 @@ export function leftover(meals) {
     if (m.st === 'skip') { if (m.choice === 'banh') banh++; else main++; } else if (m.st === 'walk') banh--;
   });
   return { main, banh: Math.max(0, banh), short: Math.max(0, -banh), over: main + Math.max(0, banh) };
+}
+
+/* ---------- flow bước 10–11 (dự phòng) + bước 16 (phân loại chênh lệch) ---------- */
+/** Flow bước 10–11: "dự phòng 5% tổng thể trong tháng thử nghiệm" — đổi ở đây khi EM chốt mức khác */
+export const BUFFER = 0.05;
+/**
+ * Giả định bếp nấu = số đăng ký + dự phòng (mỗi ngày, mỗi loại, làm tròn lên) — CHƯA có số bếp thực nấu, khi BE có thì thay.
+ * Chỉ tính suất đã qua giờ (đã ăn / không ăn / không ĐK mà ăn); suất hôm nay còn chờ nhận chưa tính.
+ *  - Món chính: người không ĐK chỉ được phát bánh/sữa (bước 13) → dự phòng món chính không ai dùng; dư = không ăn + dự phòng
+ *  - Bánh: để được sang hôm sau → cộng dồn theo ngày: kho = còn lại hôm trước + dự phòng + bánh đăng ký mà không ăn;
+ *    người không ĐK mà ăn lấy từ kho; không đủ = thiếu suất (ngày đó)
+ * Trả về { days, main: { reg, spare, skip, left }, banh: { reg, spare, skip, walk, short, shortDays, left }, need }
+ *  need = mức dự phòng nhỏ nhất (%) để không ngày nào thiếu bánh (tối đa 50; null = không đủ số liệu)
+ */
+export function flowGaps(meals, extra = BUFFER) {
+  const byDay = new Map();
+  meals.forEach((m) => {
+    if (m.st !== 'ate' && m.st !== 'skip' && m.st !== 'walk') return;
+    let d = byDay.get(m.date);
+    if (!d) byDay.set(m.date, (d = { regM: 0, regB: 0, skipM: 0, skipB: 0, walk: 0 }));
+    if (m.st === 'walk') { d.walk++; return; }
+    const b = m.choice === 'banh';
+    d[b ? 'regB' : 'regM']++;
+    if (m.st === 'skip') d[b ? 'skipB' : 'skipM']++;
+  });
+  const days = [...byDay.entries()].sort(([x], [y]) => (x < y ? -1 : 1)).map(([, d]) => d);
+  const run = (x) => {   // chạy thử kho bánh với mức dự phòng x
+    let stock = 0, short = 0, shortDays = 0, spare = 0;
+    days.forEach((d) => {
+      const s = Math.ceil(d.regB * x);
+      spare += s; stock += s + d.skipB;
+      if (d.walk > stock) { short += d.walk - stock; shortDays++; stock = 0; } else stock -= d.walk;
+    });
+    return { short, shortDays, spare, left: stock };
+  };
+  const main = { reg: 0, spare: 0, skip: 0 }, banh = { reg: 0, skip: 0, walk: 0 };
+  days.forEach((d) => {
+    main.reg += d.regM; main.spare += Math.ceil(d.regM * extra); main.skip += d.skipM;
+    banh.reg += d.regB; banh.skip += d.skipB; banh.walk += d.walk;
+  });
+  main.left = main.skip + main.spare;
+  Object.assign(banh, run(extra));
+  let need = null;
+  if (banh.reg) for (let p = 0; p <= 50; p++) if (!run(p / 100).short) { need = p; break; }
+  return { days: days.length, main, banh, need };
 }
 
 /* ---------- điểm bất thường ---------- */
