@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon, I } from './Icon';
 import { ST_NAME, byName, nz } from '../utils/mealStats';
+import SortIcon from './SortIcon';
 import { downloadCsv } from '../utils/csv';
 
 const PAGE = 50;   // số người mỗi trang
@@ -68,7 +69,7 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
     return <th className={fc(k, className + ' pl-sh' + (on ? ' on' : ''))} aria-sort={on ? (sortBy.dir < 0 ? 'descending' : 'ascending') : undefined}>
       <button className="tt-sort" onClick={() => setSortBy(!on ? { k, dir: -1 } : sortBy.dir < 0 ? { k, dir: 1 } : null)}
         title={`${title ? title + ' · ' : ''}Bấm để xếp ${!on ? 'lớn → nhỏ' : sortBy.dir < 0 ? 'nhỏ → lớn' : 'về thứ tự mặc định'}`}>
-        <span>{children}</span><i aria-hidden="true">{on ? (sortBy.dir < 0 ? '▼' : '▲') : '↕'}</i></button></th>;
+        <span>{children}</span><SortIcon dir={on ? sortBy.dir : 0} /></button></th>;
   };
   /* tiêu đề cột chữ có ô lọc: chọn 1 giá trị để chỉ xem dòng đó */
   const Fh = ({ k, name }) => <th className={'l pl-fh' + (flt[k] ? ' on' : '')}>
@@ -85,7 +86,7 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
     const scope = [where, flt.plant, flt.section, flt.dept, flt.shift].filter(Boolean).join(' · ');
     downloadCsv(`Nhân viên ${tabName} ${when}`, [
       [`Nhân viên · ${tabName} · ${scope} · ${when}`], [],
-      ['MSNV', 'Họ tên', 'Xưởng', 'Section', 'Tổ (Group)', 'Ca', ...(oneDay ? ['Giờ ăn', 'Món', 'Trạng thái'] : nums.map(([, n]) => n))],
+      ['MSNV', 'Họ tên', 'Xưởng', 'Bộ phận', 'Tổ', 'Ca', ...(oneDay ? ['Giờ ăn', 'Món', 'Trạng thái'] : nums.map(([, n]) => n))],
       ...list.map((p) => [p.code, p.name, p.plant, p.section || '', p.dept, p.shiftName,
         ...(oneDay ? [slotOf[p.a.meal.slot]?.time || '', CH_NAME[p.a.meal.choice] || '', statusText(p.a.meal)] : nums.map(([k]) => p.a[k]))]),
     ]);
@@ -114,7 +115,7 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
         {calKeys.length > 0 && <p className="tm-calkey">Ô lịch:{calKeys.map((k) => <span key={k}><i className={'tm-c-' + k} />{CAL[k]}</span>)}</p>}
       </div>
       <div className="rtw ov-list" key={at}><table className="rtbl grid">
-        <thead><tr><th className="l">Nhân viên</th><Fh k="plant" name="Xưởng" /><Fh k="section" name="Section" /><Fh k="dept" name="Tổ" /><Fh k="shift" name="Ca" />
+        <thead><tr><th className="l">Nhân viên</th><Fh k="plant" name="Xưởng" /><Fh k="section" name="Bộ phận" /><Fh k="dept" name="Tổ" /><Fh k="shift" name="Ca" />
           {oneDay ? <><th className="l">Giờ ăn</th><th className="l">Món</th><th className="l">Trạng thái</th></>
             : <><Sh k="working">Làm theo ca</Sh><Sh k="main">Chính</Sh><Sh k="banh">Bánh</Sh>{!future && <><Sh k="late" className="dkbt-h" title={LATE_TIP}>ĐK bất thường</Sh><Sh k="ate">Đã ăn</Sh><Sh k="skip">ĐK không ăn</Sh>{tot.wait > 0 && <Sh k="wait">Hôm nay chưa nhận</Sh>}<Sh k="walk">Không ĐK mà ăn</Sh></>}<Sh k="miss">Chưa ĐK</Sh>{tot.offReg > 0 && <Sh k="offReg">Làm ngày nghỉ</Sh>}{showDays && <th className="l">Những ngày đó</th>}{strip && <th className="l">Từng ngày</th>}</>}</tr></thead>
         <tbody>

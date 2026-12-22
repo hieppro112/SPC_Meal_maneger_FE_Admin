@@ -49,51 +49,6 @@ export function leftover(meals) {
   return { main, banh: Math.max(0, banh), short: Math.max(0, -banh), over: main + Math.max(0, banh) };
 }
 
-/* ---------- flow bước 10–11 (dự phòng) + bước 16 (phân loại chênh lệch) ---------- */
-/** Flow bước 10–11: "dự phòng 5% tổng thể trong tháng thử nghiệm" — đổi ở đây khi EM chốt mức khác */
-export const BUFFER = 0.05;
-/**
- * Giả định bếp nấu = số đăng ký + dự phòng (mỗi ngày, mỗi loại, làm tròn lên) — CHƯA có số bếp thực nấu, khi BE có thì thay.
- * Chỉ tính suất đã qua giờ (đã ăn / không ăn / không ĐK mà ăn); suất hôm nay còn chờ nhận chưa tính.
- *  - Món chính: người không ĐK chỉ được phát bánh/sữa (bước 13) → dự phòng món chính không ai dùng; dư = không ăn + dự phòng
- *  - Bánh: để được sang hôm sau → cộng dồn theo ngày: kho = còn lại hôm trước + dự phòng + bánh đăng ký mà không ăn;
- *    người không ĐK mà ăn lấy từ kho; không đủ = thiếu suất (ngày đó)
- * Trả về { days, main: { reg, spare, skip, left }, banh: { reg, spare, skip, walk, short, shortDays, left }, need }
- *  need = mức dự phòng nhỏ nhất (%) để không ngày nào thiếu bánh (tối đa 50; null = không đủ số liệu)
- */
-export function flowGaps(meals, extra = BUFFER) {
-  const byDay = new Map();
-  meals.forEach((m) => {
-    if (m.st !== 'ate' && m.st !== 'skip' && m.st !== 'walk') return;
-    let d = byDay.get(m.date);
-    if (!d) byDay.set(m.date, (d = { regM: 0, regB: 0, skipM: 0, skipB: 0, walk: 0 }));
-    if (m.st === 'walk') { d.walk++; return; }
-    const b = m.choice === 'banh';
-    d[b ? 'regB' : 'regM']++;
-    if (m.st === 'skip') d[b ? 'skipB' : 'skipM']++;
-  });
-  const days = [...byDay.entries()].sort(([x], [y]) => (x < y ? -1 : 1)).map(([, d]) => d);
-  const run = (x) => {   // chạy thử kho bánh với mức dự phòng x
-    let stock = 0, short = 0, shortDays = 0, spare = 0;
-    days.forEach((d) => {
-      const s = Math.ceil(d.regB * x);
-      spare += s; stock += s + d.skipB;
-      if (d.walk > stock) { short += d.walk - stock; shortDays++; stock = 0; } else stock -= d.walk;
-    });
-    return { short, shortDays, spare, left: stock };
-  };
-  const main = { reg: 0, spare: 0, skip: 0 }, banh = { reg: 0, skip: 0, walk: 0 };
-  days.forEach((d) => {
-    main.reg += d.regM; main.spare += Math.ceil(d.regM * extra); main.skip += d.skipM;
-    banh.reg += d.regB; banh.skip += d.skipB; banh.walk += d.walk;
-  });
-  main.left = main.skip + main.spare;
-  Object.assign(banh, run(extra));
-  let need = null;
-  if (banh.reg) for (let p = 0; p <= 50; p++) if (!run(p / 100).short) { need = p; break; }
-  return { days: days.length, main, banh, need };
-}
-
 /* ---------- điểm bất thường ---------- */
 /**
  * Ngưỡng — chỉnh ở đây, phần giải thích trên màn hình đọc theo các số này.

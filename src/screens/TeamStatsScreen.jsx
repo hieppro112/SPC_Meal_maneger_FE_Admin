@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import * as api from '../api';
 import { Icon, I } from '../components/Icon';
+import { Kpi, MainBanh } from '../components/Kpi';
 import ScopeSwitch from '../components/ScopeSwitch';
 import Bars from '../components/Bars';
 import SkipWhen from '../components/SkipWhen';
@@ -9,11 +10,10 @@ import WhenPeak from '../components/WhenPeak';
 import TeamTrend from '../components/TeamTrend';
 import PersonDetail from '../components/PersonDetail';
 import PeopleList from '../components/PeopleList';
-import FlowGaps from '../components/FlowGaps';
 
 const CELL_TAB = ['miss', 'offReg', 'late', 'skip', 'wait', 'walk'];   // ô số có tab riêng ở bảng nhân viên
 const CELL_SORT = ['working', 'main', 'banh', 'ate'];                    // ô số không có tab riêng → tab Tất cả, xếp theo cột này
-import { ST_NAME, byName, nz, blank, addMeal, sumOf, pct1, pctText, flowGaps } from '../utils/mealStats';
+import { ST_NAME, byName, nz, blank, addMeal, sumOf, pct1, pctText } from '../utils/mealStats';
 import { NO_FILTER, TARGET, match, teamOf, sumPeople, ofKind, rateOfKind, over, vsLimit, remindOf, weeksOf, MIN_DAY, MAX_DAY, fixRange } from '../utils/teamStats';
 import { WD, ddmm, dayLabel, fromKey, today, keyOf, addDays } from '../utils/date';
 import { CUTOFF } from '../data/mockData';
@@ -335,41 +335,38 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
 
       {/* 3. số chính · mỗi ô 4 tầng: tên → số → 1 dòng chi tiết → trạng thái + so với kỳ trước (câu giải thích dài nằm ở title) */}
       <div className={'rkpis tm-kps ' + (future ? 'n3' : 'tm-k5')}>
-        <div className="rkpi tm-kp hero" title={`Số suất nhân viên trong nhóm đã đăng ký${!future ? ` · đăng ký bất thường = đăng ký sau giờ chốt sổ ${CUTOFF}, chỉ Bánh ngọt` : ''}`}>
-          <small className="tm-kt">Suất đã đăng ký{oneDay ? '' : ` · ${rep.days.length} ngày`}</small>
-          <b className="tm-kn">{tot.reg}</b>
-          <span className="tm-kc"><i className="k main" />Chính {tot.main}<i className="k banh" />Bánh {tot.banh}{!future && tot.late > 0 && <><i className="k late" />ĐK bất thường {tot.late}</>}</span></div>
+        <Kpi cls="ck-reg" ic={I.menu} t={`Đã đăng ký${oneDay ? '' : ` · ${rep.days.length} ngày`}`} n={<MainBanh main={tot.main} banh={tot.banh} late={future ? null : tot.late} />}
+          title={`Số suất nhân viên trong nhóm đã đăng ký${!future ? ` · đăng ký bất thường = đăng ký sau giờ chốt sổ ${CUTOFF}, chỉ Bánh ngọt` : ''}`}
+          foot={future ? 'Số đăng ký còn thay đổi' : <span className="ck-note">ĐK bất thường đã tính trong số Bánh</span>} />
         {future ? <>
           <button className={'rkpi tm-kp' + (tot.miss ? ' warn' : '')} onClick={() => openList('miss')} title="Đi làm theo ca mà chưa đăng ký suất ăn · bấm để xem tên">
-            <small className="tm-kt">{ST_NAME.miss}</small>
+            <small className="tm-kt"><Icon d={I.alert} size={16} />{ST_NAME.miss}</small>
             <b className="tm-kn">{tot.miss}</b>
             <span className="tm-kc">{tot.miss ? `${rows.filter((p) => p.a.miss).length} người · ${pctText(rateOfKind('miss', tot))} lượt đi làm` : 'Mọi người đi làm đã đăng ký'}</span></button>
           {showNext ? <button className={'rkpi tm-kp' + (next.miss ? ' warn' : '')} onClick={() => pickPeriod('n13')} title="Bấm để xem 13 ngày tới">
-            <small className="tm-kt">Chưa đăng ký · 13 ngày tới</small>
+            <small className="tm-kt"><Icon d={I.alert} size={16} />Chưa đăng ký · 13 ngày tới</small>
             <b className="tm-kn">{next.miss}</b>
             <span className="tm-kc">{next.miss ? `${nNext} người · ${next.working} lượt đi làm` : `Đủ cả ${next.working} lượt đi làm`}</span></button>
-            : <div className="rkpi tm-kp"><small className="tm-kt">Người chưa đăng ký đủ</small><b className="tm-kn">{rows.filter((p) => p.a.miss).length}</b><span className="tm-kc">trong {rows.length} người của nhóm</span></div>}
+            : <div className="rkpi tm-kp"><small className="tm-kt"><Icon d={I.team} size={16} />Người chưa đăng ký đủ</small><b className="tm-kn">{rows.filter((p) => p.a.miss).length}</b><span className="tm-kc">trong {rows.length} người của nhóm</span></div>}
         </> : <>
           <div className="rkpi tm-kp s-ate" title="Tỉ lệ đã ăn = đã ăn / suất đã đăng ký đã qua giờ ăn (chưa tính suất hôm nay chưa nhận)">
-            <small className="tm-kt">Tỉ lệ đã ăn</small>
+            <small className="tm-kt"><Icon d={I.check} size={16} />Tỉ lệ đã ăn</small>
             <b className="tm-kn">{tot.ate + tot.skip ? pctText(ateRate1(tot)) : '–'}</b>
             <span className="tm-kc">{tot.ate + tot.skip ? `${tot.ate} / ${tot.ate + tot.skip} suất đã đăng ký` : 'Chưa có suất nào qua giờ ăn'}{tot.wait > 0 && ` · ${tot.wait} chưa nhận`}</span></div>
           <button className="rkpi tm-kp s-skip" onClick={() => openList('skip')} title="Đăng ký rồi không ăn: bếp đã nấu nhưng bỏ phí · bấm để xem tên">
-            <small className="tm-kt">{ST_NAME.skip}</small>
+            <small className="tm-kt"><Icon d={I.x} size={16} />{ST_NAME.skip}</small>
             <b className="tm-kn">{tot.skip}</b>
             <span className="tm-kc">{tot.skip ? `${pctText(rateOfKind('skip', tot))} suất đã đăng ký · bỏ phí` : 'Không có suất nào bị bỏ'}</span></button>
           <button className={'rkpi tm-kp s-walk' + (tot.walk ? ' tm-danger' : '')} onClick={() => openList('walk')} title="Ăn mà không đăng ký: chỉ được phát Bánh ngọt, bếp không chuẩn bị phần này nên dễ thiếu bánh cho người đã đăng ký · bấm để xem tên">
-            <small className="tm-kt">{ST_NAME.walk}</small>
+            <small className="tm-kt"><Icon d={I.alert} size={16} />{ST_NAME.walk}</small>
             <b className="tm-kn">{tot.walk}</b>
             <span className="tm-kc">{tot.walk ? `${pctText(rateOfKind('walk', tot))} lượt đi làm · nhận Bánh ngọt` : ''}</span></button>
           <button className={'rkpi tm-kp' + (next.miss ? ' warn' : '')} onClick={() => pickPeriod('n13')} title="Bấm để xem 13 ngày tới">
-            <small className="tm-kt">Chưa đăng ký · 13 ngày tới</small>
+            <small className="tm-kt"><Icon d={I.alert} size={16} />Chưa đăng ký · 13 ngày tới</small>
             <b className="tm-kn">{next.miss}</b>
             <span className="tm-kc">{next.miss ? `${nNext} người · ${next.working} lượt đi làm` : `Đủ cả ${next.working} lượt đi làm`}</span></button>
         </>}
       </div>
-      {/* chênh lệch theo 4 nhóm của quy trình (bước 16), cùng cách đếm với báo cáo công ty */}
-      {!future && <FlowGaps g={flowGaps(persons.flatMap((p) => p.a.list))} scope="trong nhóm" onSkip={() => openList('skip')} />}
 
       {/* 4. biểu đồ + suất bỏ theo người + món | bảng nhân viên */}
       <div className="ov-two">

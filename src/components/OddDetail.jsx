@@ -4,7 +4,7 @@ import { Icon, I } from './Icon';
 import { useDialog } from '../utils/useDialog';
 import { ODD, ODD_KINDS, blank, addMeal, facts, sayOdd, pctText, byName } from '../utils/mealStats';
 
-const LEVEL = { plant: 'Xưởng', dept: 'Tổ / bộ phận', person: 'Nhân viên' };
+const LEVEL = { plant: 'Xưởng', dept: 'Tổ', person: 'Nhân viên' };
 const KIND_KEY = { skip: 'skip', walk: 'walk', miss: 'wait' };
 /** Việc nên làm theo từng loại */
 const ADVICE = {

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Icon, I } from './Icon';
 import { ODD, ODD_KINDS, oddRows, pctText, timesText } from '../utils/mealStats';
 
-const LEVELS = [['all', 'Nặng nhất', 'Nơi / người'], ['plant', 'Xưởng'], ['dept', 'Tổ', 'Tổ / bộ phận'], ['person', 'Nhân viên']];   // [khóa, tên trên nút, tên cột]
+const LEVELS = [['all', 'Nặng nhất', 'Nơi / người'], ['plant', 'Xưởng'], ['dept', 'Tổ'], ['person', 'Nhân viên']];   // [khóa, tên trên nút, tên cột]
 const KIND_KEY = { skip: 'skip', walk: 'walk', miss: 'wait' };   // màu ô vuông trước tên loại (cùng màu biểu đồ)
 
 /**
