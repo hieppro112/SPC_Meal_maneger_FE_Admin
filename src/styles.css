@@ -2459,3 +2459,5 @@ body:has(.ov-one){font-family:"Inter","Segoe UI",system-ui,sans-serif;font-varia
 @keyframes xgPulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--brand) 25%,transparent)}}
 @media(prefers-reduced-motion:reduce){.tl-pdot,.btn.xong.has{animation:none}}
 .thead .clr-all:disabled{opacity:.35;cursor:not-allowed}.thead .clr-all:disabled:hover{color:inherit;border-color:inherit}
+/* màn Bếp (Chuẩn bị suất ăn): #root là flex dọc + main có margin auto → main co theo nội dung, không giãn hết chiều ngang. Ép giãn full màn hình */
+body:has(.kplan) #root>main{width:100%;align-self:stretch;box-sizing:border-box}
