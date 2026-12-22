@@ -130,11 +130,11 @@ export default function App() {
         </div>
         {screen === 'emp' && <div className="wrap itslot"><div className="tb-slot" ref={setSlot} /></div>}
       </header>
-    ) : (
+    ) : screen === 'home' ? null : (
+      /* màn đăng nhập không cần thanh đầu trang: lưới thực đơn + thẻ đăng nhập đã đủ nhận diện */
       <header className={'topbar' + (withSlot ? ' emp' : '')}><div key={'h' + slide} className={'wrap' + anim}>
         <div className="brand"><img src={APPLOGO} alt="" /><div>Suất ăn tăng ca<small>Phát theo đợt 16:50 – 19:00</small></div></div>
         {withSlot && <div className="tb-slot" ref={setSlot} />}
-        {screen === 'home' && api.IS_DEMO && <button className="btn sm" onClick={reset}><Icon d={I.reset} size={16} />Đặt lại demo</button>}
         {screen === 'kitchen' && <button className="btn sm" onClick={exit}><Icon d={I.out} size={16} />Thoát</button>}
       </div></header>
     )}
@@ -149,7 +149,6 @@ export default function App() {
       {screen === 'report' && canReport && <ReportScreen user={user} slot={slot} toast={toast} onScope={openScope} onBack={() => { setSlide(null); setScreen('team'); }} />}
       {screen === 'kitchen' && <KitchenScreen toast={toast} />}
       {screen === 'admin' && <AdminScreen toast={toast} ask={setModal} />}
-      {screen === 'home' && <p className="note" style={{ marginTop: 14 }}>Bản demo · toàn bộ là dữ liệu mẫu hard-code (lưu tạm trên trình duyệt)</p>}
     </div></main>
 
     {modal && <Modal modal={modal} onClose={closeModal} />}

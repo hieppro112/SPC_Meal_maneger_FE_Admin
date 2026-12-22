@@ -2377,3 +2377,61 @@ body:has(.ov-one){font-family:"Inter","Segoe UI",system-ui,sans-serif;font-varia
 /* đăng ký cho nhóm: ô chưa có lịch tăng ca ghi chữ ngay trong ô (vẫn bấm để đăng ký được) + nhãn dưới tên khi cả 14 ngày đều chưa có */
 .sq .tl-noot-c{max-width:calc(100% - 6px);padding:2px 6px;border-radius:6px;background:rgb(255 255 255/.88);font-size:10.5px;font-weight:700;line-height:1.15;text-align:center;color:#7d8aa0;white-space:nowrap;pointer-events:none}   /* 2 dòng "Không / tăng ca": đủ chữ cả khi ô hẹp */
 .sq.off:hover .tl-noot-c{color:var(--brand)}
+/* màn đăng nhập: 2 ô tài khoản + mật khẩu nằm trên thẻ (thay dải mã vạch + ô quét) */
+.idcard.lg .lgf{display:flex;flex-direction:column;gap:8px;margin:clamp(8px,1.4vw,14px) 0 calc(var(--pad) + 6px)}
+.idcard.lg .lgf .msnv{margin:0;border-width:2px;padding:0 6px 0 12px;animation:none;box-shadow:none;transition:box-shadow .15s,border-color .15s}
+.idcard.lg .lgf .msnv:focus-within{box-shadow:0 0 0 4px rgb(10 92 255/.16)}
+.idcard.lg .lgf .msnv input{min-height:44px;font:600 17px/1.2 "Be Vietnam Pro",system-ui,sans-serif;letter-spacing:.02em;text-align:left}
+.idcard.lg .lgf .msnv input::placeholder{font:600 15px/1.2 "Be Vietnam Pro",system-ui,sans-serif}
+.idcard.lg .lgf .msnv.bad{border-color:#d92d20;color:#d92d20}
+/* màn đăng nhập: chỉ còn thẻ đăng nhập, nằm giữa */
+.home.lgo{grid-template-columns:minmax(0,1.3fr) minmax(0,560px);gap:clamp(24px,3.5vw,56px);min-height:calc(100svh - 48px);align-content:center}
+.home.lgo .hstatus{min-height:40px}
+/* màn đăng nhập: lưới ảnh thực đơn bên trái — 5 × 3 ô vuông bằng nhau trên nền navy, viền vàng nhã */
+.lgm{position:relative;align-self:center;padding:clamp(12px,1.4vw,18px);border-radius:26px;
+  background:radial-gradient(130% 100% at 0% 0%,#24438f 0%,#13265c 48%,#0b1838 100%);box-shadow:0 26px 60px -20px rgb(11 24 56/.55),inset 0 0 0 1px rgb(245 177 0/.3);isolation:isolate}
+.lgm-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,.9vw,12px)}
+.lgm-t{position:relative;margin:0;aspect-ratio:1/1;min-width:0;border-radius:16px;overflow:hidden;background:#0b1838;
+  box-shadow:0 0 0 1px rgb(255 255 255/.1),0 8px 18px -10px rgb(0 0 0/.6);animation:lgmIn .7s ease-out both;animation-delay:calc(var(--i) * 50ms)}
+.lgm-t img{display:block;width:100%;height:100%;object-fit:cover;transform:scale(1.02);transition:transform .9s cubic-bezier(.2,.7,.2,1);filter:saturate(1.06) contrast(1.03)}
+.lgm-t::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.5px rgb(245 177 0/0);transition:box-shadow .4s;pointer-events:none}
+.lgm-t:hover img{transform:scale(1.08)}
+.lgm-t:hover::after{box-shadow:inset 0 0 0 1.5px rgb(245 177 0/.75)}
+.lgm-t figcaption{position:absolute;left:0;right:0;bottom:0;padding:26px 10px 9px;background:linear-gradient(180deg,transparent,rgb(8 14 32/.86));
+  color:#fff;font:700 clamp(12px,.95vw,14.5px)/1.25 "Tinos","Times New Roman",serif;letter-spacing:.02em;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgb(0 0 0/.45)}
+/* 2 ô chữ (đầu / cuối) cùng kích thước ô ảnh */
+.lgm-info{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px;text-align:center;color:#fff;
+  background:linear-gradient(160deg,rgb(255 255 255/.10),rgb(255 255 255/.02));box-shadow:inset 0 0 0 1px rgb(245 177 0/.45)}
+.lgm-info small{font-size:clamp(9.5px,.75vw,11px);font-weight:800;letter-spacing:.24em;text-transform:uppercase;color:#f5b100}
+.lgm-info b{font:700 clamp(18px,1.6vw,26px)/1.1 "Tinos","Times New Roman",serif;letter-spacing:.01em;white-space:nowrap}
+.lgm-info b em{font-style:normal;margin:0 .12em;color:#f5b100}
+.lgm-info i{width:28px;height:1.5px;background:#f5b100;opacity:.8}
+.lgm-info span{font-size:clamp(10.5px,.8vw,12.5px);font-weight:600;color:rgb(255 255 255/.7)}
+/* viền kính (glass): khung mờ trong suốt quanh mỗi ô + cạnh sáng chéo, khung ngoài cũng là kính */
+.lgm::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;z-index:-1;
+  background:linear-gradient(135deg,rgb(255 255 255/.55),rgb(255 255 255/.08) 35%,rgb(255 255 255/.04) 65%,rgb(245 177 0/.45));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.lgm-t{padding:5px;background:linear-gradient(145deg,rgb(255 255 255/.22),rgb(255 255 255/.06) 45%,rgb(255 255 255/.12));
+  -webkit-backdrop-filter:blur(12px) saturate(1.3);backdrop-filter:blur(12px) saturate(1.3);
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.35),inset 0 -1px 0 rgb(255 255 255/.08),0 10px 22px -12px rgb(0 0 0/.7)}
+.lgm-t::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:2;
+  background:linear-gradient(135deg,rgb(255 255 255/.85),rgb(255 255 255/.15) 40%,rgb(255 255 255/.05) 60%,rgb(255 255 255/.5));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.lgm-t img{border-radius:11px}
+.lgm-t figcaption{left:5px;right:5px;bottom:5px;border-radius:0 0 11px 11px}
+.lgm-t::after{inset:5px;border-radius:11px}
+.lgm-info{background:linear-gradient(145deg,rgb(255 255 255/.18),rgb(255 255 255/.04) 50%,rgb(255 255 255/.10));
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.35),inset 0 0 0 6px rgb(255 255 255/.04),0 10px 22px -12px rgb(0 0 0/.7)}
+/* bỏ khung nền xanh: lưới đặt thẳng trên nền trang, ô chữ tự mang nền navy */
+.lgm{padding:0;background:none;box-shadow:none;border-radius:0}
+.lgm::before{display:none}
+.lgm-t{background:linear-gradient(145deg,rgb(255 255 255/.75),rgb(255 255 255/.35) 45%,rgb(255 255 255/.6));
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.9),0 0 0 1px rgb(19 38 92/.08),0 12px 24px -14px rgb(11 24 56/.45)}
+.lgm-info{background:radial-gradient(120% 100% at 0% 0%,#24438f 0%,#13265c 55%,#0b1838 100%);
+  box-shadow:inset 0 0 0 5px rgb(255 255 255/.12),inset 0 0 0 6px rgb(245 177 0/.35),0 12px 24px -14px rgb(11 24 56/.55)}
+@keyframes lgmIn{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.lgm-t{animation:none}.lgm-t img,.lgm-t::after{transition:none}}
+@media(max-width:1100px){.home.lgo{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.lgm{display:none}}
+.lgf-hint{margin:2px 2px 0;font-size:13px;font-weight:600;color:#5b6785;display:flex;align-items:center;gap:6px}
+.lgf-hint b{color:#1e3a8a;font-weight:800}

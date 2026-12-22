@@ -119,7 +119,7 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
             {full ? 'Đã gửi đủ' : `Còn ${work.length - doneWork} ngày`}{last && <i>· lưu {last.split(' · ')[0]}</i>}</span></div></div>
       </div>
       {/* trang Meal Manager (IT / admin) đã có nút Thoát ở hàng trên */}
-      {!isMealManager(user) && <button className="btn sm tb-exit" onClick={onExit} title="Về màn quét thẻ (đăng xuất) · các lựa chọn đã được lưu" aria-label="Thoát"><Icon d={I.out} size={16} /><span>Thoát</span></button>}
+      {!isMealManager(user) && <button className="btn sm tb-exit" onClick={onExit} title="Về màn đăng nhập (đăng xuất) · các lựa chọn đã được lưu" aria-label="Thoát"><Icon d={I.out} size={16} /><span>Thoát</span></button>}
       <button className="btn xong" onClick={onExit}><Icon d={I.check} size={20} w={3} />Xong <small>({left}s)</small></button>
     </div>
   );

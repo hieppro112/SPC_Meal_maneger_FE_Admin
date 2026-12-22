@@ -52,6 +52,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
   const dragRef = useRef(null);
   const finishRef = useRef(null);                    // gán lại mỗi lần render để luôn dùng dữ liệu mới nhất
   const [done, setDone] = useState(false);           // bấm Xong → báo đăng ký thành công
+  const [edits, setEdits] = useState(0);             // số lần đổi đăng ký từ lúc vào / lần bấm Xong gần nhất → bấm Thoát khi còn > 0 thì hỏi lại
   const [zoom, setZoom] = useState(null);            // ngày đang xem ảnh phóng to (0..13) · null = đóng
   const [q, setQ] = useState('');                   // ô tìm nhân viên (tên hoặc MSNV)
   const [shake, setShake] = useState(null);          // ô/tiêu đề bị khóa vừa bấm → rung
@@ -166,6 +167,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
     const label = okMsg || auto;
     const entry = { inv, label };
     if (!isUndo) setHist((h) => [...h.slice(-29), entry]);
+    setEdits((n) => n + 1);
     const map = new Map(changes.map((c) => [c.code + '|' + c.i, c.choice]));
     /* hôm nay: đăng ký sau giờ chốt sổ → ghi giờ đăng ký bất thường (server cũng ghi như vậy) */
     const put = (x, i, choice) => ({ ...x, choice, late: i > 0 ? x.late : choice && closed ? x.late || hhmm() : null });
@@ -173,6 +175,13 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
     api.saveRegistrations(user.code, changes.map((c) => ({ code: c.code, date: menuDays[c.i].date, choice: c.choice })))
       .then((r) => { if (r.savedAt) setLast(r.savedAt); toast(label, isUndo ? 'undo' : changes.some((c) => c.choice) ? 'ok' : 'clr'); })
       .catch((e) => { setTeam(prev); if (!isUndo) setHist((h) => h.filter((x) => x !== entry)); toast(e.message, 'bad'); });
+  };
+  /* bấm Thoát khi đang đăng ký dở (đã đổi mà chưa bấm Xong) → hỏi lại; chưa đổi gì thì thoát luôn */
+  const exit = () => {
+    if (!edits) return onExit();
+    ask({ tone: 'warn', icon: I.out, title: 'Chưa bấm Xong',
+      body: `Bạn vừa đổi đăng ký ${edits} lần nhưng chưa bấm Xong để xem lại tổng kết. Các lựa chọn đã được lưu. Vẫn thoát?`,
+      ok: 'Thoát', no: 'Ở lại', onOk: onExit });
   };
   /* hoàn tác thao tác gần nhất */
   const undo = () => {
@@ -325,9 +334,9 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
         {noShow7 > 0 && <span className="ts-badge" aria-label={`${noShow7} suất không nhận trong 7 ngày qua`}><b>{noShow7}</b>suất không nhận</span>}</button>}
       {/* IT / admin từ Band 5 trở lên: chuyển sang trang Meal Manager (Nhân viên / Bếp / Thực đơn) */}
       {onSwitch && <button className="btn ws-go" onClick={onSwitch} title="Sang trang quản lý bếp và thực đơn"><Icon d={I.pot} size={18} w={2.6} />Bếp & Thực đơn<Icon d={I.right} size={16} w={3} /></button>}
-      {/* thoát thẳng về màn quét thẻ: mỗi lần bấm ô đã lưu ngay nên không mất gì */}
-      <button className="btn sm tb-exit" onClick={onExit} title="Về màn quét thẻ (đăng xuất) · các lựa chọn đã được lưu" aria-label="Thoát"><Icon d={I.out} size={16} /><span>Thoát</span></button>
-      <button className="btn xong" onClick={() => { setZoom(null); setBrush(null); setDone(true); }}><Icon d={I.check} size={20} w={3} />Xong</button>
+      {/* thoát về màn đăng nhập: mỗi lần bấm ô đã lưu ngay; đang đăng ký dở (chưa bấm Xong) thì hỏi lại */}
+      <button className="btn sm tb-exit" onClick={exit} title="Về màn đăng nhập (đăng xuất) · các lựa chọn đã được lưu" aria-label="Thoát"><Icon d={I.out} size={16} /><span>Thoát</span></button>
+      <button className="btn xong" onClick={() => { setZoom(null); setBrush(null); setEdits(0); setDone(true); }}><Icon d={I.check} size={20} w={3} />Xong</button>
     </div>
   );
 
