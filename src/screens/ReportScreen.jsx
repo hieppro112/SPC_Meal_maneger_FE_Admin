@@ -194,7 +194,15 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
     return () => { on = false; };
   }, [needNext, user.code, toast]);
 
-  const pickPeriod = (k) => { setHit(null); setPeriod(k); setF((x) => ({ ...x, date: '' })); setOpen(new Set(fac ? ['org|' + fac] : [])); setAllDays(false); };
+  /* bấm ô "Ngày mai cần nấu": đổi cả trang sang ngày mai, tải xong thì cuộn xuống bảng nhân viên mở đúng tab (không thì bấm xong tưởng chưa hiện gì) */
+  const goList = useRef('');
+  useEffect(() => {
+    if (raw?.period !== 'tmr' || !goList.current) return;
+    setCmd({ tab: goList.current, q: '' });
+    goList.current = '';
+    setTimeout(() => document.getElementById('ov-list')?.scrollIntoView?.({ behavior: 'smooth' }), 60);
+  }, [raw]);
+  const pickPeriod = (k) => { goList.current = ''; setHit(null); setPeriod(k); setF((x) => ({ ...x, date: '' })); setOpen(new Set(fac ? ['org|' + fac] : [])); setAllDays(false); };
   /* gõ / chọn ngày: chờ 0,5 giây sau lần đổi cuối rồi mới áp dụng (gõ dở năm thì chưa tải) · không trộn ngày đã qua với ngày tới (fixRange) */
   const editDay = (moved, v) => {
     const d = { ...draft, [moved]: v }, lo = keyAt(MIN_DAY), hi = keyAt(MAX_DAY), ok = (k) => k && k >= lo && k <= hi;
@@ -487,12 +495,12 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
            * đông hơn số bánh đăng ký mà không ăn → báo "Thiếu N bánh" ở chân ô */}
           <Kpi as="button" cls={'s-walk' + (tot.walk ? ' tm-danger' : '')} onClick={() => openList('walk')} t={ST_NAME.walk} n={<MainBanh main={null} banh={tot.walk} />}
             title="Ăn mà không đăng ký: chỉ được phát Bánh ngọt, bếp không chuẩn bị phần này nên dễ thiếu bánh · bấm để xem tên"
-            c={tot.walk ? '' : 'Không có ai'}
+            c=""
             foot={<>{left.short > 0 && <span className="dl bad" title="Người không đăng ký mà ăn nhiều hơn số bánh đăng ký mà không ăn">Thiếu {left.short} bánh</span>}
               {old && <Delta n={tot.walk - old.walk} up="bad" than={than} />}{tot.walk > 0 && <span className="ck-go">Xem tên ›</span>}</>} />
         </>}
-        {tmr && <Kpi as="button" cls="tmr" onClick={() => pickPeriod('tmr')} title="Bấm để xem chi tiết ngày mai" t="Ngày mai cần nấu" n={<MainBanh main={tmr.main} banh={tmr.banh} />}
-          foot={<>{tmr.miss > 0 && <span>{tmr.miss} người đi làm chưa ĐK</span>}<span className="ck-go">Xem ›</span></>} />}
+        {tmr && <Kpi as="button" cls="tmr" onClick={() => { pickPeriod('tmr'); goList.current = tmr.miss > 0 ? 'miss' : 'all'; }} title="Bấm để xem cả trang của ngày mai và danh sách người chưa đăng ký" t="Ngày mai cần nấu" n={<MainBanh main={tmr.main} banh={tmr.banh} />}
+          foot={<>{tmr.miss > 0 && <span>{tmr.miss} người đi làm chưa ĐK</span>}<span className="ck-go">{tmr.miss > 0 ? 'Xem tên ›' : 'Xem ›'}</span></>} />}
       </div>
       {/* chênh lệch theo 4 nhóm của quy trình (bước 16) + dự phòng 5% (bước 10–11) */}
       {!future && <FlowGaps g={flowGaps(persons.flatMap((p) => p.a.list))} spare scope={where} onSkip={() => openList('skip')} />}
@@ -507,9 +515,9 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
             {i === 0 && !future && <div className="seg" role="group" aria-label="Biểu đồ xem theo">
               <button aria-pressed={!dish} onClick={() => setDish(false)}>Tình trạng ăn</button><button aria-pressed={dish} onClick={() => setDish(true)}>Món chính / Bánh</button></div>}
             {i === 0 && <div className="ov-leg r">{stack.filter((x) => x !== 'wait' || tot.wait > 0).map((x) => <span key={x}><i className={'k ' + x} />{ST_NAME[x]}</span>)}
-              <span title="Nền cam = tỉ lệ không ăn / không ĐK mà ăn (ngày tới: chưa ĐK) cao hơn hẳn mức chung của biểu đồ, không phải do ngẫu nhiên. Rê chuột vào cột để xem lý do"><i className="k flag" />{future ? 'Nhiều người chưa ĐK' : 'Ngày bất thường'}</span></div>}
+              {future && <span title="Nền cam = tỉ lệ chưa đăng ký cao hơn hẳn mức chung của biểu đồ, không phải do ngẫu nhiên. Rê chuột vào cột để xem lý do"><i className="k flag" />Nhiều người chưa ĐK</span>}</div>}
           </div>
-          {data.length ? <Bars nums="all" flag={future ? ['miss'] : ['skip', 'walk']} total={cook} rows={data} stack={stack} side={side} sel={f[k]} onPick={(v) => toggle(k, v)} name={`Số suất theo ${DIMS[k][0].toLowerCase()}`} /> : <div className="empty">Không có số liệu</div>}
+          {data.length ? <Bars nums="all" flag={future ? ['miss'] : null} total={cook} rows={data} stack={stack} side={side} sel={f[k]} onPick={(v) => toggle(k, v)} name={`Số suất theo ${DIMS[k][0].toLowerCase()}`} /> : <div className="empty">Không có số liệu</div>}
         </div>)}
       </div>
       </ChartBox>}
@@ -547,7 +555,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
       <PeopleList persons={persons} tot={tot} future={future} oneDay={oneDay} slotOf={slotOf} day={dayShort} where={where} when={when} cmd={cmd} onManual={() => setHit(null)} onPick={(p) => setWho(p.code)} />
       {dishTab && !future && <DishStats tab={dishTab} days={rep.days} meals={persons.flatMap((p) => p.a.list)} avg={allAvg} day={dayShort} scope={`${when} · ${where}`}
         onTab={setDishTab} onMore={rep.period !== 'p30' && !f.date ? () => pickPeriod('p30') : null} onClose={closeDish} />}
-      {whenAt && <SkipWhen name={whenAt.name} kind={pieKind} avg={allAvg} slots={rep.slots} day={dayShort} scope={when} onClose={closeWhen} meals={whenMeals}
+      {whenAt && <SkipWhen name={whenAt.name} kind={pieKind} slots={rep.slots} day={dayShort} scope={when} onClose={closeWhen} meals={whenMeals}
         onFilter={whenAt.k && f[pieDim] !== whenAt.k ? () => { setF((o) => ({ ...o, [pieDim]: whenAt.k })); setWhenAt(null); } : null} />}
       {whoRow && <PersonDetail p={whoRow} when={f.date ? dayShort(f.date) : when} future={future} judge={(k, a) => facts(k, a, coAll)} refShort="TB công ty" over={ODD.times}
         hist={hist} keep={keep} next={next13 ? next13.people.find((x) => x.code === who)?.meals || null : null} slotOf={slotOf} day={dayShort} onClose={closeWho} />}

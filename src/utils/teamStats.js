@@ -11,7 +11,6 @@ const KINDS = Object.keys(ODD_KINDS);
 export const TARGET = { reg: 90, ate: 95 };
 /** Mức TỐI ĐA cho phép (%) của từng loại, suy từ mục tiêu: bỏ suất ≤ 5% (ăn ≥ 95%), chưa đăng ký ≤ 10% (đăng ký ≥ 90%), không ĐK mà ăn ≤ 5% */
 export const LIMIT = { skip: 100 - TARGET.ate, miss: 100 - TARGET.reg, walk: 5 };
-export const REF = 'mục tiêu tối đa';   // tên mốc khi viết thành lời (sayOdd)
 /** Bỏ dấu để tìm tên: "Nguyễn" → "nguyen" */
 export const fold = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
 
