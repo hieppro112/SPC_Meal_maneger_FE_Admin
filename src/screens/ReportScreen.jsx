@@ -17,7 +17,7 @@ import SortIcon from '../components/SortIcon';
 import ChartBox from '../components/ChartBox';
 import { ST_NAME, ODD, byName, pct, blank, addMeal, sumOf, ateRate, leftover, findOdd, facts } from '../utils/mealStats';
 import { WD, ddmm, dayLabel, fromKey, today, keyOf, addDays } from '../utils/date';
-import { MIN_DAY, MAX_DAY, fixRange } from '../utils/teamStats';
+import { MIN_DAY, MAX_DAY, WIN, fixRange } from '../utils/teamStats';
 import { CUTOFF } from '../data/mockData';
 import Loading from '../components/Loading';
 import { downloadCsv } from '../utils/csv';
@@ -35,13 +35,13 @@ import { downloadCsv } from '../utils/csv';
  * Theo dõi từng người trong nhóm của mình: màn TeamStatsScreen ("Nhóm của tôi").
  */
 
-/** Khoảng thời gian: [khóa, nhãn, từ, đến] — số ngày so với hôm nay. "Qua" = các ngày ĐÃ XONG, không gồm hôm nay (hôm nay còn suất chưa nhận → xem riêng) */
+/** Khoảng thời gian: [khóa, nhãn, từ, đến] — số ngày so với hôm nay.
+ *  Thanh thời gian chỉ còn: khung 14 ngày (win, mặc định) + ô tự chọn từ ngày → đến ngày (giống màn nhóm).
+ *  'tmr' / 'p30' chỉ dùng khi bấm ô "Ngày mai cần nấu" / "xem 30 ngày" ở thống kê món */
 const PERIODS = [
-  ['p30', '30 ngày qua', -30, -1, '30 ngày'], ['p7', '7 ngày qua', -7, -1, '7 ngày'], ['today', 'Hôm nay', 0, 0, 'Hôm nay'],
-  ['tmr', 'Ngày mai', 1, 1, 'Ngày mai'], ['n7', '7 ngày tới', 1, 7, '7 ngày'], ['n13', '13 ngày tới', 1, 13, '13 ngày'],
+  ['win', '14 ngày (6 ngày trước · hôm nay · 7 ngày sau)', WIN[0], WIN[1]],
+  ['p30', '30 ngày qua', -30, -1], ['tmr', 'Ngày mai', 1, 1],
 ];
-/** thanh thời gian chia nhóm (giống màn nhóm): đã qua | hôm nay | sắp tới · nút dùng nhãn ngắn (cột 5) */
-const PERIOD_GROUPS = [['Đã qua', ['p30', 'p7']], ['', ['today']], ['Sắp tới', ['tmr', 'n7', 'n13']]];
 const offsetOf = (k) => Math.round((fromKey(k) - today()) / 864e5);
 const keyAt = (n) => keyOf(addDays(today(), n));
 /** [khóa, nhãn, từ, đến] của khoảng đang xem: có sẵn (PERIODS) hoặc tự chọn (range = { from, to } dạng yyyy-mm-dd) — giống màn nhóm */
@@ -78,7 +78,7 @@ const Delta = ({ n, unit = '', up, than }) => (n === 0 ? <span className="dl">B�
 
 const Meter = ({ v, title, tone = '' }) => <span className="rpm" title={title}><span className={'rmeter ' + tone}><i style={{ width: v + '%' }} /></span><em>{v}%</em></span>;
 export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
-  const [period, setPeriod] = useState('p7');
+  const [period, setPeriod] = useState('win');
   const [range, setRange] = useState(null);          // khoảng tự chọn { from, to } (yyyy-mm-dd) khi period = 'custom'
   const [draft, setDraft] = useState(null);          // 2 ô ngày đang gõ / chọn, chưa áp dụng { from, to }
   const timer = useRef(0);
@@ -224,6 +224,8 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   /* ---- khoảng đang xem ---- */
   const per = spanOf(rep.period, rep.range);
   const future = !rep.days[0].isPast && !rep.days[0].isToday, past = rep.days[rep.days.length - 1].isPast, multi = rep.days.length > 1;
+  const isFut = (d) => !d.isPast && !d.isToday;
+  const mixed = !future && rep.days.some(isFut);   // khung trộn ngày đã qua / hôm nay với ngày tới (vd. 14 ngày)
   const oneDay = !multi || !!f.date;
   const day = oneDay ? rep.days.find((d) => d.date === f.date) || rep.days[0] : null;
   const slotOf = Object.fromEntries(rep.slots.map((s) => [s.key, s]));
@@ -252,9 +254,10 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   const sum = sumOf(rows);
   /* biểu đồ: nhiều ngày → theo ngày + theo giờ · 1 ngày → theo giờ + theo xưởng */
   const series = (dim) => groupBy(dim).map((r) => {
-    const d = dim === 'date' && fromKey(r.k), s = dim === 'slot' && slotOf[r.k];
+    const d = dim === 'date' && fromKey(r.k), s = dim === 'slot' && slotOf[r.k], dd = d && dayOf[r.k];
     return { ...r, l1: d ? WD[d.getDay()] : s ? s.time : r.k, l2: d ? ddmm(d) : s ? s.shiftName.replace('Ca ', '') : `${r.codes.size} người`,
-      title: d ? `${dayLabel(d)} · ${dayOf[r.k].dish}` : s ? `${s.time} · ${s.shiftName} · OT ${s.ot}h` : r.k };
+      title: d ? `${dayLabel(d)} · ${dd.dish}` : s ? `${s.time} · ${s.shiftName} · OT ${s.ot}h` : r.k,
+      today: !!dd?.isToday, ...(mixed && dd && isFut(dd) && { stack: ['main', 'banh'] }) };   // ngày tới trong khung 14 ngày: chồng Chính · Bánh
   });
   const charts = (multi ? ['date', 'slot'] : ['slot', orgTop]).map((k) => [k, series(k)]);
   const byDish = future || dish;                                    // ngày tới chưa có ai ăn → luôn xem theo món
@@ -271,7 +274,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   const filterBy = ({ dim, v, kind }) => { setF((o) => ({ ...o, [dim]: v })); setTrail([]); setCmd({ tab: kind }); };
   const namesOf = ({ dim, v, kind }) => { setTrail([]); if (dim !== 'person') setF((o) => ({ ...o, [dim]: v })); openList(kind, dim === 'person' ? v : ''); };
 
-  const cook = past ? 'Đã đăng ký' : 'Bếp cần nấu';                // ngày đã qua thì không còn "cần nấu"
+  const cook = past || mixed ? 'Đã đăng ký' : 'Bếp cần nấu';       // ngày đã qua thì không còn "cần nấu" (khung trộn: có cả ngày đã qua)
   const { tmr, old } = extra, than = rep.days.length === 7 ? 'tuần trước' : `${rep.days.length} ngày trước`;
   /* biểu đồ tròn: suất bỏ (ngày tới: lượt chưa đăng ký) chia theo mục đang chọn ở bảng; "Ngày" thì chia theo xưởng vì so ngày đã có biểu đồ cột */
   const pieDim = dimNow === 'date' ? orgTop : dimNow, pieKind = future ? 'miss' : 'skip';
@@ -342,7 +345,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
     const val = (n) => (sortBy.k === 'ppl' ? n.a.codes.size : sortBy.k === 'rate' ? (n.a.ate + n.a.skip ? ateRate(n.a) : -1) : n.a[sortBy.k]);
     const order = (dim, list) => (sortBy ? [...byDefault(dim, list)].sort((x, y) => (val(x) - val(y)) * sortBy.dir) : byDefault(dim, list));
     const byDefault = (dim, list) => {
-      if (dim === 'date') { const o = rep.days.map((x) => x.date).filter((k) => list.some((n) => n.k === k)); if (!future) o.reverse(); return o.map((k) => list.find((n) => n.k === k)); }
+      if (dim === 'date') { const o = rep.days.map((x) => x.date).filter((k) => list.some((n) => n.k === k)); if (past) o.reverse();   /* toàn ngày đã qua: gần nhất lên đầu · khung có ngày tới: theo thứ tự ngày */ return o.map((k) => list.find((n) => n.k === k)); }
       if (dim === 'slot') return rep.slots.map((x) => list.find((n) => n.k === x.key)).filter(Boolean);
       if (dim === 'dept') return [...list].sort((x, y) => bad(y) - bad(x) || byName(x.k, y.k));
       return [...list].sort((x, y) => byName(label(dim, x.k), label(dim, y.k)));
@@ -422,7 +425,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
         {out.length > 1 && <tfoot><tr><td className="l">Tổng<small>{kind === 'org' ? `${tops.length} xưởng` : multi ? `cả ${tops.length} ngày` : `${tops.length} ca`}</small></td>
           {kind === 'org' && <td className="gs">{num(all.codes.size)}</td>}<Cells a={all} s={all} go={cell({})} hk={keyOf({})} /></tr></tfoot>}
       </table></div>
-      {longTop && <div className="ov-more ck-more">{allDays ? `Đang xem cả ${tops.length} ngày` : `Đang xem ${TOP_ROWS} ngày ${future ? 'đầu' : 'gần nhất'} trong ${tops.length}`}
+      {longTop && <div className="ov-more ck-more">{allDays ? `Đang xem cả ${tops.length} ngày` : `Đang xem ${TOP_ROWS} ngày ${past ? 'gần nhất' : 'đầu'} trong ${tops.length}`}
         <button className="btn sm" onClick={() => setAllDays(!allDays)}>{allDays ? 'Thu gọn' : `Xem cả ${tops.length} ngày`}</button></div>}
     </> };
   };
@@ -441,10 +444,9 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
       {/* 1. thời gian + bộ lọc: 1 hàng */}
       <div className="rcard ov-bar">
         <div className="seg tm-seg" role="group" aria-label="Thời gian">
-          {PERIOD_GROUPS.map(([g, ks], i) => <span key={i} className="tm-sg">{g && <small>{g}</small>}
-            {ks.map((k) => { const x = PERIODS.find((y) => y[0] === k); return <button key={k} aria-pressed={period === k} title={x[1]} onClick={() => pickPeriod(k)}>{x[4]}</button>; })}</span>)}
+          <button aria-pressed={period === 'win'} title={PERIODS[0][1]} onClick={() => pickPeriod('win')}>14 ngày</button>
         </div>
-        {draft && <div className={'tm-range' + (period === 'custom' ? ' on' : '')} role="group" aria-label="Từ ngày đến ngày" title={`Chọn trong ${-MIN_DAY} ngày qua đến ${MAX_DAY} ngày tới. Ngày đã qua và ngày tới xem riêng`}>
+        {draft && <div className={'tm-range' + (period !== 'win' ? ' on' : '')} role="group" aria-label="Từ ngày đến ngày" title={`Tự chọn mốc thời gian: trong ${-MIN_DAY} ngày qua đến ${MAX_DAY} ngày tới`}>
           <input type="date" aria-label="Từ ngày" value={draft.from} min={keyAt(MIN_DAY)} max={keyAt(MAX_DAY)} onChange={(e) => editDay('from', e.target.value)} />
           <span aria-hidden="true">→</span>
           <input type="date" aria-label="Đến ngày" value={draft.to} min={keyAt(MIN_DAY)} max={keyAt(MAX_DAY)} onChange={(e) => editDay('to', e.target.value)} />
@@ -501,10 +503,10 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
       <div className={'ov-charts' + (multi ? '' : ' one')}>
         {charts.map(([k, data], i) => <div key={k} className="rcard">
           <div className="ov-head">
-            <h3>Theo {DIMS[k][0].toLowerCase()}<small>{i > 0 ? 'bấm cột để lọc' : `số trên cột = ${!byDish ? 'đã đăng ký + không ĐK mà ăn' : past ? 'số suất đã đăng ký' : 'số suất bếp cần nấu'}`}</small></h3>
+            <h3>Theo {DIMS[k][0].toLowerCase()}<small>{i > 0 ? 'bấm cột để lọc' : `số trên cột = ${!byDish ? (mixed ? 'đã qua: đã đăng ký + không ĐK mà ăn · ngày tới: số suất bếp cần nấu' : 'đã đăng ký + không ĐK mà ăn') : past ? 'số suất đã đăng ký' : 'số suất bếp cần nấu'}`}</small></h3>
             {i === 0 && !future && <div className="seg" role="group" aria-label="Biểu đồ xem theo">
               <button aria-pressed={!dish} onClick={() => setDish(false)}>Tình trạng ăn</button><button aria-pressed={dish} onClick={() => setDish(true)}>Món chính / Bánh</button></div>}
-            {i === 0 && <div className="ov-leg r">{stack.filter((x) => x !== 'wait' || tot.wait > 0).map((x) => <span key={x}><i className={'k ' + x} />{ST_NAME[x]}</span>)}
+            {i === 0 && <div className="ov-leg r">{(mixed && !byDish ? [...stack, 'main', 'banh'] : stack).filter((x) => x !== 'wait' || tot.wait > 0).map((x) => <span key={x}><i className={'k ' + x} />{ST_NAME[x]}</span>)}
               {future && <span title="Nền cam = tỉ lệ chưa đăng ký cao hơn hẳn mức chung của biểu đồ, không phải do ngẫu nhiên. Rê chuột vào cột để xem lý do"><i className="k flag" />Nhiều người chưa ĐK</span>}</div>}
           </div>
           {data.length ? <Bars nums="all" flag={future ? ['miss'] : null} total={cook} rows={data} stack={stack} side={side} sel={f[k]} onPick={(v) => toggle(k, v)} name={`Số suất theo ${DIMS[k][0].toLowerCase()}`} /> : <div className="empty">Không có số liệu</div>}

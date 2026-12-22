@@ -14,7 +14,7 @@ import PeopleList from '../components/PeopleList';
 const CELL_TAB = ['miss', 'offReg', 'late', 'skip', 'wait', 'walk'];   // ô số có tab riêng ở bảng nhân viên
 const CELL_SORT = ['working', 'main', 'banh', 'ate'];                    // ô số không có tab riêng → tab Tất cả, xếp theo cột này
 import { ST_NAME, byName, nz, blank, addMeal, sumOf, pct1, pctText } from '../utils/mealStats';
-import { NO_FILTER, TARGET, match, teamOf, sumPeople, ofKind, rateOfKind, over, vsLimit, remindOf, weeksOf, MIN_DAY, MAX_DAY, fixRange } from '../utils/teamStats';
+import { NO_FILTER, TARGET, match, teamOf, sumPeople, ofKind, rateOfKind, over, vsLimit, remindOf, weeksOf, MIN_DAY, MAX_DAY, WIN, fixRange } from '../utils/teamStats';
 import { WD, ddmm, dayLabel, fromKey, today, keyOf, addDays } from '../utils/date';
 import { CUTOFF } from '../data/mockData';
 import Loading from '../components/Loading';
@@ -32,14 +32,15 @@ import Loading from '../components/Loading';
  * danh sách đầy đủ có lịch từng ngày ở dưới (PeopleList). Đăng ký vẫn làm ở màn "Đăng ký cho nhân viên".
  */
 
-/** Khoảng thời gian: [khóa, nhãn, từ, đến] — số ngày so với hôm nay. "Qua" = các ngày ĐÃ XONG, không gồm hôm nay */
+/** Khoảng thời gian: [khóa, nhãn, từ, đến] — số ngày so với hôm nay.
+ *  Thanh thời gian chỉ còn: khung 14 ngày (win, mặc định) + ô tự chọn từ ngày → đến ngày.
+ *  Các khoảng còn lại chỉ dùng khi bấm ô số (vd. "Chưa đăng ký · 13 ngày tới") */
 const PERIODS = [
-  ['p30', '30 ngày qua', -30, -1, '30 ngày'], ['p7', '7 ngày qua', -7, -1, '7 ngày'], ['today', 'Hôm nay', 0, 0, 'Hôm nay'],
-  ['tmr', 'Ngày mai', 1, 1, 'Ngày mai'], ['n7', '7 ngày tới', 1, 7, '7 ngày'], ['n13', '13 ngày tới', 1, 13, '13 ngày'],
+  ['win', '14 ngày (6 ngày trước · hôm nay · 7 ngày sau)', WIN[0], WIN[1]],
+  ['p7', '7 ngày qua', -7, -1], ['today', 'Hôm nay', 0, 0], ['n7', '7 ngày tới', 1, 7], ['n13', '13 ngày tới', 1, 13],
 ];
-/** thanh thời gian chia 2 nhóm: đã qua | hôm nay | sắp tới */
-const PERIOD_GROUPS = [['Đã qua', ['p30', 'p7']], ['', ['today']], ['Sắp tới', ['tmr', 'n7', 'n13']]];
-const STRIP = 7;  // dải ngày: 7 ngày qua · hôm nay · 7 ngày tới
+/** ngày tới (chưa ai ăn): cột chồng theo số đăng ký, giống khi xem riêng các ngày tới */
+const FUT_STACK = ['main', 'banh', 'miss'], PAST_STACK = ['ateOn', 'lateAte', 'skip', 'wait', 'walk'];
 const offsetOf = (k) => Math.round((fromKey(k) - today()) / 864e5);
 const keyAt = (n) => keyOf(addDays(today(), n));
 /** [khóa, nhãn, từ, đến] của khoảng đang xem: có sẵn (PERIODS) hoặc tự chọn (range = { from, to } dạng yyyy-mm-dd) */
@@ -54,7 +55,7 @@ const ateRate1 = (a) => pct1(a.ate, a.ate + a.skip);
 
 
 export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) {
-  const [period, setPeriod] = useState('p7');
+  const [period, setPeriod] = useState('win');
   const [range, setRange] = useState(null);          // khoảng tự chọn { from, to } (yyyy-mm-dd) khi period = 'custom'
   const [draft, setDraft] = useState(null);          // 2 ô ngày đang gõ / chọn, chưa áp dụng { from, to }
   const timer = useRef(0);
@@ -67,7 +68,6 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
   const [hit, setHit] = useState(null);              // ô số vừa bấm ở bảng theo ca (tô nổi để biết bảng nhân viên đang lọc theo ô nào)
   const [busy, setBusy] = useState(false);
   const [trendRep, setTrendRep] = useState(null);   // số liệu 8 tuần qua (không đổi theo khoảng thời gian đang xem)
-  const [stripRep, setStripRep] = useState(null);   // dải 15 ngày: 7 ngày qua · hôm nay · 7 ngày tới (luôn hiện)
   const [whenAt, setWhenAt] = useState(null);        // hộp ngày / giờ / ca của cả nhóm đang mở: { init } (init = thẻ chọn sẵn, null = chưa chọn)
   const closeWhen = useCallback(() => setWhenAt(null), []);
   const closeDetail = useCallback(() => setWho(''), []);
@@ -88,8 +88,9 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
   /* 2 ô ngày luôn hiện đúng khoảng đang xem (kể cả khi bấm nút có sẵn) */
   useEffect(() => { if (rep) setDraft({ from: rep.days[0].date, to: rep.days[rep.days.length - 1].date }); }, [rep]);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const loadTrend = useCallback(() => Promise.all([api.getReport(user.code, trendFrom(), -1), api.getReport(user.code, -STRIP, STRIP)])
-    .then(([tr, st]) => { setTrendRep(tr); setStripRep(st); }).catch((e) => toast(e.message, 'bad')), [user.code, toast]);
+  /* xu hướng 8 tuần (đã bỏ dải 15 ngày → không tải thêm khoảng -7 → 7 nữa) */
+  const loadTrend = useCallback(() => api.getReport(user.code, trendFrom(), -1)
+    .then(setTrendRep).catch((e) => toast(e.message, 'bad')), [user.code, toast]);
   useEffect(() => { loadTrend(); }, [loadTrend]);
   /* chiều cao thanh đầu trang → biến --head, để phần chính cao đúng phần màn hình còn lại */
   useLayoutEffect(() => {
@@ -120,12 +121,6 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
   }, [rep, f, q]);
   /* xu hướng 8 tuần: cùng bộ lọc ca / giờ ăn / ô tìm */
   const weeks = useMemo(() => (trendRep && rep ? weeksOf(trendRep.people, rep.codes, q, { ...f, date: '' }) : null), [trendRep, rep, f, q]);
-  /* dải 15 ngày: cùng bộ lọc ca / giờ ăn / ô tìm, mỗi ngày cộng riêng */
-  const strip = useMemo(() => {
-    if (!stripRep || !rep) return null;
-    const team = teamOf(stripRep.people, rep.codes, q);
-    return Object.fromEntries(stripRep.days.map((d) => [d.date, sumPeople(team, { ...f, date: d.date }).tot]));
-  }, [stripRep, rep, f, q]);
 
   /* popup chi tiết 1 người */
   const needHist = !!who && !hist;
@@ -173,6 +168,8 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
   /* ---- khoảng đang xem ---- */
   const per = [rep.period, rep.label];
   const future = !rep.days[0].isPast && !rep.days[0].isToday, past = rep.days[rep.days.length - 1].isPast, multi = rep.days.length > 1;
+  const isFut = (d) => !d.isPast && !d.isToday;
+  const mixed = !future && rep.days.some(isFut);   // khung trộn ngày đã qua / hôm nay với ngày tới (vd. 14 ngày)
   const oneDay = !multi || !!f.date;
   const day = oneDay ? rep.days.find((d) => d.date === f.date) || rep.days[0] : null;
   const slotOf = Object.fromEntries(rep.slots.map((s) => [s.key, s]));
@@ -197,15 +194,18 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
       addMeal(g.get(k), p, m);
     }));
     return (chartDim === 'date' ? rep.days.map((d) => d.date) : rep.slots.map((s) => s.key)).filter((k) => g.has(k)).map((k) => {
-      const d = chartDim === 'date' && fromKey(k), s = slotOf[k];
+      const d = chartDim === 'date' && fromKey(k), s = slotOf[k], dd = d && dayOf[k];
       return { k, ...g.get(k), l1: d ? WD[d.getDay()] : s.time, l2: d ? ddmm(d) : s.shiftName.replace('Ca ', ''),
-        title: d ? `${dayLabel(d)} · ${dayOf[k].dish}` : `${s.time} · ${s.shiftName} · OT ${s.ot}h` };
+        title: d ? `${dayLabel(d)} · ${dd.dish}` : `${s.time} · ${s.shiftName} · OT ${s.ot}h`,
+        today: !!dd?.isToday, ...(mixed && dd && isFut(dd) && { stack: FUT_STACK }) };
     });
   })();
   /* CỘT CHỒNG 1 cột / ngày (không có cột hẹp bên cạnh):
    *  đã qua / hôm nay: đã ăn (ĐK đúng hạn) · đăng ký bất thường đã ăn · không ăn · chưa nhận (= đăng ký) + không ĐK mà ăn ở trên cùng → số trên cột = số suất có tên trong ngày
-   *  ngày tới: Chính · Bánh (= đăng ký) + đi làm mà chưa ĐK ở trên cùng → số trên cột = lượt đi làm (+ ĐK ngày nghỉ) */
-  const stack = future ? ['main', 'banh', 'miss'] : ['ateOn', 'lateAte', 'skip', 'wait', 'walk'], side = '';
+   *  ngày tới: Chính · Bánh (= đăng ký) + đi làm mà chưa ĐK ở trên cùng → số trên cột = lượt đi làm (+ ĐK ngày nghỉ)
+   *  khung trộn (14 ngày): mỗi cột theo loại ngày của nó (row.stack) */
+  const stack = future ? FUT_STACK : PAST_STACK, side = '';
+  const legend = mixed ? [...PAST_STACK, ...FUT_STACK] : stack;
 
   /* ---- TỔNG HỢP THEO CA: mọi ca của nhóm (không áp lọc ca để so các ca với nhau; các lọc khác vẫn giữ), bấm 1 dòng = lọc ca ---- */
   const byShift = (() => {
@@ -304,10 +304,9 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
       {/* 1. thời gian + bộ lọc: 1 hàng */}
       <div className="rcard ov-bar">
         <div className="seg tm-seg" role="group" aria-label="Thời gian">
-          {PERIOD_GROUPS.map(([g, ks], i) => <span key={i} className="tm-sg">{g && <small>{g}</small>}
-            {ks.map((k) => { const x = PERIODS.find((y) => y[0] === k); return <button key={k} aria-pressed={period === k} title={x[1]} onClick={() => pickPeriod(k)}>{x[4]}</button>; })}</span>)}
+          <button aria-pressed={period === 'win'} title={PERIODS[0][1]} onClick={() => pickPeriod('win')}>14 ngày</button>
         </div>
-        {draft && <div className={'tm-range' + (period === 'custom' ? ' on' : '')} role="group" aria-label="Từ ngày đến ngày" title="Chọn trong 90 ngày qua đến 13 ngày tới. Ngày đã qua và ngày tới xem riêng">
+        {draft && <div className={'tm-range' + (period !== 'win' ? ' on' : '')} role="group" aria-label="Từ ngày đến ngày" title={`Tự chọn mốc thời gian: trong ${-MIN_DAY} ngày qua đến ${MAX_DAY} ngày tới`}>
           <input type="date" aria-label="Từ ngày" value={draft.from} min={keyAt(MIN_DAY)} max={keyAt(MAX_DAY)} onChange={(e) => editDay('from', e.target.value)} />
           <span aria-hidden="true">→</span>
           <input type="date" aria-label="Đến ngày" value={draft.to} min={keyAt(MIN_DAY)} max={keyAt(MAX_DAY)} onChange={(e) => editDay('to', e.target.value)} />
@@ -372,8 +371,8 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
       <div className="ov-two">
         <div className="rcard ov-sum tm-chart">
           <div className="ov-head">
-            <h3>Theo {chartDim === 'date' ? 'ngày' : 'giờ ăn'}<small>{future ? 'số trên cột = đã đăng ký + chưa đăng ký' : 'số trên cột = đã đăng ký + không ĐK mà ăn'} · bấm cột để lọc</small></h3>
-            <div className="ov-leg r">{stack.filter((x) => x !== 'wait' || tot.wait > 0).map((x) => <span key={x}><i className={'k ' + x} />{ST_NAME[x]}</span>)}
+            <h3>Theo {chartDim === 'date' ? 'ngày' : 'giờ ăn'}<small>{future ? 'số trên cột = đã đăng ký + chưa đăng ký' : mixed ? 'đã qua: đã đăng ký + không ĐK mà ăn · ngày tới: đã đăng ký + chưa đăng ký' : 'số trên cột = đã đăng ký + không ĐK mà ăn'} · bấm cột để lọc</small></h3>
+            <div className="ov-leg r">{legend.filter((x) => x !== 'wait' || tot.wait > 0).map((x) => <span key={x}><i className={'k ' + x} />{ST_NAME[x]}</span>)}
               {future && <span title="Nền cam = tỉ lệ chưa đăng ký cao hơn hẳn mức chung của biểu đồ, không phải do ngẫu nhiên. Rê chuột vào cột để xem lý do"><i className="k flag" />Nhiều người chưa ĐK</span>}</div>
           </div>
           {series.length ? <Bars nums="all" flag={future ? ['miss'] : null} total="Đã đăng ký" rows={series} stack={stack} side={side} sel={f[chartDim]} onPick={(v) => toggle(chartDim, v)} name={`Số suất của nhóm theo ${chartDim === 'date' ? 'ngày' : 'giờ ăn'}`} />

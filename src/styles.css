@@ -1052,6 +1052,13 @@ body:has(.tlay.solo) #root>.topbar,main:has(.tlay.solo){width:100%;box-sizing:bo
 .rchart .rmiss circle{fill:var(--warn)}
 .rchart .rmiss text{font-size:10.5px;font-weight:800;fill:var(--muted)}
 .rchart .rband{fill:var(--brand-bg)}
+/* cột HÔM NAY: khung viền xanh bao cả cột + nhãn, nhãn "Hôm nay" chữ xanh đậm, vạch đứt ngăn với các ngày tới */
+.rchart .rtoday{fill:var(--brand-bg);stroke:var(--brand);stroke-width:1.5}
+.rchart .rtoday-sep{stroke:var(--brand);stroke-width:1.2;stroke-dasharray:4 3;opacity:.55}
+.rchart .rxl.today{fill:var(--brand);font-weight:800}
+.rchart .rxs.today{fill:var(--brand);font-weight:700}
+.rchart .is-today .rcap{fill:var(--brand)}
+.rtip .rtip-today{display:inline-block;margin-right:6px;padding:1px 6px;border-radius:6px;background:var(--brand);color:#fff;font-size:11px;font-style:normal;font-weight:800;vertical-align:1px}
 .rchart .m-main{fill:var(--c-main)}.rchart .m-banh{fill:var(--c-banh)}
 .rchart .l-main{fill:none;stroke:var(--c-main);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .rchart .a-main{fill:var(--c-main-w)}
@@ -2274,6 +2281,13 @@ body.api-saving{cursor:progress}
 /* ô Đã đăng ký: thêm cột ĐK bất thường (số to, xanh dương) */
 .ov-one .rkpi.ck .ck-mb.three{grid-template-columns:repeat(3,minmax(0,max-content));column-gap:18px}
 .ov-one .rkpi.ck .ck-mb>span.lt{color:var(--s-late)}
+/* nhãn Món chính / Bánh / Bất thường: chữ to hơn, cùng màu với số + gạch màu bên dưới → nhìn lướt là phân biệt được */
+.ov-one .rkpi.ck .ck-mb>span{font-size:32px}
+.ov-one .rkpi.ck .ck-mb>span>small{font-size:14px;font-weight:800;padding-bottom:3px;margin-bottom:3px;border-bottom:3px solid currentColor;border-radius:1px}
+.ov-one .rkpi.ck .ck-mb>span.m>small{color:var(--c-main);border-bottom-color:var(--c-main)}
+.ov-one .rkpi.ck .ck-mb>span.b>small{color:var(--banh-ink);border-bottom-color:var(--c-banh)}
+.ov-one .rkpi.ck .ck-mb>span.lt>small{color:var(--s-late);border-bottom-color:var(--s-late)}
+.ov-one .rkpi.ck .ck-mb>span>small>i.k{width:10px;height:10px}
 .ov-one .rkpi.ck>.ck-f>.ck-note{font-size:11.5px;font-weight:600;color:var(--muted)}
 /* danh sách nhân viên: lọc xưởng / tổ / ca ngay trên tiêu đề · bấm tiêu đề cột số để sắp xếp */
 .rtbl th.pl-fh{padding:3px 6px}

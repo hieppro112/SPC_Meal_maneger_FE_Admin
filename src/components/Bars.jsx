@@ -70,12 +70,15 @@ export function flagsOf(rows, kinds) {
  * Không có side thì số của từng phần ghi ngay trong cột (khi đủ chỗ).
  * rows[i] = { k, l1, l2, title, ...số liệu } · bấm 1 cột = lọc · nums = 'all' → ghi số mọi phần (segNums), mặc định chỉ phần đủ cao
  * flag = các loại cần soi (vd. ['skip', 'walk'], ngày tới ['miss']) → mốc cao hơn hẳn mức chung: nền cam + chấm cam dưới trục + lý do trong tooltip
+ * rows[i].stack = thành phần riêng của cột đó (khung trộn ngày đã qua + ngày tới: ngày tới chồng theo số đăng ký) · không có = stack
+ * rows[i].today = cột của HÔM NAY → nền xanh + nhãn "Hôm nay" + vạch ngăn với ngày tới (nhìn vào là biết ngay)
  */
 export default function Bars({ rows, stack, side, sel, onPick, name, total, nums, flag }) {
   const [ref, w, h] = useSize();
   const [tip, setTip] = useState(null);   // { x, y, flip, up, k }
   const H = Math.max(120, h || 230), L = 34, R = 6, T = 22, B = 38;
-  const sum = (r) => stack.reduce((a, s) => a + r[s], 0);   // chiều cao cột chính
+  const stk = (r) => r.stack || stack;
+  const sum = (r) => stk(r).reduce((a, s) => a + r[s], 0);   // chiều cao cột chính
   const ticks = niceTicks(Math.max(...rows.map((r) => Math.max(sum(r), side ? r[side] : 0))));
   const top = ticks[ticks.length - 1];
   const y = (v) => T + (H - T - B) * (1 - v / top);
@@ -97,10 +100,12 @@ export default function Bars({ rows, stack, side, sel, onPick, name, total, nums
           <text x={L - 8} y={y(t) + 4} className="rtick" textAnchor="end">{t}</text>
         </g>)}
         {rows.map((r, i) => {
-          const x0 = L + i * band, cx = x0 + band / 2, x = cx - full / 2, label = i % every === 0;
-          const parts = stack.filter((s) => r[s] > 0), bad = flags.get(r.k)?.length > 0;
+          const x0 = L + i * band, cx = x0 + band / 2, x = cx - full / 2, label = i % every === 0 || r.today;
+          const parts = stk(r).filter((s) => r[s] > 0), bad = flags.get(r.k)?.length > 0;
           let base = 0;
-          return <g key={r.k} className={sel && sel !== r.k ? 'dim' : ''}>
+          return <g key={r.k} className={(sel && sel !== r.k ? 'dim' : '') + (r.today ? ' is-today' : '')}>
+            {r.today && <rect x={x0 + 1} y={1} width={Math.max(0, band - 2)} height={H - B + 34} rx="9" className="rtoday" />}
+            {r.today && i < rows.length - 1 && <line x1={x0 + band} x2={x0 + band} y1={6} y2={H - B} className="rtoday-sep" />}
             {(sel === r.k || td?.k === r.k) ? <rect x={x0 + 1} y={4} width={Math.max(0, band - 2)} height={H - B - 4} rx="8" className="rband" />
               : bad && <rect x={x0 + 1} y={4} width={Math.max(0, band - 2)} height={H - B - 4} rx="8" className="rflag" />}
             {bad && <circle cx={cx} cy={H - B + 5} r={3} className="rflag-dot" />}
@@ -117,20 +122,20 @@ export default function Bars({ rows, stack, side, sel, onPick, name, total, nums
             {sum(r) > 0 && label && <text x={x + cw / 2} y={y(sum(r)) - 6} textAnchor="middle" className="rcap">{sum(r)}</text>}
             {side && r[side] > 0 && <path d={colPath(x + cw + 2, y(r[side]), y(0), sw, 4)} className={'m-' + side} />}
             {side && r[side] > 0 && band >= 44 && <text x={x + cw + 2 + sw / 2} y={y(r[side]) - 5} textAnchor="middle" className="rcap">{r[side]}</text>}
-            {label && <text x={cx} y={H - B + 18} textAnchor="middle" className={'rxl' + (sel === r.k ? ' b' : bad ? ' w' : '')}>{r.l1}</text>}
-            {label && <text x={cx} y={H - B + 32} textAnchor="middle" className="rxs">{r.l2}</text>}
+            {label && <text x={cx} y={H - B + 18} textAnchor="middle" className={'rxl' + (r.today ? ' today' : sel === r.k ? ' b' : bad ? ' w' : '')}>{r.today ? 'Hôm nay' : r.l1}</text>}
+            {label && <text x={cx} y={H - B + 32} textAnchor="middle" className={'rxs' + (r.today ? ' today' : '')}>{r.l2}</text>}
             <rect x={x0} y={0} width={band} height={H} fill="transparent" className="rhit" onMouseMove={(e) => move(e, r.k)} onClick={() => onPick(r.k)} />
           </g>;
         })}
         <line x1={L} x2={w - R} y1={y(0)} y2={y(0)} className="raxis" />
       </svg>}
       {td && <div className={'rtip' + (tip.flip ? ' flip' : '') + (tip.up ? ' up' : '')} style={{ left: tip.x, top: tip.y }}>
-        <b>{td.title}</b>
+        <b>{td.today && <i className="rtip-today">Hôm nay</i>}{td.title}</b>
         <span className="tot">{total}<em>{td.reg}</em></span>
-        {!stack.includes('main') && <span className="mut">Món chính {td.main} · Bánh ngọt {td.banh}</span>}
-        {stack.map((s) => (s !== 'wait' || td.wait > 0) && <span key={s}><i className={'k ' + s} />{ST_NAME[s]}<em>{td[s]}</em></span>)}
+        {!stk(td).includes('main') && <span className="mut">Món chính {td.main} · Bánh ngọt {td.banh}</span>}
+        {stk(td).map((s) => (s !== 'wait' || td.wait > 0) && <span key={s}><i className={'k ' + s} />{ST_NAME[s]}<em>{td[s]}</em></span>)}
         {side && <span className="tot"><i className={'k ' + side} />{ST_NAME[side]}<em>{td[side]}</em></span>}
-        {stack.includes('lateAte') && td.late > td.lateAte && <span className="mut">+ {td.late - td.lateAte} suất đăng ký bất thường chưa / không ăn (đã tính ở trên)</span>}
+        {stk(td).includes('lateAte') && td.late > td.lateAte && <span className="mut">+ {td.late - td.lateAte} suất đăng ký bất thường chưa / không ăn (đã tính ở trên)</span>}
         <span className="mut">Làm theo ca {td.working} · chưa đăng ký {td.miss}{td.offReg > 0 && ` · đi làm ngày nghỉ ${td.offReg}`}</span>
         {tf?.map((x) => <span key={x.kind} className="rwarn">{ODD_KINDS[x.kind][0]} {pctText(x.rate)} · gấp {timesText(x.times)} lần mức chung {pctText(x.base)}</span>)}
       </div>}
