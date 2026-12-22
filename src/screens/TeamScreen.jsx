@@ -45,6 +45,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
   const [last, setLast] = useState(null);
   const teamRef = useRef(team);
   teamRef.current = team;
+  const orderRef = useRef(null);   // thứ tự dòng đã chốt: chỉ xếp lại khi danh sách người đổi hoặc bấm Xong (tránh dòng nhảy khi đang bấm)
   const inp = useRef();
   const [brush, setBrush] = useState(null);          // cọ tô: null (chuột thường) | 'main' | 'banh' | 'clear'
   const [drag, setDrag] = useState(null);            // vùng đang kéo {r0,i0,r1,i1} (chỉ số dòng × ngày)
@@ -139,7 +140,17 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
   const live = (i) => i > 0 || !closed;
   const hasMiss = (m) => m.days.some((x, i) => live(i) && !x.isOff && !x.choice);
   const missOn = onlyMiss && team.some(hasMiss);   // đã đủ suất thì tự hiện lại tất cả
-  const rows = team.filter((m) => (!qf || fold(m.name).includes(qf) || m.code.includes(qf)) && (!missOn || hasMiss(m)));   // danh sách đang hiện (đã lọc)
+  /* thứ tự: bạn → người còn ô "Chưa ĐK" (nhiều trống lên trước) → người đã đủ suất → người không có lịch tăng ca nào */
+  const missOf = (m) => m.days.filter((x, i) => live(i) && !x.isOff && !x.choice).length;
+  const orderKey = team.map((m) => m.code).join(',');
+  if (!orderRef.current || orderRef.current.key !== orderKey) {
+    const rank = (m) => (m.isSelf ? 0 : !m.days.some((x, i) => live(i) && !x.isOff) ? 3 : missOf(m) ? 1 : 2);
+    const list = team.map((m, k) => ({ code: m.code, r: rank(m), n: missOf(m), k }))
+      .sort((a, b) => a.r - b.r || (a.r === 1 ? b.n - a.n : 0) || a.k - b.k);
+    orderRef.current = { key: orderKey, pos: new Map(list.map((x, k) => [x.code, k])) };
+  }
+  const pos = orderRef.current.pos;
+  const rows = [...team].sort((a, b) => pos.get(a.code) - pos.get(b.code)).filter((m) => (!qf || fold(m.name).includes(qf) || m.code.includes(qf)) && (!missOn || hasMiss(m)));   // danh sách đang hiện (đã lọc)
   /* bấm vào chỗ đã khóa (hôm nay): rung ổ khóa + thông báo */
   const locked = (key) => {
     setShake(null);
@@ -388,7 +399,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
       {/* thoát về màn đăng nhập: mỗi lần bấm ô đã lưu ngay; đang đăng ký dở (chưa bấm Xong) thì hỏi lại */}
       <button className="btn sm tb-exit" onClick={exit} title="Về màn đăng nhập (đăng xuất) · các lựa chọn đã được lưu" aria-label="Thoát"><Icon d={I.out} size={16} /><span>Thoát</span></button>
       {/* chỉ hiện nút Xong khi có ô vừa đổi chưa xác nhận */}
-      {edits > 0 && <button className={'btn xong' + (edits ? ' has' : '')} onClick={() => { setZoom(null); setBrush(null); setPend(new Map()); setDone(true); }}
+      {edits > 0 && <button className={'btn xong' + (edits ? ' has' : '')} onClick={() => { setZoom(null); setBrush(null); setPend(new Map()); orderRef.current = null; setDone(true); }}
         title={edits ? `${edits} ô vừa đổi chưa xác nhận · bấm Xong để xác nhận` : 'Xác nhận đăng ký'}>
         <Icon d={I.check} size={20} w={3} />Xong{edits > 0 && <i className="xg-n" aria-label={`${edits} ô chưa xác nhận`}>{edits}</i>}</button>}
     </div>
