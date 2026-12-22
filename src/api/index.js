@@ -8,8 +8,8 @@
  * Quy ước dữ liệu:
  *  - Ngày luôn là chuỗi 'yyyy-mm-dd'
  *  - choice: 'main' (món chính) | 'banh' (bánh ngọt) | null (không đăng ký)
- *  - Hôm nay chốt sổ lúc CUTOFF (10:00, BE kiểm tra bằng giờ server). Sau giờ đó vẫn đăng ký được nhưng chỉ
- *    Bánh ngọt = "đăng ký bất thường": late = giờ đăng ký 'HH:MM'
+ *  - Suất ngày D chốt sổ lúc CUTOFF (14:00) ngày D-1 (BE kiểm tra bằng giờ server): hôm nay luôn đã chốt, ngày mai chốt từ 14:00 hôm nay.
+ *    Đã chốt: suất đã có không đổi / hủy được; chưa có vẫn đăng ký được nhưng chỉ Bánh ngọt = "đăng ký bất thường": late = giờ đăng ký 'HH:MM'
  */
 import { CUTOFF, MENU_MAX } from '../data/mockData';
 import { hhmm } from '../utils/date';
@@ -152,10 +152,12 @@ const put = (path, body) => call('PUT', path, body);
 const post = (path, body) => call('POST', path, body);
 const del = (path) => call('DELETE', path);
 
-/* ---------------- Chốt sổ hôm nay ---------------- */
+/* ---------------- Chốt sổ (14:00 ngày hôm trước) ---------------- */
 export { CUTOFF };
-/** Đã qua giờ chốt sổ hôm nay chưa (giờ máy — chỉ để hiển thị; BE kiểm tra lại bằng giờ server) */
+/** Đã qua giờ chốt sổ của hôm nay chưa → suất NGÀY MAI đã chốt (giờ máy — chỉ để hiển thị; BE kiểm tra lại bằng giờ server) */
 export const isClosed = (now = hhmm()) => now >= CUTOFF;
+/** Ngày thứ i (0 = hôm nay, 1 = ngày mai…) đã chốt sổ chưa: hôm nay luôn chốt · ngày mai chốt khi đã qua CUTOFF hôm nay */
+export const isLockedDay = (i, closed = isClosed()) => i === 0 || (i === 1 && closed);
 
 /* ---------------- Đăng nhập ---------------- */
 
@@ -178,7 +180,7 @@ export const signIn = (code, password) => post('/api/Auth/Login', { code, passwo
 export const getSchedule = (code) => get(`/api/Employees/${enc(code)}/Schedule`);
 
 /**
- * Lưu lựa chọn cho 1 hoặc nhiều ngày (choice=null để hủy). Ngày đã qua → LOCKED; hôm nay theo giờ chốt sổ.
+ * Lưu lựa chọn cho 1 hoặc nhiều ngày (choice=null để hủy). Ngày đã qua → LOCKED; hôm nay / ngày mai theo giờ chốt sổ.
  * → { savedAt, count, late } · late = giờ đăng ký bất thường hôm nay ('HH:MM' | null)
  */
 export const saveChoices = (code, dates, choice) => put(`/api/Employees/${enc(code)}/Registrations`, { dates, choice });
@@ -205,8 +207,9 @@ export const saveRegistrations = (manager, changes) => put(`/api/Managers/${enc(
 /** Danh sách suất hôm nay + trạng thái đã lấy → { date, menu, slots, items } */
 export const getKitchenToday = () => get('/api/Kitchen/Today');
 
-/** Quét thẻ khi phát suất → result: 'ok' | 'already' | 'not_registered' */
-export const pickup = (code) => post('/api/Kitchen/Pickups', { code });
+/** Quét thẻ khi phát suất → result: 'ok' | 'already' | 'not_registered' | 'early' | 'over'
+ *  not_registered + canWalk: bếp được chọn "Lấy bánh" → gọi lại với walk = true → phát Bánh ngọt, tính là không đăng ký mà lấy (walk) */
+export const pickup = (code, walk = false) => post('/api/Kitchen/Pickups', walk ? { code, walk: true } : { code });
 
 /** Kế hoạch bếp 14 ngày → { generatedAt, days, picked } */
 export const getKitchenPlan = () => get('/api/Kitchen/Plan?days=14');

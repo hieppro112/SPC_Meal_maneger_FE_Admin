@@ -9,12 +9,12 @@ import { ORDER, TIMING, slotsOf, otText } from './MealTimes';
 const CELLS = [
   [<i className="sq main tl-k">✓ Chính</i>, 'Đã đăng ký món chính', 'Tên món ở tiêu đề ngày'],
   [<i className="sq banh tl-k">✓ Bánh</i>, 'Đã đăng ký bánh ngọt'],
-  [<i className="sq main tl-k tl-pend">Chính<i className="tl-pdot" /></i>, 'Vừa đổi, chưa bấm Xong', 'Đã lưu, bấm Xong để xác nhận'],
+  [<i className="sq main tl-k tl-pend">Chính<i className="tl-pdot" /></i>, 'Vừa đổi, chưa bấm Xong', 'CHƯA lưu · bấm Xong để lưu'],
   [<i className="sq tl-k tl-k-empty">Chưa ĐK</i>, 'Đi làm, chưa đăng ký'],
   [<i className="sq off tl-k" />, 'Ngày nghỉ'],
-  [<i className="sq tl-k tl-lock"><Icon d={I.lock} size={12} w={3} /></i>, `Đã chốt sổ (sau ${CUTOFF})`, 'Không đổi, không hủy được'],
-  [<i className="sq banh tl-k tl-k-bt">✓ Bánh<em className="tl-bt">Bất thường</em></i>, 'Đã đăng ký bất thường', `Đăng ký sau ${CUTOFF}, chỉ có Bánh`],
-  [<i className="sq tl-k tl-k-add">+ ĐK bất thường</i>, 'Hôm nay chưa có suất', 'Bấm để đăng ký bất thường'],
+  [<i className="sq tl-k tl-lock"><Icon d={I.lock} size={12} w={3} /></i>, `Đã chốt sổ (sau ${CUTOFF} ngày hôm trước)`, 'Hôm nay luôn chốt · ngày mai chốt từ ' + CUTOFF + ' hôm nay · không đổi, không hủy được'],
+  [<i className="sq banh tl-k tl-k-bt">✓ Bánh<em className="tl-bt">Bất thường</em></i>, 'Đã đăng ký bất thường', `Đăng ký sau giờ chốt sổ, chỉ có Bánh`],
+  [<i className="sq tl-k tl-k-add">+ ĐK bất thường</i>, 'Ngày đã chốt, chưa có suất', 'Bấm để đăng ký bất thường'],
 ];
 
 export default function TeamHelp({ onClose }) {

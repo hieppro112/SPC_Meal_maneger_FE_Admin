@@ -97,13 +97,17 @@ export default function App() {
   /* trang Meal Manager: bấm Thoát luôn hỏi lại, cùng câu chữ với màn đăng ký nhóm; màn Thực đơn còn ô chưa bấm Xong thì nói rõ số ô */
   const menuPend = useRef(0);
   const setMenuPend = useCallback((n) => { menuPend.current = n; }, []);
-  const exitIT = () => {
+  /* rời màn Thực đơn khi còn ô chưa bấm Xong → hỏi lại (các ô đó CHƯA lưu, rời màn sẽ mất) */
+  const leaveMenu = (go, what) => {
     const n = screen === 'admin' ? menuPend.current : 0;
-    if (!n) return setModal({ tone: 'warn', icon: I.out, title: 'Đăng xuất?',
-      body: `Bạn sẽ trở về màn hình đăng nhập.${screen === 'admin' ? ' Mọi thay đổi thực đơn đã được lưu.' : ''}`, ok: 'Đăng xuất', no: 'Ở lại', onOk: exit });
-    setModal({ tone: 'warn', icon: I.out, title: `Còn ${n} ô thực đơn chưa xác nhận`,
-      body: 'Các thay đổi đã được lưu, nhưng bạn chưa bấm Xong để xác nhận. Bạn vẫn muốn đăng xuất?',
-      ok: 'Vẫn đăng xuất', no: 'Ở lại', onOk: exit });
+    if (!n) return go();
+    setModal({ tone: 'warn', icon: I.alert, title: `Còn ${n} ô thực đơn chưa lưu`,
+      body: `Bạn chưa bấm Xong nên ${n} ô vừa đổi CHƯA được lưu. ${what} thì các thay đổi này sẽ mất.`,
+      ok: `Bỏ thay đổi, ${what.toLowerCase()}`, no: 'Ở lại', onOk: go });
+  };
+  const exitIT = () => {
+    if (screen === 'admin' && menuPend.current) return leaveMenu(exit, 'Đăng xuất');
+    setModal({ tone: 'warn', icon: I.out, title: 'Đăng xuất?', body: 'Bạn sẽ trở về màn hình đăng nhập.', ok: 'Đăng xuất', no: 'Ở lại', onOk: exit });
   };
   const switchUser = useCallback((code) => {
     api.login(code).then(login).catch((e) => toast(e.message, 'bad'));
@@ -132,10 +136,10 @@ export default function App() {
         <div key={'h' + slide} className={'wrap itrow' + anim}>
           <div className="brand"><img src={APPLOGO} alt="" /><div>Meal Manager<small>Suất ăn tăng ca</small></div></div>
           <nav className="tabs fixed" aria-label="Chuyển màn hình Meal Manager">
-            {IT_TABS.map(([v, l, ic]) => <button key={v} aria-pressed={screen === v} onClick={() => openTab(v)}><Icon d={ic} size={18} />{l}</button>)}
+            {IT_TABS.map(([v, l, ic]) => <button key={v} aria-pressed={screen === v} onClick={() => (v === screen ? null : leaveMenu(() => openTab(v), `Sang ${l}`))}><Icon d={ic} size={18} />{l}</button>)}
           </nav>
           <div className="itrow-r">
-            {both && <button className="btn ws-go back" onClick={toTeam}><Icon d={I.left} size={16} w={3} /><Icon d={I.team} size={18} w={2.6} />Đăng ký cho nhóm</button>}
+            {both && <button className="btn ws-go back" onClick={() => leaveMenu(toTeam, 'Sang Đăng ký cho nhóm')}><Icon d={I.left} size={16} w={3} /><Icon d={I.team} size={18} w={2.6} />Đăng ký cho nhóm</button>}
             <button className="btn sm" onClick={exitIT}><Icon d={I.out} size={16} />Thoát</button>
           </div>
         </div>

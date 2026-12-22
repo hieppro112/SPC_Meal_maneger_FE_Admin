@@ -8,7 +8,7 @@ import Ring from '../components/Ring';
 import { Icon, I } from '../components/Icon';
 import useScanner from '../hooks/useScanner';
 import { DISHES, BANH, CUTOFF } from '../data/mockData';
-import { dayLabel, fromKey } from '../utils/date';
+import { dayLabel, fromKey, hhmm } from '../utils/date';
 import { isMealManager } from '../utils/route';
 import Loading from '../components/Loading';
 
@@ -61,12 +61,18 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
   const pct = work.length ? Math.round((doneWork / work.length) * 100) : 100;
   const full = doneWork === work.length;
   const label = (x) => dayLabel(fromKey(x.date));
-  const closed = api.isClosed();   // đã qua giờ chốt sổ hôm nay
+  const closed = api.isClosed();   // đã qua giờ chốt sổ hôm nay (14:00) → suất ngày mai đã chốt
+  /* ngày đã chốt sổ: hôm nay luôn chốt · ngày mai chốt từ 14:00 hôm nay (suất ngày D chốt lúc 14:00 ngày D-1) */
+  const lkX = (x) => api.isLockedDay(days.indexOf(x), closed);
+  const word = (x) => (x.isToday ? 'hôm nay' : 'ngày mai');
+  const cutX = (x) => `${CUTOFF} ${x.isToday ? 'hôm qua' : 'hôm nay'}`;
+  const openWork = work.filter((x) => !lkX(x));   // ngày làm còn đổi / chọn hàng loạt được
 
-  /* lưu ngay: cập nhật giao diện trước, lỗi thì hoàn tác */
+  /* lưu ngay: cập nhật giao diện trước, lỗi thì hoàn tác · ngày đã chốt sổ: đăng ký thêm = bất thường (ghi giờ, server cũng ghi) */
   const save = (dates, choice, okMsg) => {
     const prev = daysRef.current;
-    setDays((ds) => ds.map((x) => (dates.includes(x.date) ? { ...x, choice } : x)));
+    setDays((ds) => ds.map((x, i) => (dates.includes(x.date)
+      ? { ...x, choice, late: api.isLockedDay(i, closed) ? (choice ? x.late || hhmm() : null) : x.late } : x)));
     api.saveChoices(code, dates, choice)
       .then((r) => { setLast(r.savedAt); setDays((ds) => ds.map((x) => (x.isToday && dates.includes(x.date) ? { ...x, late: r.late } : x))); if (okMsg) toast(okMsg); })
       .catch((e) => { setDays(prev); toast(e.message, 'bad'); });
@@ -74,12 +80,12 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
 
   const choose = (x, opt) => {
     if (x.choice === opt) return;
-    /* hôm nay sau giờ chốt sổ: chỉ người chưa đăng ký, chỉ Bánh ngọt, tính là đăng ký bất thường */
-    if (x.isToday && closed) {
+    /* ngày đã chốt sổ: chỉ người chưa đăng ký, chỉ Bánh ngọt, tính là đăng ký bất thường */
+    if (lkX(x)) {
       if (x.choice) return;
       return ask({ tone: 'warn', icon: I.clock, title: 'Đăng ký bất thường?',
-        body: `Hôm nay đã chốt sổ lúc ${CUTOFF}. Bạn vẫn đăng ký được nhưng chỉ có Bánh ngọt, và suất này được tính là đăng ký bất thường.`,
-        ok: 'Đăng ký Bánh ngọt', no: 'Thôi', onOk: () => save([x.date], 'banh', `Đã đăng ký bất thường hôm nay: Bánh ngọt · ăn ${x.mealTime}`) });
+        body: `Suất ${word(x)} đã chốt sổ lúc ${cutX(x)}. Bạn vẫn đăng ký được nhưng chỉ có Bánh ngọt, và suất này được tính là đăng ký bất thường.`,
+        ok: 'Đăng ký Bánh ngọt', no: 'Thôi', onOk: () => save([x.date], 'banh', `Đã đăng ký bất thường ${word(x)}: Bánh ngọt · ăn ${x.mealTime}`) });
     }
     const run = () => save([x.date], opt, `${x.choice ? 'Đã đổi' : 'Đã đăng ký'} ${label(x)}: ${x.menu[opt].name} · ăn ${x.mealTime}`);
     if (x.isOff && !x.choice) {
@@ -92,15 +98,15 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
     body: `Hủy suất ăn ${x.mealTime} ngày ${label(x)} (${x.menu[x.choice].name}).`, ok: 'Hủy đăng ký', no: 'Giữ lại',
     onOk: () => save([x.date], null, `Đã hủy ${label(x)}`) });
   const bulk = (opt) => {
-    const ts = work.filter((x) => x.choice !== opt);
+    const ts = openWork.filter((x) => x.choice !== opt);   // bỏ qua ngày đã chốt sổ
     if (!ts.length) return toast('Các ngày làm đã chọn món này rồi');
     save(ts.map((x) => x.date), opt, `Đã chọn ${opt === 'main' ? 'món chính' : 'Bánh ngọt'} cho ${ts.length} ngày làm`);
   };
   const clearAll = () => {
-    const ts = future.filter((x) => x.choice);
+    const ts = future.filter((x) => x.choice && !lkX(x));
     if (!ts.length) return toast('Chưa có ngày nào để bỏ chọn');
     ask({ tone: 'danger', icon: I.alert, title: 'Bỏ chọn tất cả?',
-      body: `Hủy đăng ký ${ts.length} ngày từ ngày mai trở đi. Hôm nay giữ nguyên.`, ok: 'Bỏ chọn tất cả', no: 'Giữ lại',
+      body: `Hủy đăng ký ${ts.length} ngày chưa chốt sổ. ${closed ? 'Hôm nay và ngày mai' : 'Hôm nay'} đã chốt sổ nên giữ nguyên.`, ok: 'Bỏ chọn tất cả', no: 'Giữ lại',
       onOk: () => save(ts.map((x) => x.date), null, `Đã bỏ chọn ${ts.length} ngày`) });
   };
 
@@ -111,7 +117,7 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
         <div className="eh-who"><div><b>{user.name}</b><span>MSNV {code} · {user.dept} · {sh.name}</span></div></div>
         <div className="eh-next">
           <span className="circ">{tItem ? <FoodArt item={tItem} /> : <Icon d={I.x} size={20} />}</span>
-          <div><small><Icon d={closed ? I.lock : I.clock} size={11} />Hôm nay · {closed ? (t.late ? `đăng ký bất thường ${t.late}` : 'đã chốt sổ') : `chốt sổ ${CUTOFF}`} · ăn {t.mealTime}</small>
+          <div><small><Icon d={I.lock} size={11} />Hôm nay · {t.late ? `đăng ký bất thường ${t.late}` : 'đã chốt sổ'} · ăn {t.mealTime}</small>
             <b>{tItem ? (t.choice === 'banh' ? 'Bánh ngọt' : tItem.name) : 'Không đăng ký suất'}</b></div>
         </div>
         <div className="eh-ring"><Ring pct={pct} /><div><b>{doneWork}/{work.length} ngày làm</b>
@@ -132,7 +138,7 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
         <span><i style={{ background: 'var(--ok)' }} />Đã gửi</span>
         <span><i style={{ background: 'var(--warn)' }} />Chưa đăng ký</span>
         <span><i style={{ background: '#b4bcc8' }} />Nghỉ ({sh.name}: {sh.desc})</span>
-        <span><i style={{ background: 'var(--brand)' }} />Hôm nay · chốt sổ {CUTOFF} (sau đó chỉ Bánh ngọt)</span>
+        <span><i style={{ background: 'var(--brand)' }} />Đăng ký trước {CUTOFF} ngày hôm trước (sau đó chỉ Bánh ngọt)</span>
         {/* giờ ăn đổi theo số giờ OT từng ngày (ghi trên mỗi thẻ) → nói rõ quy tắc của ca mình */}
         <MealTimes shift={sh.code} name={sh.name} />
       </div>
@@ -142,6 +148,6 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
         <button className="chipbtn plain" onClick={clearAll}>Bỏ chọn</button>
       </div>
     </div>
-    <div className="cards14">{days.map((x) => <DayCard key={x.date} day={x} closed={closed} onChoose={choose} onCancel={cancel} />)}</div>
+    <div className="cards14">{days.map((x, i) => <DayCard key={x.date} day={x} lock={api.isLockedDay(i, closed)} tomorrow={i === 1} onChoose={choose} onCancel={cancel} />)}</div>
   </>;
 }
