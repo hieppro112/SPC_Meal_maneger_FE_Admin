@@ -11,7 +11,11 @@ import TeamTrend from '../components/TeamTrend';
 import PersonDetail from '../components/PersonDetail';
 import PeopleList from '../components/PeopleList';
 import DayStrip from '../components/DayStrip';
-import { ST_NAME, ODD_KINDS, byName, nz, blank, addMeal, sumOf, pct1, pctText } from '../utils/mealStats';
+import FlowGaps from '../components/FlowGaps';
+
+const CELL_TAB = ['miss', 'offReg', 'late', 'skip', 'wait', 'walk'];   // ô số có tab riêng ở bảng nhân viên
+const CELL_SORT = ['working', 'main', 'banh', 'ate'];                    // ô số không có tab riêng → tab Tất cả, xếp theo cột này
+import { ST_NAME, byName, nz, blank, addMeal, sumOf, pct1, pctText, flowGaps } from '../utils/mealStats';
 import { NO_FILTER, TARGET, LIMIT, REF, match, teamOf, sumPeople, ofKind, rateOfKind, over, vsLimit, remindOf, weeksOf, MIN_DAY, MAX_DAY, fixRange } from '../utils/teamStats';
 import { WD, ddmm, dayLabel, fromKey, today, keyOf, addDays } from '../utils/date';
 import { CUTOFF } from '../data/mockData';
@@ -61,6 +65,7 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
   const [who, setWho] = useState('');                // MSNV đang mở popup chi tiết nhân viên ('' = đóng)
   const [hist, setHist] = useState(null);            // 28 ngày đã qua, tải khi mở popup chi tiết lần đầu
   const [cmd, setCmd] = useState(null);              // lệnh cho danh sách nhân viên: { tab, q }
+  const [hit, setHit] = useState(null);              // ô số vừa bấm ở bảng theo ca (tô nổi để biết bảng nhân viên đang lọc theo ô nào)
   const [busy, setBusy] = useState(false);
   const [trendRep, setTrendRep] = useState(null);   // số liệu 8 tuần qua (không đổi theo khoảng thời gian đang xem)
   const [stripRep, setStripRep] = useState(null);   // dải 15 ngày: 7 ngày qua · hôm nay · 7 ngày tới (luôn hiện)
@@ -133,7 +138,7 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
   }, [needHist, user.code, toast]);
   const keep = useCallback((p, m, past, all) => match({ shift: all ? '' : f.shift, slot: f.slot, date: past ? '' : f.date }, p, m), [f.shift, f.slot, f.date]);
 
-  const pickPeriod = (k) => { setPeriod(k); setF((x) => ({ ...x, date: '' })); };
+  const pickPeriod = (k) => { setHit(null); setPeriod(k); setF((x) => ({ ...x, date: '' })); };
   /* gõ / chọn ngày: chờ 0,5 giây sau lần đổi cuối rồi mới áp dụng (gõ dở năm "0202" thì chưa tải) */
   const editDay = (moved, v) => {
     const d = { ...draft, [moved]: v }, lo = keyAt(MIN_DAY), hi = keyAt(MAX_DAY), ok = (k) => k && k >= lo && k <= hi;
@@ -142,9 +147,10 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
     if (!ok(d.from) || !ok(d.to)) return;
     timer.current = setTimeout(() => { const [a, b] = fixRange(offsetOf(d.from), offsetOf(d.to), moved); setRange({ from: keyAt(a), to: keyAt(b) }); setPeriod('custom'); setF((x) => ({ ...x, date: '' })); }, 500);
   };
-  const toggle = (dim, v) => setF((x) => ({ ...x, [dim]: x[dim] === v ? '' : v }));
+  const toggle = (dim, v) => { setHit(null); setF((x) => ({ ...x, [dim]: x[dim] === v ? '' : v })); };
   /* bấm 1 ngày trên dải: thuộc khoảng đang xem → lọc / bỏ lọc ngày đó · ngoài khoảng → chuyển sang 7 ngày qua / hôm nay / 7 ngày tới rồi lọc ngày đó */
   const pickDay = (d) => {
+    setHit(null);
     if (rep.days.length > 1 && rep.days.some((x) => x.date === d.date)) { toggle('date', d.date); return; }
     const k = d.isToday ? 'today' : d.isPast ? 'p7' : 'n7';
     setPeriod(k); setF((x) => ({ ...x, date: k === 'today' ? '' : d.date }));
@@ -216,23 +222,38 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
   })();
   const shiftTot = { ...sumOf(byShift.map((x) => x.a)), people: byShift.reduce((n, x) => n + x.a.codes.size, 0) };
   /* ô "đăng ký mà không ăn": số tô cam; vượt mức tối đa → đỏ. rate = hiện thêm % dưới số */
-  const SkipCell = ({ a, rate }) => {
+  const SkipCell = ({ a, rate, t = {} }) => {
     const r = rateOfKind('skip', a), hi = over('skip', a);
-    return <td className={'tm-skc' + (a.skip ? '' : ' z')} title={a.skip ? `${a.skip} suất đăng ký mà không ăn · ${pctText(r)} số suất · tối đa ${LIMIT.skip}%${hi ? ' · vượt mục tiêu' : ''}` : undefined}>
+    return <td {...t} className={'tm-skc' + (a.skip ? '' : ' z') + (t.className || '')} title={a.skip ? `${a.skip} suất đăng ký mà không ăn · ${pctText(r)} số suất · tối đa ${LIMIT.skip}%${hi ? ' · vượt mục tiêu' : ''}` : undefined}>
       {a.skip ? <><span className={'tm-skp' + (hi ? ' hi' : '')}>{a.skip}</span>{rate && <small>{pctText(r)}</small>}</> : '–'}</td>;
   };
   /* ô "không ĐK mà ăn": nguy hiểm nhất (chỉ được phát Bánh ngọt, bếp không nấu phần này → dễ thiếu bánh cho người đã đăng ký) → số đỏ; vượt mức tối đa → to hơn */
-  const WalkCell = ({ a, rate, cls = '' }) => {
+  const WalkCell = ({ a, rate, cls = '', t = {} }) => {
     const r = rateOfKind('walk', a), hi = over('walk', a);
-    return <td className={'tm-wkc ' + cls + (a.walk ? '' : ' z')} title={a.walk ? `${a.walk} suất ăn mà không đăng ký · nhận Bánh ngọt, bếp không chuẩn bị nên dễ thiếu bánh · ${pctText(r)} lượt làm · tối đa ${LIMIT.walk}%${hi ? ' · vượt mục tiêu' : ''}` : undefined}>
+    return <td {...t} className={'tm-wkc ' + cls + (a.walk ? '' : ' z') + (t.className || '')} title={a.walk ? `${a.walk} suất ăn mà không đăng ký · nhận Bánh ngọt, bếp không chuẩn bị nên dễ thiếu bánh · ${pctText(r)} lượt làm · tối đa ${LIMIT.walk}%${hi ? ' · vượt mục tiêu' : ''}` : undefined}>
       {a.walk ? <><span className={'tm-wkp' + (hi ? ' hi' : '')}>{a.walk}</span>{rate && <small>{pctText(r)}</small>}</> : '–'}</td>;
   };
   /* ô tỉ lệ: chưa đạt mục tiêu → cam */
   const RateCell = ({ v, of, target }) => <td className={'gs' + (!of ? ' z' : v < target ? ' tm-up' : ' tm-ok')}>{of ? <b>{pctText(v)}</b> : '–'}</td>;
-  const ShiftCells = ({ a, people }) => <>
-    <td className="gs">{nz(people)}</td><td className="gs">{nz(a.working)}</td><td className={a.miss ? 'w' : 'z'}>{nz(a.miss)}</td>
-    <td className="gs gl">{nz(a.main)}</td><td className="gl">{nz(a.banh)}</td><td className="b gl">{nz(a.reg)}</td>{!future && <td className={'gl' + (a.late ? ' dkbt-n' : ' z')}>{nz(a.late)}</td>}
-    {!future && <><td className="gs">{nz(a.ate)}</td><SkipCell a={a} rate />{shiftTot.wait > 0 && <td className={a.wait ? '' : 'z'}>{nz(a.wait)}</td>}<WalkCell a={a} rate cls="gs" /></>}
+  /* bấm 1 ô số của bảng theo ca → bảng nhân viên dưới cùng chỉ hiện người của ca đó, đúng loại ô (giống báo cáo công ty)
+   * cột có tab riêng (chưa ĐK, bất thường, không ăn…) → mở tab đó · cột còn lại → tab Tất cả, xếp theo cột đó · bấm lại ô đang chọn = bỏ */
+  const goCell = (x, k, id) => {
+    if (hit === id) { setHit(null); setCmd({ tab: 'all' }); return; }
+    setHit(id);
+    if (x && f.shift && f.shift !== x.k) setF((o) => ({ ...o, shift: '' }));   // đang lọc cả trang theo ca khác → bỏ để thấy người của ca này
+    setCmd({ tab: CELL_TAB.includes(k) ? k : 'all', sort: CELL_SORT.includes(k) ? k : null, flt: { shift: x ? x.name : '' } });
+    setTimeout(() => document.getElementById('ov-list')?.scrollIntoView?.({ behavior: 'smooth' }), 60);
+  };
+  /* thuộc tính cho 1 ô số bấm được: x = dòng ca (null = dòng Tổng) · k = cột */
+  const tap = (x, a, k, cls = '') => {
+    const n = k === 'ppl' ? a.codes?.size || a.people : a[k], on = n > 0, id = (x ? x.k : '*') + '#' + k, lit = on && hit === id;
+    return { className: cls + (on ? ' tt-go' : '') + (lit ? ' tt-hit' : ''), ...(on && { role: 'button', tabIndex: 0, 'aria-pressed': lit, title: lit ? 'Đang lọc bảng nhân viên theo ô này · bấm lại để bỏ' : 'Bấm để xem những người này ở bảng nhân viên',
+      onClick: (e) => { e.stopPropagation(); goCell(x, k, id); }, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); goCell(x, k, id); } } }) };
+  };
+  const ShiftCells = ({ a, people, x }) => <>
+    <td {...tap(x, { people }, 'ppl', 'gs')}>{nz(people)}</td><td {...tap(x, a, 'working', 'gs')}>{nz(a.working)}</td><td {...tap(x, a, 'miss', a.miss ? 'w' : 'z')}>{nz(a.miss)}</td>
+    <td {...tap(x, a, 'main', 'gs gl')}>{nz(a.main)}</td><td {...tap(x, a, 'banh', 'gl')}>{nz(a.banh)}</td><td {...tap(x, a, 'reg', 'b gl')}>{nz(a.reg)}</td>{!future && <td {...tap(x, a, 'late', 'gl' + (a.late ? ' dkbt-n' : ' z'))}>{nz(a.late)}</td>}
+    {!future && <><td {...tap(x, a, 'ate', 'gs')}>{nz(a.ate)}</td><SkipCell a={a} rate t={tap(x, a, 'skip')} />{shiftTot.wait > 0 && <td {...tap(x, a, 'wait', a.wait ? '' : 'z')}>{nz(a.wait)}</td>}<WalkCell a={a} rate cls="gs" t={tap(x, a, 'walk')} /></>}
     <RateCell v={regRate(a)} of={a.working} target={TARGET.reg} />
     {!future && <RateCell v={ateRate1(a)} of={a.ate + a.skip} target={TARGET.ate} />}
   </>;
@@ -351,6 +372,8 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
             <span className="tm-kc">{next.miss ? `${nNext} người · ${next.working} lượt đi làm` : `Đủ cả ${next.working} lượt đi làm`}</span></button>
         </>}
       </div>
+      {/* chênh lệch theo 4 nhóm của quy trình (bước 16), cùng cách đếm với báo cáo công ty */}
+      {!future && <FlowGaps g={flowGaps(persons.flatMap((p) => p.a.list))} scope="trong nhóm" onSkip={() => openList('skip')} />}
 
       {/* 4. biểu đồ + suất bỏ theo người + món | bảng nhân viên */}
       <div className="ov-two">
@@ -378,8 +401,7 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
               {showNext && <th className="gs">13 ngày tới<small className="ov-sub">lượt chưa ĐK</small></th>}</tr></thead>
             <tbody>
               {list.map((p) => { const x = rank.get(p.code); return <tr key={p.code} onClick={() => openPerson(p)} title="Bấm để xem chi tiết">
-                <td className="l who"><button className="ov-pick"><b>{p.name}</b></button><small>{p.code} · {p.shiftName}</small>
-                  {x && <span className="tm-tags">{x.items.map((it) => <em key={it.kind} className={it.high || it.danger ? 'hi' : ''}>{ODD_KINDS[it.kind][0]}</em>)}</span>}</td>
+                <td className="l who"><button className="ov-pick"><b>{p.name}</b></button><small>{p.code} · {p.shiftName}</small></td>
                 <Cells a={p.a} n13={nextMiss(p)} hot={x?.items.some((it) => it.kind === rateKind)} />
               </tr>; })}
               {!rows.length && <tr><td colSpan="10" className="l"><div className="empty">Không có nhân viên nào khớp bộ lọc.</div></td></tr>}
@@ -393,10 +415,10 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
       {/* 4b. tổng hợp theo ca */}
       <div className="rcard tm-shift">
         <div className="ov-head">
-          <h3>Tổng hợp theo ca<small>{byShift.length > 1 ? 'bấm 1 dòng để lọc cả trang theo ca đó' : 'nhóm chỉ có 1 ca'}</small></h3>
+          <h3>Tổng hợp theo ca<small>bấm 1 ô số để xem những người đó ở bảng nhân viên{byShift.length > 1 ? ' · bấm tên ca để lọc cả trang' : ''}</small></h3>
           <small className="ov-when r">{oneDay ? when : <>Cộng {rep.days.length} ngày · {when}</>}</small>
         </div>
-        <div className="rtw"><table className="rtbl grid ov-tbl">
+        <div className="rtw"><table className="rtbl grid ov-tbl tm-shtbl">
           <thead>
             <tr><th rowSpan="2" className="l">Ca · giờ ăn</th><th rowSpan="2" className="gs">Người</th>
               <th colSpan="2" className="grp gs">Lượt đi làm</th><th colSpan={future ? 3 : 4} className="grp gs gl">Suất đăng ký</th>
@@ -410,10 +432,10 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
             {byShift.map((x) => <tr key={x.k} className={f.shift === x.k ? 'on' : f.shift ? 'tm-dim' : ''} onClick={byShift.length > 1 ? () => toggle('shift', x.k) : undefined}
               title={byShift.length > 1 ? (f.shift === x.k ? 'Bấm để bỏ lọc ca' : 'Bấm để lọc theo ca này') : undefined}>
               <td className="l"><b>{x.name}</b><small>{[...x.slots].map((k) => slotOf[k]?.time).filter(Boolean).sort().join(' · ')}</small></td>
-              <ShiftCells a={x.a} people={x.a.codes.size} /></tr>)}
+              <ShiftCells a={x.a} people={x.a.codes.size} x={x} /></tr>)}
             {!byShift.length && <tr><td colSpan="14" className="l"><div className="empty">Không có số liệu</div></td></tr>}
           </tbody>
-          {byShift.length > 1 && <tfoot><tr><td className="l">Tổng<small>{byShift.length} ca</small></td><ShiftCells a={shiftTot} people={shiftTot.people} /></tr></tfoot>}
+          {byShift.length > 1 && <tfoot><tr><td className="l">Tổng<small>{byShift.length} ca</small></td><ShiftCells a={shiftTot} people={shiftTot.people} x={null} /></tr></tfoot>}
         </table></div>
       </div>
 
@@ -428,7 +450,7 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
       </div>
 
       {/* 5. danh sách đầy đủ + lịch từng ngày: cuộn xuống */}
-      <PeopleList persons={persons} tot={tot} future={future} oneDay={oneDay} slotOf={slotOf} day={dayShort} where={where} when={when} cmd={cmd} cal onPick={openPerson} />
+      <PeopleList persons={persons} tot={tot} future={future} oneDay={oneDay} slotOf={slotOf} day={dayShort} where={where} when={when} cmd={cmd} cal onManual={() => setHit(null)} onPick={openPerson} />
       {whenAt && <SkipWhen key={JSON.stringify(whenAt.init)} name="Cả nhóm" kind={pieKind} init={whenAt.init} avg={limitAvg} avgName={REF} rates={false}
         slots={rep.slots} day={dayShort} scope={when} meals={meals} onClose={closeWhen} onFilter={null} />}
       {whoRow && <PersonDetail p={whoRow} when={f.date ? dayShort(f.date) : when} future={future} judge={vsLimit} refShort="mức tối đa" refGood="mục tiêu" over={1}
