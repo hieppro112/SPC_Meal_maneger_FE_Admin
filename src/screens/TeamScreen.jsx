@@ -370,7 +370,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
   };
   const totalMiss = menuDays.reduce((s, _, i) => (live(i) ? s + stat(i).miss : s), 0);
   const miss = all ? totalMiss : sel > 0 || !closed ? stat(sel).miss : 0;   // suất trống trong phạm vi → nút tiêu đề nhấp nháy
-  /* đếm số suất Chính / Bánh trong phạm vi (mọi ngày từ mai, hoặc ngày đang chọn) */
+  /* đếm số suất Chính / Bánh trong phạm vi (mọi ngày làm — gồm hôm nay khi chưa chốt sổ —, hoặc ngày đang chọn) */
   const countOf = (m) => {
     const n = { main: 0, banh: 0 };
     m.days.forEach((x, i) => { if ((all ? live(i) : i === sel) && x.choice) n[x.choice]++; });

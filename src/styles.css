@@ -1850,6 +1850,11 @@ span.mt-line span{display:inline;gap:0}
 
 /* Thống kê nhóm: tự chọn từ ngày → đến ngày (cạnh các nút khoảng thời gian; viền xanh khi đang dùng) */
 .tm-range{display:flex;align-items:center;gap:2px;height:34px;padding:0 4px;border:1.5px solid var(--sky-line);border-radius:10px;background:var(--card);font-size:13px;color:var(--muted)}.tm-range.on{border-color:var(--brand);background:var(--brand-bg)}
+/* Thống kê công ty: ô chọn xưởng (Factory (New)) */
+.ov-fac{display:flex;align-items:center;gap:4px;height:34px;padding:0 4px 0 9px;border:1.5px solid var(--sky-line);border-radius:10px;background:var(--card);color:var(--muted);cursor:pointer}
+.ov-fac.on{border-color:var(--brand);background:var(--brand-bg);color:var(--brand)}
+.ov-fac select{font:inherit;font-size:13px;font-weight:700;color:var(--ink);border:0;background:transparent;padding:2px 2px;cursor:pointer;max-width:180px}
+.ov-fac.on select{color:var(--brand)}.ov-fac select:focus-visible{outline:2px solid var(--brand);outline-offset:0;border-radius:6px}
 .tm-range input{font:inherit;font-size:13px;font-weight:700;color:var(--ink);border:0;background:transparent;padding:2px 4px;min-width:0;border-radius:6px}.tm-range.on input{color:var(--brand)}.tm-range input:focus-visible{outline:2px solid var(--brand);outline-offset:0}
 /* Thống kê nhóm: cột chồng 1 cột / ngày → số trong từng phần */
 .rchart .rin:is(.ate,.walk,.miss){fill:#fff}.rchart .rin:is(.wait,.skip){fill:var(--ink)}
