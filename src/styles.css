@@ -2444,3 +2444,18 @@ body:has(.ov-one){font-family:"Inter","Segoe UI",system-ui,sans-serif;font-varia
 .tbl.tl-text .sq.hit.main,.tbl.tl-text .sq.hit.banh{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--gold)}
 .tl-empty{font-size:11.5px;font-weight:700;color:#c98a5e}
 .tfoot .sq.tl-k.tl-k-empty{background:#fff;border:1.5px dashed #f0b48a;color:#c98a5e}
+/* ô vừa đổi nhưng CHƯA bấm Xong: nền nhạt + viền đứt + chấm cam góc phải → khác ô đã xác nhận (tô đặc ✓) */
+.tbl.tl-text .sq{position:relative}
+.tbl.tl-text .sq.main.tl-pend:not(.tl-lock),.tfoot .sq.main.tl-k.tl-pend{background:color-mix(in srgb,var(--brand) 12%,#fff);border:2px dashed var(--brand);color:var(--brand);box-shadow:none}
+.tbl.tl-text .sq.banh.tl-pend:not(.tl-lock){background:color-mix(in srgb,var(--gold) 18%,#fff);border:2px dashed var(--gold);color:var(--gold-ink);box-shadow:none}
+.tbl.tl-text .sq.tl-pend:not(.main):not(.banh){background:#fff5f3;border:2px dashed #e0614a}
+.tbl.tl-text .sq.tl-pend:not(.main):not(.banh) .tl-empty{color:#c2412d;text-decoration:line-through}
+.tl-pdot{position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:var(--warn,#f08a24);box-shadow:0 0 0 1.5px #fff;animation:tlpd 1.6s ease-in-out infinite;pointer-events:none}
+.tfoot .sq.tl-k.tl-pend{position:relative}
+@keyframes tlpd{50%{transform:scale(1.25)}}
+/* nút Xong: còn ô chưa xác nhận → số đỏ + nhịp sáng */
+.btn.xong .xg-n{font-style:normal;min-width:22px;height:22px;padding:0 6px;margin-left:2px;border-radius:11px;background:#e0614a;color:#fff;font-size:13px;font-weight:800;display:inline-grid;place-items:center;box-shadow:0 0 0 2px #fff}
+.btn.xong.has{animation:xgPulse 1.8s ease-in-out infinite}
+@keyframes xgPulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--brand) 25%,transparent)}}
+@media(prefers-reduced-motion:reduce){.tl-pdot,.btn.xong.has{animation:none}}
+.thead .clr-all:disabled{opacity:.35;cursor:not-allowed}.thead .clr-all:disabled:hover{color:inherit;border-color:inherit}
