@@ -533,7 +533,8 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
       let main = 0, banh = 0;
       team.forEach((m) => m.days.forEach((x, i) => { if (live(i) && x.choice) (x.choice === 'main' ? main++ : banh++); }));
       const people = team.filter((m) => m.days.some((x, i) => live(i) && x.choice)).length;
-      return <Celebrate sum={{ people, main, banh, miss: totalMiss }} onHome={onExit} onStay={() => setDone(false)} />;
+      return <Celebrate sum={{ people, main, banh, miss: totalMiss }} onStay={() => setDone(false)}
+        onMiss={() => { setDone(false); setOnlyMiss(true); setQ(''); }} />;
     })()}
 
     {zoom !== null && (() => {

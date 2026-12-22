@@ -29,20 +29,22 @@ function Confetti({ n = 90 }) {
 
 /**
  * Bấm Xong → báo đăng ký thành công + pháo giấy.
- * sum: { people, main, banh, miss }  ·  onHome: về màn quét thẻ (đăng xuất)  ·  onStay: đóng, ở lại chỉnh tiếp
+ * sum: { people, main, banh, miss }  ·  onStay: đóng thông báo, ở lại màn đăng ký
+ * onHome (tùy chọn): có thì hiện nút "Về trang chủ" + tự về sau 15 giây; không có thì chỉ là thông báo, KHÔNG thoát
+ * onMiss (tùy chọn): còn suất trống → nút "Xem suất còn trống"
  */
-export default function Celebrate({ sum, onHome, onStay }) {
+export default function Celebrate({ sum, onHome, onStay, onMiss }) {
   const [left, setLeft] = useState(AUTO_HOME);
   useEffect(() => {
-    const t = setInterval(() => setLeft((s) => s - 1), 1000);
+    const t = onHome ? setInterval(() => setLeft((s) => s - 1), 1000) : null;
     const h = (e) => { if (e.key === 'Escape') onStay(); };
     window.addEventListener('keydown', h);
-    return () => { clearInterval(t); window.removeEventListener('keydown', h); };
-  }, [onStay]);
-  useEffect(() => { if (left <= 0) onHome(); }, [left, onHome]);
+    return () => { if (t) clearInterval(t); window.removeEventListener('keydown', h); };
+  }, [onStay, onHome]);
+  useEffect(() => { if (onHome && left <= 0) onHome(); }, [left, onHome]);
 
   return (
-    <div className="celebrate" role="dialog" aria-modal="true" aria-labelledby="cel-title">
+    <div className="celebrate" role="dialog" aria-modal="true" aria-labelledby="cel-title" onClick={(e) => { if (!onHome && e.target === e.currentTarget) onStay(); }}>
       <Confetti />
       <div className="cel-card">
         <div className="cel-ok"><Icon d={I.check} size={44} w={3.2} /></div>
@@ -53,11 +55,18 @@ export default function Celebrate({ sum, onHome, onStay }) {
           <span className="db"><b>{sum.banh}</b>Bánh ngọt</span>
         </div>
         {sum.miss > 0 && <p className="cel-warn"><Icon d={I.alert} size={15} w={2.6} />Còn {sum.miss} suất ngày làm chưa chọn món</p>}
-        <div className="cel-act">
-          <button className="btn cel-home" onClick={onHome} autoFocus><Icon d={I.home} size={20} w={2.6} />Về trang chủ</button>
-          <button className="btn cel-stay" onClick={onStay}><Icon d={I.left} size={18} w={2.8} />Ở lại chỉnh tiếp</button>
-        </div>
-        <small className="cel-auto">Tự về trang chủ sau {Math.max(left, 0)} giây</small>
+        {onHome ? <>
+          <div className="cel-act">
+            <button className="btn cel-home" onClick={onHome} autoFocus><Icon d={I.home} size={20} w={2.6} />Về trang chủ</button>
+            <button className="btn cel-stay" onClick={onStay}><Icon d={I.left} size={18} w={2.8} />Ở lại chỉnh tiếp</button>
+          </div>
+          <small className="cel-auto">Tự về trang chủ sau {Math.max(left, 0)} giây</small>
+        </> : (
+          <div className="cel-act">
+            <button className="btn cel-home" onClick={onStay} autoFocus><Icon d={I.check} size={20} w={2.8} />Đóng</button>
+            {sum.miss > 0 && onMiss && <button className="btn cel-stay" onClick={onMiss}><Icon d={I.alert} size={18} w={2.6} />Xem {sum.miss} suất còn trống</button>}
+          </div>
+        )}
       </div>
     </div>
   );
