@@ -30,14 +30,12 @@ Sau khi đăng nhập bằng tài khoản S-Patrol, app chọn màn theo vai tr�
 
 ```
 ┌ Thanh đầu trang ─────────────────────────────────────────────────────────────┐
-│ Người đăng nhập │ Số nhân viên │ Suất còn trống │ Đã lưu │ Thống kê … Thoát │
+│ Người đăng nhập │ Số nhân viên │ Suất còn trống │ Đã lưu │ Thống kê ? Thoát │
 ├ Thanh công cụ ───────────────────────────────────────────────────────────────┤
 │ Quét thêm NV │ Hoàn tác │ Đăng ký bất thường │ Chọn nhiều: Chính Bánh Xóa    │
 ├ Bảng ────────────────────────────────────────────────────────────────────────┤
 │ Tìm tên / MSNV │ 14 ngày: ảnh món, tên món, số suất       │ Chọn tất cả │ ✕ │
 │ Nhân viên      │ 14 ô đăng ký                             │ Chính/Bánh  │   │
-├ Chú thích ───────────────────────────────────────────────────────────────────┤
-│ Ý nghĩa từng loại ô, giờ ăn theo ca                                          │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -51,6 +49,7 @@ Sau khi đăng nhập bằng tài khoản S-Patrol, app chọn màn theo vai tr�
 | **Đã lưu HH:MM** | Lần lưu gần nhất từ lúc mở màn |
 | **Thống kê nhóm** / **Thống kê** | Quản lý xem nhóm của mình; IT / Admin xem toàn công ty |
 | **Bếp & Thực đơn** | Chỉ IT / Admin Band 1–5 |
+| **?** | Mở hộp hướng dẫn: ý nghĩa các ô, cách bấm, giờ ăn theo ca |
 | **Thoát** | Đăng xuất, luôn hỏi lại |
 | **Xong** | Chỉ hiện khi có ô vừa đổi, kèm số ô chờ xác nhận |
 
@@ -152,7 +151,7 @@ Giờ ăn phụ thuộc ca và số giờ OT, khai báo ở `MEAL_SLOTS` trong `
 | B2 | 2,25h | 17:30–18:05 | Trước ca |
 | B2 | 1,25h | 18:30–19:00 | Trước ca |
 
-Bảng này dùng cho dòng chú thích dưới bảng. Giờ ăn của từng ô (`mealTime`) do máy chủ trả về, nên khi đổi giờ phải sửa cả hai nơi.
+Bảng này dùng cho hộp hướng dẫn (nút ?). Giờ ăn của từng ô (`mealTime`) do máy chủ trả về, nên khi đổi giờ phải sửa cả hai nơi.
 
 ## 9. Dành cho lập trình viên
 

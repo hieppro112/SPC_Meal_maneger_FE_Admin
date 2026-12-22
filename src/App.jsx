@@ -94,15 +94,16 @@ export default function App() {
   const closeModal = useCallback(() => setModal(null), []);
   const login = useCallback((emp) => { replaceNext.current = true; setUser(emp); setSlide(null); setItTab('admin'); setScreen(routeFor(emp)); }, []);
   const exit = useCallback(() => { replaceNext.current = true; sessionStorage.removeItem('kitchen-view'); setScreen('home'); setUser(null); setModal(null); setSlide(null); }, []);
-  /* màn Thực đơn: số ô vừa đổi chưa bấm Xong → Thoát thì hỏi lại (giống màn đăng ký của leader) */
+  /* trang Meal Manager: bấm Thoát luôn hỏi lại, cùng câu chữ với màn đăng ký nhóm; màn Thực đơn còn ô chưa bấm Xong thì nói rõ số ô */
   const menuPend = useRef(0);
   const setMenuPend = useCallback((n) => { menuPend.current = n; }, []);
   const exitIT = () => {
     const n = screen === 'admin' ? menuPend.current : 0;
-    if (!n) return exit();
-    setModal({ tone: 'warn', icon: I.out, title: 'Chưa bấm Xong',
-      body: `Còn ${n} ô thực đơn vừa đổi nhưng chưa bấm Xong để xác nhận. Các thay đổi đã được lưu. Vẫn thoát?`,
-      ok: 'Thoát', no: 'Ở lại', onOk: exit });
+    if (!n) return setModal({ tone: 'warn', icon: I.out, title: 'Đăng xuất?',
+      body: `Bạn sẽ trở về màn hình đăng nhập.${screen === 'admin' ? ' Mọi thay đổi thực đơn đã được lưu.' : ''}`, ok: 'Đăng xuất', no: 'Ở lại', onOk: exit });
+    setModal({ tone: 'warn', icon: I.out, title: `Còn ${n} ô thực đơn chưa xác nhận`,
+      body: 'Các thay đổi đã được lưu, nhưng bạn chưa bấm Xong để xác nhận. Bạn vẫn muốn đăng xuất?',
+      ok: 'Vẫn đăng xuất', no: 'Ở lại', onOk: exit });
   };
   const switchUser = useCallback((code) => {
     api.login(code).then(login).catch((e) => toast(e.message, 'bad'));
