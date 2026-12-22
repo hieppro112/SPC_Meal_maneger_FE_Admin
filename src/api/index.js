@@ -111,19 +111,42 @@ async function call(method, path, body) {
     emit();
   }
 }
+/**
+ * Ngày IT bấm "Để trống" món → BE trả menu.main / menu.banh = null.
+ * Các màn nhân viên / nhóm / bếp đọc thẳng menu.main.name → điền món giữ chỗ (ô xám, không ảnh) để không trắng trang.
+ * Màn Thực đơn (getMenu) đổi lại thành null để hiện "Chọn món chính".
+ */
+export const EMPTY_DISH = {
+  main: { dishId: null, name: 'Chưa có món', kind: 'none', c1: '#cfd5df', c2: '#aab3c2', bg: '#eef0f4', img: null, empty: true },
+  banh: { dishId: null, name: 'Chưa có bánh', kind: 'none', c1: '#cfd5df', c2: '#aab3c2', bg: '#eef0f4', img: null, empty: true },
+};
+function fillMenus(x) {
+  if (Array.isArray(x)) x.forEach(fillMenus);
+  else if (x && typeof x === 'object') {
+    for (const k of Object.keys(x)) {
+      const v = x[k];
+      if (k === 'menu' && v && typeof v === 'object' && !Array.isArray(v)) {
+        if (!v.main) v.main = { ...EMPTY_DISH.main };
+        if (!v.banh) v.banh = { ...EMPTY_DISH.banh };
+      } else if (v && typeof v === 'object') fillMenus(v);
+    }
+  }
+  return x;
+}
+
 function get(path) {
   const keep = keepFor(path);
   const hit = cache.get(path);
   // trả bản sao: màn hình có sửa trực tiếp dữ liệu cũng không làm hỏng bản trong bộ nhớ tạm
-  if (hit && Date.now() - hit.at < keep) return Promise.resolve(structuredClone(hit.data));
+  if (hit && Date.now() - hit.at < keep) return Promise.resolve(fillMenus(structuredClone(hit.data)));
   if (!inflight.has(path)) {
     const p = call('GET', path)
-      .then((data) => { if (keep) cache.set(path, { at: Date.now(), data: structuredClone(data) }); return data; })
+      .then((data) => { if (keep) cache.set(path, { at: Date.now(), data: structuredClone(data) }); return fillMenus(data); })
       .finally(() => inflight.delete(path));
     inflight.set(path, p);
     return p;
   }
-  return inflight.get(path).then((d) => structuredClone(d));
+  return inflight.get(path).then((d) => fillMenus(structuredClone(d)));
 }
 const put = (path, body) => call('PUT', path, body);
 const post = (path, body) => call('POST', path, body);
@@ -192,7 +215,11 @@ export const getKitchenPlan = () => get('/api/Kitchen/Plan?days=14');
 
 /** Thực đơn từ hôm nay, tối đa MENU_MAX ngày: [{ date, main, banh }]. Ngày chưa lên món: main / banh = null */
 export const getMenu = async (days = MENU_MAX) =>
-  (await get(`/api/Menu?days=${Math.min(days, MENU_MAX)}`)).map((d) => ({ date: d.date, main: d.menu?.main || null, banh: d.menu?.banh || null }));
+  (await get(`/api/Menu?days=${Math.min(days, MENU_MAX)}`)).map((d) => ({
+    date: d.date,
+    main: d.menu?.main && !d.menu.main.empty ? d.menu.main : null,
+    banh: d.menu?.banh && !d.menu.banh.empty ? d.menu.banh : null,
+  }));
 
 /** (Không còn dùng — sửa món qua kho món: saveDish) */
 export const updateMenuItem = () => Promise.reject(new ApiError('UNSUPPORTED', 'Sửa món trong kho món'));
@@ -221,6 +248,10 @@ export const importMenu = (items, overwrite) => post('/api/Menu/Import', { items
  */
 export const setMenuDish = async (dates, opt, dishId) =>
   (await put(`/api/Menu/${opt}`, { dates: [].concat(dates), dishIds: [].concat(dishId) })).count;
+
+/** Để trống món (opt) của 1 hoặc nhiều ngày để chọn lại sau — BE không tự gắn món lại. Trả về số ngày đã để trống. */
+export const clearMenuDish = async (dates, opt) =>
+  (await post(`/api/Menu/${opt}/Clear`, { dates: [].concat(dates) })).count;
 
 /* ---------------- Thống kê toàn công ty (quản lý / bếp / admin / IT) ---------------- */
 
