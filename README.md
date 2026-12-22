@@ -86,6 +86,8 @@ IIS chỉ phục vụ file tĩnh, không có plugin Vite, nên cần tạo **th�
 
 ## Luồng
 
+> Màn đăng ký cho nhóm có tài liệu riêng, mới hơn các bước 1–6 bên dưới: [docs/man-hinh-dang-ky.md](docs/man-hinh-dang-ky.md).
+
 1. **Quét thẻ quản lý** — chỉ mã 2111 (sau này BE kiểm tra Band ≥ 4) → vào thẳng **danh sách nhân viên**. Không đếm ngược.
 2. **Phạm vi** — mặc định **Mọi ngày làm** (nút góc trái tiêu đề bảng). Bấm 1 ngày (tiêu đề ngày hoặc thực đơn bên phải) = **chỉ ngày đó** (cả cột sáng lên); bấm lại ngày đó hoặc nút "Mọi ngày làm" = trở về mọi ngày.
 3. **Bảng nhân viên** — mỗi dòng: tên/MSNV/ca · lịch 14 ô · nút **Chính | Bánh**.

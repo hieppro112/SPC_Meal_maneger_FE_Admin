@@ -14,7 +14,7 @@ import FlowGaps from '../components/FlowGaps';
 const CELL_TAB = ['miss', 'offReg', 'late', 'skip', 'wait', 'walk'];   // ô số có tab riêng ở bảng nhân viên
 const CELL_SORT = ['working', 'main', 'banh', 'ate'];                    // ô số không có tab riêng → tab Tất cả, xếp theo cột này
 import { ST_NAME, byName, nz, blank, addMeal, sumOf, pct1, pctText, flowGaps } from '../utils/mealStats';
-import { NO_FILTER, TARGET, LIMIT, REF, match, teamOf, sumPeople, ofKind, rateOfKind, over, vsLimit, remindOf, weeksOf, MIN_DAY, MAX_DAY, fixRange } from '../utils/teamStats';
+import { NO_FILTER, TARGET, match, teamOf, sumPeople, ofKind, rateOfKind, over, vsLimit, remindOf, weeksOf, MIN_DAY, MAX_DAY, fixRange } from '../utils/teamStats';
 import { WD, ddmm, dayLabel, fromKey, today, keyOf, addDays } from '../utils/date';
 import { CUTOFF } from '../data/mockData';
 import Loading from '../components/Loading';
@@ -257,9 +257,8 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
     {!future && <RateCell v={ateRate1(a)} of={a.ate + a.skip} target={TARGET.ate} />}
   </>;
 
-  /* ---- suất bỏ (ngày tới: lượt chưa đăng ký) hay rơi vào ngày / giờ / ca nào · so với mức tối đa của mục tiêu ---- */
+  /* ---- suất bỏ (ngày tới: lượt chưa đăng ký) hay rơi vào ngày / giờ / ca nào ---- */
   const pieKind = future ? 'miss' : 'skip';
-  const limitAvg = { n: LIMIT[pieKind], of: 100 };
 
   /* ---- bảng nhân viên: người cần nhắc lên trên (nặng nhất trước), rồi nhiều suất bỏ / chưa đăng ký ---- */
   const rank = new Map(odd.map((x) => [x.v, x])), oddAt = new Map(odd.map((x, i) => [x.v, i]));
@@ -362,7 +361,7 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
           <button className={'rkpi tm-kp s-walk' + (tot.walk ? ' tm-danger' : '')} onClick={() => openList('walk')} title="Ăn mà không đăng ký: chỉ được phát Bánh ngọt, bếp không chuẩn bị phần này nên dễ thiếu bánh cho người đã đăng ký · bấm để xem tên">
             <small className="tm-kt">{ST_NAME.walk}</small>
             <b className="tm-kn">{tot.walk}</b>
-            <span className="tm-kc">{tot.walk ? `${pctText(rateOfKind('walk', tot))} lượt đi làm · nhận Bánh ngọt` : 'Không có ai'}</span></button>
+            <span className="tm-kc">{tot.walk ? `${pctText(rateOfKind('walk', tot))} lượt đi làm · nhận Bánh ngọt` : ''}</span></button>
           <button className={'rkpi tm-kp' + (next.miss ? ' warn' : '')} onClick={() => pickPeriod('n13')} title="Bấm để xem 13 ngày tới">
             <small className="tm-kt">Chưa đăng ký · 13 ngày tới</small>
             <b className="tm-kn">{next.miss}</b>
@@ -378,9 +377,9 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
           <div className="ov-head">
             <h3>Theo {chartDim === 'date' ? 'ngày' : 'giờ ăn'}<small>{future ? 'số trên cột = đã đăng ký + chưa đăng ký' : 'số trên cột = đã đăng ký + không ĐK mà ăn'} · bấm cột để lọc</small></h3>
             <div className="ov-leg r">{stack.filter((x) => x !== 'wait' || tot.wait > 0).map((x) => <span key={x}><i className={'k ' + x} />{ST_NAME[x]}</span>)}
-              <span title="Nền cam = tỉ lệ không ăn / không ĐK mà ăn (ngày tới: chưa ĐK) cao hơn hẳn mức chung của biểu đồ, không phải do ngẫu nhiên. Rê chuột vào cột để xem lý do"><i className="k flag" />{future ? 'Nhiều người chưa ĐK' : (chartDim === 'date' ? 'Ngày' : 'Giờ') + ' bất thường'}</span></div>
+              {future && <span title="Nền cam = tỉ lệ chưa đăng ký cao hơn hẳn mức chung của biểu đồ, không phải do ngẫu nhiên. Rê chuột vào cột để xem lý do"><i className="k flag" />Nhiều người chưa ĐK</span>}</div>
           </div>
-          {series.length ? <Bars nums="all" flag={future ? ['miss'] : ['skip', 'walk']} total="Đã đăng ký" rows={series} stack={stack} side={side} sel={f[chartDim]} onPick={(v) => toggle(chartDim, v)} name={`Số suất của nhóm theo ${chartDim === 'date' ? 'ngày' : 'giờ ăn'}`} />
+          {series.length ? <Bars nums="all" flag={future ? ['miss'] : null} total="Đã đăng ký" rows={series} stack={stack} side={side} sel={f[chartDim]} onPick={(v) => toggle(chartDim, v)} name={`Số suất của nhóm theo ${chartDim === 'date' ? 'ngày' : 'giờ ăn'}`} />
             : <div className="empty">Không có số liệu</div>}
           {/* ai bỏ thì xem ở bảng nhân viên bên phải; ở đây chỉ vài thẻ ngày / giờ / ca nên nhóm đông bao nhiêu cũng gọn. Món bị bỏ là chuyện của bếp → màn công ty */}
           <WhenPeak meals={meals} kind={pieKind} slots={rep.slots} day={dayShort} onOpen={(init) => setWhenAt({ init })} />
@@ -448,7 +447,7 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
 
       {/* 5. danh sách đầy đủ + lịch từng ngày: cuộn xuống */}
       <PeopleList persons={persons} tot={tot} future={future} oneDay={oneDay} slotOf={slotOf} day={dayShort} where={where} when={when} cmd={cmd} cal onManual={() => setHit(null)} onPick={openPerson} />
-      {whenAt && <SkipWhen key={JSON.stringify(whenAt.init)} name="Cả nhóm" kind={pieKind} init={whenAt.init} avg={limitAvg} avgName={REF} rates={false}
+      {whenAt && <SkipWhen key={JSON.stringify(whenAt.init)} name="Cả nhóm" kind={pieKind} init={whenAt.init}
         slots={rep.slots} day={dayShort} scope={when} meals={meals} onClose={closeWhen} onFilter={null} />}
       {whoRow && <PersonDetail p={whoRow} when={f.date ? dayShort(f.date) : when} future={future} judge={vsLimit} refShort="mức tối đa" refGood="mục tiêu" over={1}
         hist={hist} keep={keep} next={teamOf(rep.next, [who]).find((x) => x.code === who)?.meals || null} slotOf={slotOf} day={dayShort} onClose={closeDetail} />}

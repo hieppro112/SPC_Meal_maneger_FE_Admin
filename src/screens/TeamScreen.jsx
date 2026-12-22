@@ -201,12 +201,12 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
       .then((r) => { if (r.savedAt) setLast(r.savedAt); toast(label, isUndo ? 'undo' : changes.some((c) => c.choice) ? 'ok' : 'clr'); })
       .catch((e) => { setTeam(prev); setPend(pendPrev); if (!isUndo) setHist((h) => h.filter((x) => x !== entry)); toast(e.message, 'bad'); });
   };
-  /* bấm Thoát khi đang đăng ký dở (đã đổi mà chưa bấm Xong) → hỏi lại; chưa đổi gì thì thoát luôn */
+  /* bấm Thoát → luôn hỏi lại; còn thay đổi chưa bấm Xong thì nói rõ số lượng */
   const exit = () => {
-    if (!edits) return ask({ tone: 'warn', icon: I.out, title: 'Thoát?', body: 'Về màn đăng nhập (đăng xuất). Các lựa chọn đã được lưu.', ok: 'Thoát', no: 'Ở lại', onOk: onExit });
-    ask({ tone: 'warn', icon: I.out, title: 'Chưa bấm Xong',
-      body: `Còn ${edits} ô vừa đổi nhưng chưa bấm Xong để xác nhận. Các lựa chọn đã được lưu. Vẫn thoát?`,
-      ok: 'Thoát', no: 'Ở lại', onOk: onExit });
+    if (!edits) return ask({ tone: 'warn', icon: I.out, title: 'Đăng xuất?', body: 'Bạn sẽ trở về màn hình đăng nhập. Mọi đăng ký đã được lưu.', ok: 'Đăng xuất', no: 'Ở lại', onOk: onExit });
+    ask({ tone: 'warn', icon: I.out, title: `Còn ${edits} thay đổi chưa xác nhận`,
+      body: 'Các thay đổi đã được lưu, nhưng bạn chưa bấm Xong để xác nhận. Bạn vẫn muốn đăng xuất?',
+      ok: 'Vẫn đăng xuất', no: 'Ở lại', onOk: onExit });
   };
   /* hoàn tác thao tác gần nhất */
   const undo = () => {
@@ -495,11 +495,10 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
                         className={'sq' + (pend.has(m.code + '|' + i) ? ' tl-pend' : '') + (d.isOff ? ' off' : '') + (d.choice ? ' ' + d.choice : '') + (i === sel ? ' cur' : '') + (hit === m.code + '|' + i ? ' hit' : '') + (i === 0 && closed ? ' t0' + (!d.choice ? ' dkbt-open' : d.late ? '' : ' tl-lock') : '') + (d.late ? ' dkbt' : '') + (missOn && live(i) && !d.isOff && !d.choice ? ' tl-miss' : '') + (i === 0 && shake === m.code + '|0' ? ' shake' : '') + ((i > 0 || !closed) && inRect(drag, r, i) ? ' hov' : '')}
                         title={`${dayLabel(fromKey(d.date))}: ${d.choice ? OPT_NAME[d.choice] : d.isOff ? 'Chưa có lịch tăng ca (bấm vẫn đăng ký được)' : 'Chưa chọn'}${d.mealTime && (!d.isOff || d.choice) ? ` · ăn ${d.mealTime} (OT ${otText(d.otHours)}h)` : ''}${i === 0 ? (d.late ? ` · đăng ký bất thường lúc ${d.late}` : closed ? (d.choice ? ` · đã chốt sổ ${CUTOFF}` : ` · đã chốt sổ ${CUTOFF}: bấm để đăng ký bất thường (chỉ Bánh ngọt)`) : ` · chốt sổ lúc ${CUTOFF}`) : ''}`}
                         aria-label={`${m.name} ${dayLabel(fromKey(d.date))}`}>
-                        {d.choice && <span className="tl-lb">{i === 0 && closed && !d.late ? <Icon d={I.lock} size={12} w={3} /> : !pend.has(m.code + '|' + i) && <Icon d={I.check} size={13} w={3.2} />}{d.choice === 'main' ? 'Chính' : 'Bánh'}</span>}
+                        {d.choice && <span className="tl-2l"><span className="tl-lb">{i === 0 && closed && !d.late ? <Icon d={I.lock} size={12} w={3} /> : !pend.has(m.code + '|' + i) && <Icon d={I.check} size={13} w={3.2} />}{d.choice === 'main' ? 'Chính' : 'Bánh'}</span>{d.late && <em className="tl-bt">Bất thường</em>}</span>}
                         {!d.choice && !d.isOff && !(i === 0 && closed) && <span className="tl-lb tl-empty">{pend.has(m.code + '|' + i) ? 'Đã hủy' : 'Chưa ĐK'}</span>}
                         {pend.has(m.code + '|' + i) && <i className="tl-pdot" aria-hidden="true" />}
-                        {i === 0 && closed && !d.choice && <span className="tl-lb tl-add">+ Bất thường</span>}
-                        {d.late && <i className="dkbt-tag">BT</i>}
+                        {i === 0 && closed && !d.choice && <span className="tl-add2"><small>{d.isOff ? 'Không tăng ca' : 'Chưa ĐK'}</small>+ ĐK bất thường</span>}
                         {d.isOff && !d.choice && !(i === 0 && closed) && <span className="tl-noot-c">Không<br />tăng ca</span>}
                       </button>))}
                     </div>
@@ -517,7 +516,8 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
             <span><i className="sq main tl-k tl-pend">Chính<i className="tl-pdot" /></i>Vừa đổi · chưa bấm Xong</span>
             <span><i className="sq tl-k tl-k-empty">Chưa ĐK</i>Đi làm · chưa đăng ký</span><span><i className="sq off" />Nghỉ</span>
             <span><i className="sq tl-k tl-lock"><Icon d={I.lock} size={11} w={3} /></i>Đã chốt sổ (sau {CUTOFF}): không đổi / hủy được</span>
-            <span title={`Hôm nay chốt sổ lúc ${CUTOFF}. Sau giờ đó vẫn đăng ký được cho người chưa có suất nhưng chỉ Bánh ngọt`}><i className="dkbt-tag key">BT</i>Đăng ký bất thường (sau {CUTOFF}, chỉ Bánh)</span>
+            <span title={`Hôm nay chốt sổ lúc ${CUTOFF}. Sau giờ đó vẫn đăng ký được cho người chưa có suất nhưng chỉ Bánh ngọt`}><i className="sq banh tl-k tl-k-bt">✓ Bánh<em className="tl-bt">Bất thường</em></i>Đã đăng ký bất thường (sau {CUTOFF}, chỉ Bánh)</span>
+            <span><i className="sq tl-k tl-k-add">+ ĐK bất thường</i>Hôm nay chưa có suất · bấm để đăng ký bất thường</span>
             <span className="hint">Bấm ô = đổi món: trống → Chính → Bánh → trống (đổi / hủy suất đã đăng ký sẽ hỏi lại) · Chọn nhiều: kéo qua nhiều ô</span>
             {/* giờ ăn theo ca + OT (giờ của từng người từng ngày: rê chuột vào ô) */}
             <MealTimes />
