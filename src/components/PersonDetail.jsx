@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, I } from './Icon';
 import { useDialog } from '../utils/useDialog';
-import { ODD, ODD_KINDS, blank, addMeal, nz, pct1, pctText, timesText } from '../utils/mealStats';
+import { ODD, ODD_KINDS, blank, addMeal, pctText } from '../utils/mealStats';
 import { WD, ddmm, fromKey, addDays, keyOf } from '../utils/date';
 
 /** Tên ngắn từng loại + việc nên làm (1 câu) */
@@ -14,42 +14,36 @@ const CAL = { ate: 'Đã ăn', skip: 'Không ăn', wait: 'Chưa nhận', walk: '
 const BAD_DAY = new Set(['skip', 'walk', 'none', 'late']);
 const DISH = { main: 'Món chính', banh: 'Bánh ngọt' };
 const calOf = (m) => (m.st === 'reg' ? m.choice : m.late && m.st !== 'skip' ? 'late' : m.st);   // đăng ký bất thường (sau giờ chốt sổ) tô riêng
-const WEEKS = 4, DAYS_TOP = 8;
+const WEEKS = 4;
+const DOT = new Set(['ate', 'skip', 'walk', 'none', 'late', 'wait']);   // ô tóm tắt có chấm màu (cùng màu ô ngày)
+const BAD_SUM = new Set(['skip', 'walk', 'none']);
 const WD_MON = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 /** Đếm theo nhãn → [[nhãn, số lần]] nhiều nhất trước */
 const countBy = (list, key) => [...list.reduce((g, m) => g.set(key(m), (g.get(key(m)) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]);
 /** Thứ 2 của tuần chứa ngày k */
 const mondayOf = (k) => { const d = fromKey(k); return addDays(d, -((d.getDay() + 6) % 7)); };
 
-/** Thanh tỉ lệ có vạch mốc: v, mark = % · good = 'up' (càng cao càng tốt) | 'down' */
-function Meter({ v, mark, good, bad }) {
-  const top = good === 'up' ? 100 : Math.max(10, v, mark) * 1.25;
-  return <span className={'pd-meter' + (bad ? ' bad' : '')}><i style={{ width: Math.min(100, (v / top) * 100) + '%' }} /><u style={{ left: Math.min(100, (mark / top) * 100) + '%' }} /></span>;
-}
-
 /**
- * CHI TIẾT 1 NHÂN VIÊN (bấm 1 dòng ở bảng nhân viên) — kiểu hồ sơ: đầu trang + 4 ô chỉ số, rồi 2 cột:
- *  trái  = CẦN XỬ LÝ (mỗi vấn đề 1 thẻ: số lần, tỉ lệ so với mốc, hay vào lúc nào, 4 tuần qua, đề xuất) + bảng NGÀY CÓ VẤN ĐỀ
- *  phải  = LỊCH theo tuần (ngày có vấn đề viền cam) · 13 NGÀY TỚI · 4 TUẦN GẦN NHẤT
+ * CHI TIẾT 1 NHÂN VIÊN (bấm 1 dòng ở bảng nhân viên) — đọc từ trên xuống:
+ *  1. TÓM TẮT 1 dòng bằng số đếm (đi làm · đăng ký · đã ăn · không ăn · không ĐK mà ăn · chưa ĐK)
+ *  2. VIỆC CẦN LÀM: mỗi vấn đề 1 khối (số lần, hay vào lúc nào, 4 tuần qua, nên làm gì) + 13 ngày tới còn thiếu đăng ký không
+ *  3. TỪNG NGÀY: lịch theo tuần, mỗi ô ghi tình trạng + giờ (ngày có vấn đề nền cam)
  * Props:
  *  p = { code, name, dept, shiftName, a: { ...số đã cộng, list: suất[] } } (theo bộ lọc đang xem) · when = tên khoảng đó
- *  judge(kind, a) = so với mốc → dạng facts() { kind, n, of, unit, rate, avg, ratio } · refShort = tên mốc của loại xấu ("mức tối đa" / "TB công ty")
- *  refGood = tên mốc của tỉ lệ tốt — đăng ký, đã ăn = 100% − mốc loại xấu ("mục tiêu" / "TB công ty")
+ *  judge(kind, a) = so với mốc → dạng facts() { kind, n, of, unit, rate, avg, ratio } — mốc chỉ dùng để quyết định có phải vấn đề không, không hiện ra (đã bỏ chữ "TB công ty")
  *  over = gấp bao nhiêu lần mốc mới tính là vấn đề (màn nhóm: 1 = vượt mục tiêu · màn công ty: ODD.times)
  *  hist = api.getReport 28 ngày đã qua (null = đang tải) · keep(p, m, true) = suất thuộc ca / giờ ăn đang lọc
  *  next = suất 13 ngày tới của người này (null = không có số liệu) · slotOf = { key: { time } } · day(k) = ngày ngắn
  */
-export default function PersonDetail({ p, when, future, judge, refShort, refGood = refShort, over, hist, keep, next, slotOf, day, onClose }) {
+export default function PersonDetail({ p, when, future, judge, over, hist, keep, next, slotOf, day, onClose }) {
   const box = useRef(null);
   useDialog(box, onClose);
-  const [allDays, setAllDays] = useState(false);
   const a = p.a, kinds = future ? ['miss'] : ['skip', 'walk', 'miss'];
   const time = (k) => slotOf[k]?.time || '';
 
   /* vấn đề: từ ODD.min lần, cao hơn mốc (và gấp `over` lần) — không ĐK mà ăn trước (dễ làm thiếu suất), rồi nặng → nhẹ */
   const f = Object.fromEntries(['skip', 'walk', 'miss'].map((k) => [k, judge(k, a)]));
   const bad = kinds.map((k) => f[k]).filter((x) => x.n >= ODD.min && x.rate > x.avg && x.ratio >= over).sort((x, y) => (y.kind === 'walk') - (x.kind === 'walk') || y.ratio - x.ratio);
-  const isBad = new Set(bad.map((x) => x.kind));
 
   /* 4 tuần gần nhất (28 ngày đã xong, cùng ca / giờ ăn đang lọc) */
   const weeks = useMemo(() => {
@@ -82,11 +76,16 @@ export default function PersonDetail({ p, when, future, judge, refShort, refGood
     for (let d = start; d <= end; d = addDays(d, 7)) rows.push(Array.from({ length: 7 }, (_, i) => { const k = keyOf(addDays(d, i)); return { k, m: by.get(k) }; }));
     return rows;
   }, [a.list]);
-  const calCount = countBy(a.list, calOf);
   const badDays = a.list.filter((m) => BAD_DAY.has(calOf(m)));
+  /* 1 dòng chữ phụ của ô ngày: giờ nhận / món / giờ ăn */
+  const detail = (m, c) => (c === 'ate' ? `nhận ${m.at}${m.choice === 'banh' ? ' · bánh' : ''}` : c === 'late' ? `ĐK lúc ${m.late}${m.at ? ` · nhận ${m.at}` : ''}`
+    : c === 'walk' ? `nhận ${m.at}` : c === 'skip' ? `${DISH[m.choice]} · ${time(m.slot)}` : c === 'off' ? '' : time(m.slot) ? `giờ ăn ${time(m.slot)}` : '');
+  /* dòng tóm tắt: [loại, tên, số, chữ phụ] */
+  const sumItems = [['working', 'Đi làm', a.working, a.offReg ? `+ ${a.offReg} ngày nghỉ có ĐK` : ''], ['reg', 'Đăng ký', a.reg, `Chính ${a.main} · Bánh ${a.banh}`],
+    ...(!future ? [['ate', 'Đã ăn', a.ate], ['skip', 'Không ăn', a.skip], ['walk', 'Không ĐK mà ăn', a.walk]] : []), ['none', 'Chưa ĐK', a.miss],
+    ...(a.late ? [['late', 'Bất thường', a.late, 'ĐK sau giờ chốt']] : []), ...(a.wait ? [['wait', 'Chưa nhận', a.wait]] : [])];
 
   const nextWork = next ? next.filter((m) => m.works) : [], nextMiss = nextWork.filter((m) => !m.choice);
-  const regRate = pct1(a.working - a.miss, a.working), ateRate = pct1(a.ate, a.ate + a.skip);
   const initials = p.name.split(' ').slice(-1)[0][0];
 
   return createPortal(<div className="ov-zoombg od-bg" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -100,74 +99,38 @@ export default function PersonDetail({ p, when, future, judge, refShort, refGood
       </header>
 
       <div className="pd-body">
-        {/* 4 ô chỉ số */}
-        <div className="pd-kpis">
-          <div className="pd-k"><small>Đi làm theo ca</small><b>{a.working}<i>lượt</i></b><span>{a.offReg > 0 ? `+ ${a.offReg} ngày nghỉ có đăng ký` : 'trong khoảng đang xem'}</span></div>
-          <div className={'pd-k' + (isBad.has('miss') ? ' bad' : '')}><small>Đăng ký</small><b>{a.working ? pctText(regRate) : '–'}<i>{a.reg} suất</i></b>
-            {a.working > 0 && <Meter v={regRate} mark={100 - f.miss.avg} good="up" bad={isBad.has('miss')} />}<span>Chính {a.main} · Bánh {a.banh}{a.late > 0 && ` · bất thường ${a.late}`} · {refGood} {pctText(100 - f.miss.avg)}</span></div>
-          {!future && <div className={'pd-k' + (isBad.has('skip') ? ' bad' : '')}><small>Đã ăn / đã đăng ký</small><b>{a.ate + a.skip ? pctText(ateRate) : '–'}<i>{a.ate}/{a.ate + a.skip} suất</i></b>
-            {a.ate + a.skip > 0 && <Meter v={ateRate} mark={100 - f.skip.avg} good="up" bad={isBad.has('skip')} />}<span>{a.skip} suất bỏ{a.wait > 0 && ` · ${a.wait} chưa nhận`} · {refGood} {pctText(100 - f.skip.avg)}</span></div>}
-          {!future ? <div className={'pd-k' + (isBad.has('walk') ? ' bad' : '')}><small>Không đăng ký mà ăn</small><b>{a.walk}<i>lần</i></b>
-            {a.working > 0 && <Meter v={f.walk.rate} mark={f.walk.avg} good="down" bad={isBad.has('walk')} />}<span>{pctText(f.walk.rate)} lượt làm · {refShort} {pctText(f.walk.avg)}</span></div>
-            : <div className={'pd-k' + (isBad.has('miss') ? ' bad' : '')}><small>Đi làm · chưa đăng ký</small><b>{a.miss}<i>ngày</i></b><span>{pctText(f.miss.rate)} lượt làm · {refShort} {pctText(f.miss.avg)}</span></div>}
+        {/* 1. tóm tắt: số đếm, không dùng % (vài suất mà ra % dễ hiểu sai) */}
+        <div className="pd-sum" aria-label="Tóm tắt">
+          <span className="pd-sum-t">{a.list.length} ngày</span>
+          {sumItems.map(([k, n, v, sub]) => <span key={k} className={'pd-s' + (BAD_SUM.has(k) && v ? ' bad' : '') + (v ? '' : ' z')}>
+            {DOT.has(k) && <i className={'tm-c-' + k} />}{n}<b>{v}</b>{sub && <small>{sub}</small>}</span>)}
         </div>
 
-        <div className="pd-cols">
-          <div>
-            {/* cần xử lý */}
-            <h3 className="pd-h">Cần xử lý</h3>
-            {!bad.length ? <div className="pd-fine"><Icon d={I.check} size={18} w={3} /><div><b>Không có vấn đề cần nhắc</b><span>
-              {kinds.some((k) => a[k]) ? `Có ${kinds.filter((k) => a[k]).map((k) => `${a[k]} lần ${SHORT[k].toLowerCase()}`).join(', ')} — còn ít, chưa vượt mốc.` : 'Đăng ký và ăn đều đặn trong khoảng này.'}</span></div></div>
-              : bad.map((x) => <article key={x.kind} className={'pd-issue' + (x.ratio >= over * ODD.timesHigh ? ' high' : '')}>
-                <header><h4>{NAME[x.kind]}</h4>{x.ratio >= over * ODD.timesHigh && <em>Mức cao</em>}</header>
-                <div className="pd-num"><b>{x.n}</b><span>/ {x.of} {x.unit}</span><strong>{pctText(x.rate)}</strong>
-                  <Meter v={x.rate} mark={x.avg} good="down" bad /><small>gấp {timesText(x.ratio)} lần {refShort} {pctText(x.avg)}</small></div>
-                <dl>
-                  <dt>Hay vào</dt><dd>{habitOf(x.kind)}</dd>
-                  <dt>4 tuần qua</dt><dd>{trendOf(x.kind) || 'Đang tải…'}</dd>
-                </dl>
-                <p className="pd-do"><Icon d={I.check} size={14} w={3} />{DO[x.kind]}</p>
-              </article>)}
+        {/* 2. việc cần làm: mỗi vấn đề 1 khối (số lần · hay vào lúc nào · 4 tuần qua · nên làm gì) + 13 ngày tới */}
+        <h3 className="pd-h">Việc cần làm{bad.length > 0 && <small>{bad.length} vấn đề</small>}</h3>
+        {!bad.length ? <div className="pd-fine"><Icon d={I.check} size={18} w={3} /><div><b>Không có vấn đề cần nhắc</b><span>
+          {kinds.some((k) => a[k]) ? `Có ${kinds.filter((k) => a[k]).map((k) => `${a[k]} lần ${SHORT[k].toLowerCase()}`).join(', ')} — còn ít, chưa vượt mốc.` : 'Đăng ký và ăn đều đặn trong khoảng này.'}</span></div></div>
+          : bad.map((x, i) => { const high = x.ratio >= over * ODD.timesHigh; return <article key={x.kind} className={'pd-issue' + (high ? ' high' : '')}>
+            <header><span className="pd-no">{i + 1}</span><h4>{NAME[x.kind]}</h4>{high && <em>Mức cao</em>}
+              <b className="pd-n">{x.n}<small>/ {x.of} {x.unit}</small></b><strong>{pctText(x.rate)}</strong></header>
+            <p className="pd-why"><span><small>Hay vào</small>{habitOf(x.kind)}</span><span><small>4 tuần qua</small>{trendOf(x.kind) || 'Đang tải…'}</span></p>
+            <p className="pd-do"><Icon d={I.check} size={14} w={3} />{DO[x.kind]}</p>
+          </article>; })}
+        {next && (nextMiss.length ? <div className="pd-next bad"><b>{nextMiss.length}<small>/{nextWork.length}</small></b><div><span>ngày đi làm chưa đăng ký trong 13 ngày tới</span>
+          <p>{nextMiss.map((m) => <em key={m.date}>{day(m.date)}</em>)}</p></div></div>
+          : <div className="pd-next"><Icon d={I.check} size={16} w={3} /><span>13 ngày tới: đã đăng ký đủ {nextWork.length} ngày đi làm</span></div>)}
 
-            {/* ngày có vấn đề */}
-            {badDays.length > 0 && <>
-              <h3 className="pd-h">Ngày có vấn đề<small>{badDays.length} ngày</small></h3>
-              <table className="pd-tbl">
-                <thead><tr><th>Ngày</th><th>Tình trạng</th><th>Giờ ăn</th><th>Đăng ký</th><th>Nhận lúc</th></tr></thead>
-                <tbody>{(allDays ? badDays : badDays.slice(0, DAYS_TOP)).map((m) => { const c = calOf(m); return <tr key={m.date}>
-                  <td>{day(m.date)}</td><td><span className={'pd-st tm-c-' + c}>{CAL[c]}</span></td><td>{time(m.slot) || '–'}</td><td>{DISH[m.choice] || '–'}{m.late && <small className="dkbt-at"> lúc {m.late}</small>}</td><td>{m.at || '–'}</td></tr>; })}</tbody>
-              </table>
-              {badDays.length > DAYS_TOP && <button className="pd-more" onClick={() => setAllDays(!allDays)}>{allDays ? 'Thu gọn' : `Xem thêm ${badDays.length - DAYS_TOP} ngày`}</button>}
-            </>}
-          </div>
-
-          <div>
-            {/* lịch theo tuần */}
-            <h3 className="pd-h">Lịch từng ngày</h3>
-            <div className="pd-cal" role="table" aria-label="Lịch từng ngày">
-              <div className="pd-cal-h" role="row">{WD_MON.map((d) => <span key={d} role="columnheader">{d}</span>)}</div>
-              {cal.map((row) => <div key={row[0].k} role="row">{row.map(({ k, m }) => { const c = m && calOf(m); return <span key={k} role="cell"
-                className={!m ? 'out' : BAD_DAY.has(c) ? 'bad' : ''} title={m ? `${day(k)} · ${CAL[c]}${m.late ? ` (đăng ký lúc ${m.late})` : ''}${m.works || m.choice ? ` · giờ ăn ${time(m.slot)}` : ''}${m.at ? ` · nhận ${m.at}` : ''}` : undefined}>
-                <b>{Number(k.slice(8))}</b>{m && <i className={'tm-c-' + c} />}</span>; })}</div>)}
-            </div>
-            <p className="pd-key">{calCount.map(([k, n]) => <span key={k} className={BAD_DAY.has(k) ? 'bad' : ''}><i className={'tm-c-' + k} />{CAL[k]}<b>{n}</b></span>)}</p>
-
-            {/* 13 ngày tới */}
-            {next && <>
-              <h3 className="pd-h">13 ngày tới</h3>
-              {nextMiss.length ? <div className="pd-next bad"><b>{nextMiss.length}<small>/{nextWork.length}</small></b><div><span>ngày đi làm chưa đăng ký</span>
-                <p>{nextMiss.map((m) => <em key={m.date}>{day(m.date)}</em>)}</p></div></div>
-                : <div className="pd-next"><Icon d={I.check} size={16} w={3} /><span>Đã đăng ký đủ {nextWork.length} ngày đi làm</span></div>}
-            </>}
-
-            {/* 4 tuần gần nhất */}
-            <h3 className="pd-h">4 tuần gần nhất</h3>
-            {!weeks ? <div className="empty">Đang tải…</div> : <table className="pd-tbl pd-wk">
-              <thead><tr><th />{weeks.map((w) => <th key={w.from}>{ddmm(fromKey(w.from))}</th>)}</tr></thead>
-              <tbody>{['skip', 'walk', 'miss'].map((k) => <tr key={k} className={isBad.has(k) ? 'bad' : ''}><th>{SHORT[k]}</th>
-                {weeks.map((w) => <td key={w.from} className={w.a[k] >= 2 ? 'hi' : w.a[k] ? '' : 'z'} title={`${w.a[k]} trong ${ODD_KINDS[k][1](w.a)} ${ODD_KINDS[k][2]}`}>{nz(w.a[k])}</td>)}</tr>)}</tbody>
-            </table>}
-          </div>
+        {/* 3. từng ngày: lịch theo tuần, mỗi ô ghi chữ (tình trạng + giờ) — gộp lịch và bảng "ngày có vấn đề" làm một */}
+        <h3 className="pd-h">Từng ngày{badDays.length > 0 && <small>{badDays.length} ngày có vấn đề</small>}</h3>
+        <div className="pd-days" role="table" aria-label="Từng ngày">
+          <div className="pd-days-h" role="row">{WD_MON.map((d) => <span key={d} role="columnheader">{d}</span>)}</div>
+          {cal.map((row) => <div key={row[0].k} role="row">{row.map(({ k, m }) => {
+            if (!m) return <span key={k} role="cell" className="pd-d out"><b>{ddmm(fromKey(k))}</b></span>;
+            const c = calOf(m);
+            return <span key={k} role="cell" className={'pd-d c-' + c + (BAD_DAY.has(c) ? ' bad' : '')}
+              title={`${day(k)} · ${CAL[c]}${m.late ? ` (đăng ký lúc ${m.late})` : ''}${m.works || m.choice ? ` · giờ ăn ${time(m.slot)}` : ''}${m.at ? ` · nhận ${m.at}` : ''}`}>
+              <i className={'tm-c-' + c} /><b>{ddmm(fromKey(k))}</b><em>{CAL[c]}</em><small>{detail(m, c) || '\u00a0'}</small></span>;
+          })}</div>)}
         </div>
       </div>
     </div>
