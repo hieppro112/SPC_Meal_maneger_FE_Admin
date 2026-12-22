@@ -24,12 +24,10 @@ function Panel({ weeks, kind, name, top, ticks }) {
   const [, , unit] = ODD_KINDS[kind];
   const label = weeks.map((x, i) => pts[i] && `${ddmm(fromKey(x.from))}: ${pctText(pts[i].r)}`).filter(Boolean).join(', ');
   return <figure className={'tm-tr-p tm-tr-' + kind}>
-    <figcaption>{name}<small>tối đa {lim}%</small></figcaption>
+    <figcaption>{name}</figcaption>
     <div ref={ref} className="rchart tm-tr-c"onMouseLeave={() => setAt(-1)}>
-      {w > 0 && <svg width={w} height={H} role="img" aria-label={`${name} theo tuần: ${label}. Mức tối đa ${lim}%`}>
+      {w > 0 && <svg width={w} height={H} role="img" aria-label={`${name} theo tuần: ${label}`}>
         {ticks.map((t) => <g key={t}><line x1={L} x2={w - R} y1={Y(t)} y2={Y(t)} className="rgl" /><text x={L - 8} y={Y(t) + 4} className="rtick" textAnchor="end">{t}%</text></g>)}
-        <line x1={L} x2={w - R} y1={Y(lim)} y2={Y(lim)} className="tm-tr-lim" />
-        <text x={w - R + 4} y={Y(lim) + 4} className="tm-tr-limt">{lim}%</text>
         {at >= 0 && <line x1={X(at)} x2={X(at)} y1={T - 6} y2={H - B} className="tm-tr-x" />}
         <path d={d} className="tm-tr-line" />
         {pts.map((p, i) => p && <circle key={i} cx={X(i)} cy={Y(p.r)} r={i === at || i === lastI ? 5 : 4} className={'tm-tr-dot' + (p.r > lim ? ' hi' : '')} />)}
@@ -41,7 +39,7 @@ function Panel({ weeks, kind, name, top, ticks }) {
       {tip && <div className={'rtip' + (X(at) > w / 2 ? ' flip' : '')} style={{ left: X(at), top: T }}>
         <b>Tuần {ddmm(fromKey(tip.from))} – {ddmm(fromKey(tip.to))}</b>
         {pts[at] ? <><span className="tot">{name}<em>{pctText(pts[at].r)}</em></span>
-          <span className="mut">{pts[at].n} trong {pts[at].of} {unit} · {pts[at].r > lim ? 'vượt mục tiêu' : 'trong mục tiêu'}</span></>
+          <span className="mut">{pts[at].n} trong {pts[at].of} {unit}</span></>
           : <span className="mut">Không có số liệu</span>}
       </div>}
     </div>

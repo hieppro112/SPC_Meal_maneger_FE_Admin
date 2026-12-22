@@ -203,7 +203,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
   };
   /* bấm Thoát khi đang đăng ký dở (đã đổi mà chưa bấm Xong) → hỏi lại; chưa đổi gì thì thoát luôn */
   const exit = () => {
-    if (!edits) return onExit();
+    if (!edits) return ask({ tone: 'warn', icon: I.out, title: 'Thoát?', body: 'Về màn đăng nhập (đăng xuất). Các lựa chọn đã được lưu.', ok: 'Thoát', no: 'Ở lại', onOk: onExit });
     ask({ tone: 'warn', icon: I.out, title: 'Chưa bấm Xong',
       body: `Còn ${edits} ô vừa đổi nhưng chưa bấm Xong để xác nhận. Các lựa chọn đã được lưu. Vẫn thoát?`,
       ok: 'Thoát', no: 'Ở lại', onOk: onExit });
