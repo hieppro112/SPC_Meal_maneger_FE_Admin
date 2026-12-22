@@ -2046,12 +2046,6 @@ button.sumchip.tl-go.on{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--warn)}
 .tm-pill{display:inline-flex;align-items:center;gap:3px;font-style:normal;font-size:11.5px;font-weight:800;border-radius:6px;padding:1px 7px;white-space:nowrap}
 .tm-pill.ok{background:#e1f4ec;color:#0f7a5a}
 .tm-pill.hi{background:#fdeadb;color:#a83f04}
-/* thẻ đầu (nền xanh): chữ trắng đủ tương phản */
-.tm-one .rkpi.tm-kp.hero>.tm-kt{color:rgb(255 255 255/.85)}
-.tm-one .rkpi.tm-kp.hero>.tm-kn{color:#fff;font-size:34px}
-.tm-one .rkpi.tm-kp.hero>.tm-kc{color:rgb(255 255 255/.9)}
-.tm-one .rkpi.tm-kp.hero .tm-pill{background:rgb(255 255 255/.95)}
-.tm-one .rkpi.tm-kp.hero .tm-kd{color:#fff;opacity:.9}
 /* thẻ "không ĐK mà ăn" có người: chỉ tô số đỏ + viền nhạt, nền trắng cho đỡ rối */
 .tm-one .rkpi.tm-kp.tm-danger{background:var(--card)}
 .tm-one .rkpi.tm-kp.tm-danger>.tm-kn{color:var(--bad)}
@@ -2270,11 +2264,11 @@ body.api-saving{cursor:progress}
 .tt-sort{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;gap:4px;width:100%;height:100%;padding:6px 8px;cursor:pointer;font:inherit;color:inherit;text-align:right;border-radius:6px}
 .tt-tbl th.l .tt-sort{justify-content:flex-start;text-align:left}
 .tt-sort>span{display:block}
-.tt-sort>i{flex:none;font-style:normal;font-size:10px;line-height:1;color:var(--muted);opacity:.35;transition:opacity .15s}
-.tt-sort:hover{background:rgb(29 58 143/.06)}.tt-sort:hover>i{opacity:.9}
+.tt-ic{flex:none;fill:#b9c3d3}.tt-ic .on{fill:var(--brand)}
+.tt-sort:hover{background:rgb(29 58 143/.06)}.tt-sort:hover .tt-ic path:not(.on){fill:#7d8db0}
 .tt-sort:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
 .tt-tbl th.tt-sh.on .tt-sort{background:var(--brand-bg)}
-.tt-tbl th.tt-sh.on .tt-sort>i{opacity:1;color:var(--brand)}
+.tt-tbl th.tt-sh.on .tt-sort{color:var(--brand)}
 /* danh sách nhân viên: tab đang chọn → số người + số suất cộng lại (khớp ô số đầu trang) */
 .pl-sum{flex-basis:100%;margin:0;font-size:12.5px;font-weight:600;color:var(--muted)}.pl-sum b{color:var(--ink)}.pl-sum small{font-size:11.5px;margin-left:4px}
 /* ô Đã đăng ký: thêm cột ĐK bất thường (số to, xanh dương) */
@@ -2290,7 +2284,6 @@ body.api-saving{cursor:progress}
 .rtbl th.pl-sh{padding:0}
 .rtbl th.pl-sh .tt-sort{padding:6px 6px}
 .rtbl th.pl-sh.on .tt-sort{background:var(--brand-bg)}
-.rtbl th.pl-sh.on .tt-sort>i{opacity:1;color:var(--brand)}
 /* bảng tổng hợp: ô số bấm được → bảng nhân viên bên dưới lọc theo ô đó */
 .tt-tbl td.tt-go{cursor:pointer}
 .tt-tbl td.tt-go:hover{background:var(--brand-bg);box-shadow:inset 0 -2px 0 var(--brand);text-decoration:underline;text-underline-offset:3px}
@@ -2314,28 +2307,6 @@ body.api-saving{cursor:progress}
 /* hàng ô số 5 ô (đã bỏ ô Nấu dư): ô Đã đăng ký có 3 số nên rộng hơn */
 @media(min-width:1101px){.rkpis.n5{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:1501px){.rkpis.n5{grid-template-columns:1.25fr repeat(4,minmax(0,1fr))}}
-/* chênh lệch theo 4 nhóm của quy trình (FlowGaps) */
-.fg{padding:8px 12px 10px}
-.fg-h{margin:0 0 6px;font-size:13px;font-weight:900;color:var(--ink);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.fg-h small{font-size:11.5px;font-weight:600;color:var(--muted)}
-.fg-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.fg-row.n5{grid-template-columns:repeat(5,minmax(0,1fr))}
-@media(max-width:1100px){.fg-row,.fg-row.n5{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.fg-t{all:unset;box-sizing:border-box;display:grid;gap:1px;align-content:start;padding:7px 10px;border:1px solid var(--line,#e3e8f2);border-radius:10px;background:var(--card,#fff);min-width:0}
-.fg-t>small{font-size:11.5px;font-weight:800;color:var(--muted)}
-.fg-t>b{font-size:20px;font-weight:900;line-height:1.2;color:var(--ink);font-variant-numeric:tabular-nums}
-.fg-t>b>i{font-style:normal;font-size:12px;font-weight:700;color:var(--muted);margin-left:4px}
-.fg-t>span{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fg-t>span em{font-style:normal;font-weight:800;color:var(--brand)}
-button.fg-t{cursor:pointer}
-button.fg-t:hover:not(:disabled){border-color:var(--brand);background:var(--brand-bg)}
-button.fg-t:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
-.fg-t.warn>b{color:var(--s-skip,#c2410c)}
-.fg-t.bad{border-color:color-mix(in srgb,var(--bad) 40%,transparent);background:color-mix(in srgb,var(--bad) 6%,var(--card,#fff))}
-.fg-t.bad>b{color:var(--bad)}
-.fg-t.na{border-style:dashed;background:transparent}
-.fg-t.na>b{font-size:14px;font-weight:800;color:var(--muted);padding-block:3px}
-.tm-one>.fg{flex:none}
 /* bảng theo ca (màn nhóm): ô số bấm được, giống bảng tổng hợp công ty */
 .tm-shtbl td.tt-go{cursor:pointer}
 .tm-shtbl td.tt-go:hover{background:var(--brand-bg);box-shadow:inset 0 -2px 0 var(--brand)}
@@ -2484,8 +2455,7 @@ body:has(.kplan) #root>main{width:100%;align-self:stretch;box-sizing:border-box}
 .ov-sum .tt-tbl thead th.grp{vertical-align:middle}
 .ov-sum .tt-tbl .tt-sort{align-items:flex-end}
 .ov-sum .tt-tbl .tt-sort>span{white-space:normal;line-height:1.2;overflow-wrap:normal;word-break:keep-all;text-wrap:balance}
-.ov-sum .tt-tbl .tt-sort>i{margin-bottom:2px}
-.ov-sum .tt-tbl col.tt-c-bar{width:9%}
+.ov-sum .tt-tbl col.tt-c-bar{width:9%}.ov-sum .tt-tbl col.tt-c-walk{width:8.5%}.ov-sum .tt-tbl col.tt-c-rate{width:5.5%}
 /* cột tên: nút mở (›) và tên cùng 1 hàng, giữa dòng */
 .tt-tbl td.l>.tt-tg{vertical-align:middle;margin-top:-2px}
 .tt-tbl td.l>.ov-pick,.tt-tbl td.l>small{vertical-align:middle}
@@ -2504,3 +2474,36 @@ body:has(.kplan) #root>main{width:100%;align-self:stretch;box-sizing:border-box}
 .tfoot .sq.tl-k.tl-k-bt{display:inline-flex;align-items:center;gap:5px}
 .tfoot .sq.tl-k.tl-k-add{background:#fff;border:1.5px dashed var(--s-late);color:var(--s-late)}
 @container tbl (max-width:1600px){.tl-add2{white-space:normal;text-align:center;font-size:10.5px}.tl-add2 small{display:none}.tl-bt{padding-inline:4px;font-size:8.5px}.tfoot .tl-bt{padding-inline:7px;font-size:9.5px}}
+/* ô số chính (báo cáo + thống kê nhóm): TÊN Ô là dải tiêu đề đậm có biểu tượng; màu ô chỉ nằm ở dải + viền mảnh, bỏ vạch dày bên trái.
+ * Xanh dương / xanh lá để dành cho Món chính / Bánh → ô thường xám, chỉ ô cần xử lý mới có màu: cam = ĐK mà không ăn / chưa ĐK, đỏ = không ĐK mà ăn, nền tối = ngày mai */
+.ov-one .rkpi:is(.ck,.tm-kp):not(.hero){--kt:#e6eaf1;--kx:var(--ink);--kl:#d0d8e4;background:var(--card);border:1.5px solid var(--kl)!important}
+.ov-one .rkpi:is(.ck,.tm-kp).s-skip{--kt:#fde8cb;--kx:#7a3e00;--kl:#efc48c}
+.ov-one .rkpi:is(.ck,.tm-kp).warn{--kt:#ffe3d1;--kx:#8f3a05;--kl:#f2b893}
+.ov-one .rkpi:is(.ck,.tm-kp).s-walk{--kt:#fbdcd9;--kx:#8f1616;--kl:#e8a9a4}
+.ov-one .rkpi.ck.tmr{--kt:#25304a;--kx:#fff;--kl:#25304a}
+.ov-one .rkpi:is(.ck,.tm-kp):not(.hero)>:is(.ck-t,.tm-kt){margin:-9px -14px 5px;padding:6px 14px;border-radius:12px 12px 0 0;background:var(--kt);color:var(--kx);font-size:15px;font-weight:800;line-height:1.35}
+.ov-one .rkpi.tm-kp:not(.hero)>.tm-kt{margin-top:-10px}
+.ov-one .rkpi>:is(.ck-t,.tm-kt) svg{margin-right:7px;vertical-align:-3px}
+.ov-one button.rkpi:is(.ck,.tm-kp):not(.hero):hover{border-color:var(--kx)!important;box-shadow:0 3px 12px rgb(20 33 61/.14)}
+.ov-one button.rkpi.ck.tmr:hover{border-color:var(--kl)!important}
+/* bảng tổng hợp: biểu tượng xếp nằm sát ngay sau tên cột; số canh phải thẳng mép CHỮ tên cột (22px = lề 8 + biểu tượng 9 + khoảng 5) */
+.ov-sum .tt-tbl td{padding:8px 22px 8px 8px;font-size:14px;line-height:1.35}
+.ov-sum .tt-tbl td.l{padding-right:8px}
+.ov-sum .tt-tbl .tt-sort{gap:5px;padding:5px 8px 5px 4px;font-size:12.5px;font-weight:700}
+.ov-sum .tt-tbl .tt-ic{margin-bottom:1px}
+.ov-sum .rtbl.tt-tbl thead th[rowspan]{vertical-align:bottom}
+.ov-sum .rtbl.tt-tbl thead tr th.tt-sh{padding:0 0 3px}
+.ov-sum .rtbl.tt-tbl thead tr th.l{padding:8px 8px 9px 12px;font-size:12.5px}
+.ov-sum .tt-tbl tbody tr.tt-0 td.l,.ov-sum .tt-tbl tfoot td.l{padding-left:12px}
+.ov-sum .tt-tbl tr.tt-1 td.l{padding-left:36px}.ov-sum .tt-tbl tr.tt-2 td.l{padding-left:62px}
+.ov-sum .rtbl.tt-tbl thead th.grp{padding-block:7px 5px;font-size:13px;font-weight:800}
+.tt-h{flex-wrap:wrap;gap:4px 8px}
+/* mỗi nhóm cột 1 màu nền tiêu đề nhẹ: cam = không ăn, đỏ = không ĐK mà ăn · chữ đậm hơn để đọc rõ trên nền sáng */
+.rtbl.grid.tt-tbl thead th.c-skip{background:#fff3e0;color:#a85500}
+.rtbl.grid.tt-tbl thead th.c-walk{background:#fdeeed;color:#a01820}
+.rtbl.grid.tt-tbl td.c-skip{color:#b45f00;font-weight:700}
+.rtbl.grid.tt-tbl .gs{border-left-color:#dde3ec}
+/* ô không có số: gạch mờ như nhau ở mọi cột, để số thật nổi lên */
+.rtbl.grid.tt-tbl td.z{color:#c3cad6;font-weight:400}
+.rtbl.grid.tt-tbl tfoot td{padding-block:9px;border-top:1.5px solid #b9c5da}
+.rtbl.grid.tt-tbl td.tt-hit{color:#fff}
