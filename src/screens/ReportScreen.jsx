@@ -55,7 +55,7 @@ const CELL_TAB = ['miss', 'offReg', 'late', 'skip', 'wait', 'walk'];   // ô s�
 const CELL_SORT = ['working', 'main', 'banh', 'ate'];                    // ô số không có tab riêng → tab Tất cả, xếp theo cột này
 const DIMS = {
   plant: ['Xưởng', (p) => p.plant],
-  dept: ['Tổ / bộ phận', (p) => p.dept],
+  dept: ['Tổ (Group)', (p) => p.dept],
   shift: ['Ca', (p) => p.shift],
   slot: ['Giờ ăn', (p, m) => m.slot],
   date: ['Ngày', (p, m) => m.date],
@@ -65,6 +65,7 @@ const TOP_ROWS = 7;   // bảng tổng hợp theo tổ / ngày: số dòng hiệ
 /** Các tab "Tổng hợp theo": 2 bảng cây, bấm để mở / thu — Xưởng ▸ Tổ · Ngày ▸ Ca ▸ Giờ ăn */
 const BY_TABS = [['org', 'Xưởng · Tổ'], ['time', 'Ngày · Ca · Giờ ăn']];
 const NO_FILTER = { plant: '', dept: '', shift: '', slot: '', date: '' };
+const FAC_KEY = 'otmeal-report-fac';   // xưởng chọn lần trước (nhớ trên máy này)
 /** Suất có khớp bộ lọc f không (skip = bỏ qua 1 bộ lọc) */
 const match = (f, p, m, skip) => DIM_KEYS.every((k) => k === skip || !f[k] || DIMS[k][1](p, m) === f[k]);
 
@@ -88,7 +89,8 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   const [range, setRange] = useState(null);          // khoảng tự chọn { from, to } (yyyy-mm-dd) khi period = 'custom'
   const [draft, setDraft] = useState(null);          // 2 ô ngày đang gõ / chọn, chưa áp dụng { from, to }
   const timer = useRef(0);
-  const [rep, setRep] = useState(null);              // kèm rep.period: số liệu đang hiện thuộc khoảng nào
+  const [raw, setRaw] = useState(null);              // số liệu BE trả về (cả công ty) · kèm period: thuộc khoảng nào
+  const [fac, setFac] = useState(() => localStorage.getItem(FAC_KEY) || '');   // xưởng đang chọn ([Factory (New)]) · '' = toàn công ty
   const [f, setF] = useState(NO_FILTER);
   const [by, setBy] = useState('org');
   const [dishTab, setDishTab] = useState('');       // đang mở thống kê từng món: 'main' | 'banh'
@@ -115,10 +117,24 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
     setBusy(true);
     const prev = prevOf(period, from, to);
     return Promise.all([api.getReport(user.code, from, to), prev ? api.getReport(user.code, ...prev) : null, period === 'tmr' ? null : api.getReport(user.code, 1, 1)])
-      .then(([r, before, tmr]) => { if (n === last.current) { setRep({ ...r, period, range, before: before?.people, tmr: tmr?.people }); setHist(null); } })
+      .then(([r, before, tmr]) => { if (n === last.current) { setRaw({ ...r, period, range, before: before?.people, tmr: tmr?.people }); setHist(null); } })
       .catch((e) => toast(e.message, 'bad')).finally(() => { if (n === last.current) setBusy(false); });
   }, [user.code, period, range, toast]);
   useEffect(() => { load(); }, [load]);
+  /* chỉ tính người có lịch OT / đăng ký / lượt nhận trong khoảng (bỏ người cả khoảng đều nghỉ) + theo xưởng đang chọn */
+  const keepP = useCallback((p) => (!fac || p.plant === fac) && p.meals.some((m) => m.st !== 'off'), [fac]);
+  const rep = useMemo(() => raw && { ...raw, people: raw.people.filter(keepP), before: raw.before?.filter(keepP), tmr: raw.tmr?.filter(keepP) }, [raw, keepP]);
+  /* danh sách xưởng để chọn: lấy từ số liệu cả công ty (giữ cả xưởng đã lưu dù kỳ này không có ai) */
+  const facs = useMemo(() => {
+    const s = new Set(raw ? raw.people.filter((p) => p.meals.some((m) => m.st !== 'off')).map((p) => p.plant) : []);
+    if (fac) s.add(fac);
+    return [...s].sort(byName);
+  }, [raw, fac]);
+  const pickFac = (v) => {
+    setFac(v); if (v) localStorage.setItem(FAC_KEY, v); else localStorage.removeItem(FAC_KEY);
+    setHit(null); setTrail([]); setF((x) => ({ ...x, plant: '', dept: '' }));
+    setOpen(new Set(v ? ['org|' + v] : []));   // chọn 1 xưởng → mở sẵn các tổ (Group) của xưởng đó
+  };
   /* 2 ô ngày luôn hiện đúng khoảng đang xem (kể cả khi bấm nút có sẵn) */
   useEffect(() => { if (rep) setDraft({ from: rep.days[0].date, to: rep.days[rep.days.length - 1].date }); }, [rep]);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -246,7 +262,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   const stack = byDish ? ['main', 'banh'] : ['ateOn', 'lateAte', 'skip', 'wait', 'walk'], side = '';
   const filters = Object.keys(DIMS).filter((k) => f[k]);
   const when = day ? dayLabel(fromKey(day.date)) : `${dayShort(rep.days[0].date)} → ${dayShort(rep.days[rep.days.length - 1].date)}`;
-  const where = filters.filter((k) => k !== 'date').map((k) => label(k, f[k])).join(' · ') || 'toàn bộ nhân viên';
+  const where = [fac, ...filters.filter((k) => k !== 'date').map((k) => label(k, f[k]))].filter(Boolean).join(' · ') || 'toàn công ty';
 
   const openList = (tab, q = '') => { setCmd({ tab, q }); setTimeout(() => document.getElementById('ov-list')?.scrollIntoView?.({ behavior: 'smooth' }), 60); };   // chờ bảng phóng to đóng xong mới cuộn
   const openOdd = (x) => setTrail([{ dim: x.dim, v: x.v, kind: x.items[0].kind }]);
@@ -415,7 +431,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
     <div className="rpt">
       {/* chỉ hiện khi in */}
       <div className="rprint">
-        <h1>Thống kê suất ăn toàn công ty</h1>
+        <h1>Thống kê suất ăn {fac ? `xưởng ${fac}` : 'toàn công ty'}</h1>
         <p>{per[1]} · {when} · {where} · cập nhật {rep.generatedAt} · người xem {user.name}</p>
       </div>
 
@@ -431,7 +447,14 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
           <span aria-hidden="true">→</span>
           <input type="date" aria-label="Đến ngày" value={draft.to} min={keyAt(MIN_DAY)} max={keyAt(MAX_DAY)} onChange={(e) => editDay('to', e.target.value)} />
         </div>}
-        {/* không còn ô chọn xưởng / tổ / ca / giờ ăn: lọc bằng cách bấm tên dòng ở bảng tổng hợp hoặc cột biểu đồ → hiện ở đây, bấm để bỏ */}
+        {/* chọn xưởng (Factory (New)): cả trang chỉ tính xưởng đó · tổ / ca / giờ ăn: bấm tên dòng ở bảng tổng hợp hoặc cột biểu đồ → hiện ở đây, bấm để bỏ */}
+        <label className={'ov-fac' + (fac ? ' on' : '')} title="Chọn xưởng để xem riêng · máy này sẽ nhớ lựa chọn">
+          <Icon d={I.home} size={15} />
+          <select aria-label="Xưởng" value={fac} onChange={(e) => pickFac(e.target.value)}>
+            <option value="">Toàn công ty</option>
+            {facs.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </label>
         {filters.length > 0 && <button className="btn sm ov-fchip" onClick={() => { setHit(null); setF(NO_FILTER); }} title="Bấm để bỏ lọc, xem lại toàn công ty">
           Đang lọc: <b>{filters.map((k) => label(k, f[k])).join(' · ')}</b><Icon d={I.x} size={14} w={3} /></button>}
         <button className="btn sm ckc-btn" onClick={() => setChartOn(true)} title={`Biểu đồ theo ${charts.map(([k]) => DIMS[k][0].toLowerCase()).join(' và theo ')} · bấm cột để lọc`}><Icon d={I.chart} size={16} />Biểu đồ</button>
@@ -470,7 +493,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
           foot={<>{tmr.miss > 0 && <span>{tmr.miss} người đi làm chưa ĐK</span>}<span className="ck-go">Xem ›</span></>} />}
       </div>
       {/* chênh lệch theo 4 nhóm của quy trình (bước 16) + dự phòng 5% (bước 10–11) */}
-      {!future && <FlowGaps g={flowGaps(persons.flatMap((p) => p.a.list))} spare scope={filters.length ? where : 'toàn công ty'} onSkip={() => openList('skip')} />}
+      {!future && <FlowGaps g={flowGaps(persons.flatMap((p) => p.a.list))} spare scope={where} onSkip={() => openList('skip')} />}
 
       {/* biểu đồ: tạm để trong nút "Xem biểu đồ" (thanh lọc) cho màn chính gọn, bấm cột vẫn lọc như cũ */}
       {chartOn && <ChartBox title="Biểu đồ suất ăn" sub={<><b>{when}</b> · {where}</>} onClose={closeChart}
