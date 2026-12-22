@@ -94,6 +94,16 @@ export default function App() {
   const closeModal = useCallback(() => setModal(null), []);
   const login = useCallback((emp) => { replaceNext.current = true; setUser(emp); setSlide(null); setItTab('admin'); setScreen(routeFor(emp)); }, []);
   const exit = useCallback(() => { replaceNext.current = true; sessionStorage.removeItem('kitchen-view'); setScreen('home'); setUser(null); setModal(null); setSlide(null); }, []);
+  /* màn Thực đơn: số ô vừa đổi chưa bấm Xong → Thoát thì hỏi lại (giống màn đăng ký của leader) */
+  const menuPend = useRef(0);
+  const setMenuPend = useCallback((n) => { menuPend.current = n; }, []);
+  const exitIT = () => {
+    const n = screen === 'admin' ? menuPend.current : 0;
+    if (!n) return exit();
+    setModal({ tone: 'warn', icon: I.out, title: 'Chưa bấm Xong',
+      body: `Còn ${n} ô thực đơn vừa đổi nhưng chưa bấm Xong để xác nhận. Các thay đổi đã được lưu. Vẫn thoát?`,
+      ok: 'Thoát', no: 'Ở lại', onOk: exit });
+  };
   const switchUser = useCallback((code) => {
     api.login(code).then(login).catch((e) => toast(e.message, 'bad'));
   }, [login, toast]);
@@ -125,7 +135,7 @@ export default function App() {
           </nav>
           <div className="itrow-r">
             {both && <button className="btn ws-go back" onClick={toTeam}><Icon d={I.left} size={16} w={3} /><Icon d={I.team} size={18} w={2.6} />Đăng ký cho nhóm</button>}
-            <button className="btn sm" onClick={exit}><Icon d={I.out} size={16} />Thoát</button>
+            <button className="btn sm" onClick={exitIT}><Icon d={I.out} size={16} />Thoát</button>
           </div>
         </div>
         {screen === 'emp' && <div className="wrap itslot"><div className="tb-slot" ref={setSlot} /></div>}
@@ -148,7 +158,7 @@ export default function App() {
       {screen === 'teamStats' && user && <TeamStatsScreen user={user} slot={slot} toast={toast} onScope={canReport ? openScope : null} onBack={() => { setSlide(null); setScreen('team'); }} />}
       {screen === 'report' && canReport && <ReportScreen user={user} slot={slot} toast={toast} onScope={openScope} onBack={() => { setSlide(null); setScreen('team'); }} />}
       {screen === 'kitchen' && <KitchenScreen toast={toast} />}
-      {screen === 'admin' && <AdminScreen toast={toast} ask={setModal} />}
+      {screen === 'admin' && <AdminScreen toast={toast} ask={setModal} onPending={setMenuPend} />}
     </div></main>
 
     {modal && <Modal modal={modal} onClose={closeModal} />}

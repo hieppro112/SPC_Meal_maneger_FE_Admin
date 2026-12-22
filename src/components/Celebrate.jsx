@@ -32,8 +32,9 @@ function Confetti({ n = 90 }) {
  * sum: { people, main, banh, miss }  ·  onStay: đóng thông báo, ở lại màn đăng ký
  * onHome (tùy chọn): có thì hiện nút "Về trang chủ" + tự về sau 15 giây; không có thì chỉ là thông báo, KHÔNG thoát
  * onMiss (tùy chọn): còn suất trống → nút "Xem suất còn trống"
+ * text (tùy chọn, dùng lại cho màn Thực đơn): { title, desc, main, banh, warn, miss } thay chữ mặc định của màn đăng ký
  */
-export default function Celebrate({ sum, onHome, onStay, onMiss }) {
+export default function Celebrate({ sum, onHome, onStay, onMiss, text = {} }) {
   const [left, setLeft] = useState(AUTO_HOME);
   useEffect(() => {
     const t = onHome ? setInterval(() => setLeft((s) => s - 1), 1000) : null;
@@ -48,13 +49,13 @@ export default function Celebrate({ sum, onHome, onStay, onMiss }) {
       <Confetti />
       <div className="cel-card">
         <div className="cel-ok"><Icon d={I.check} size={44} w={3.2} /></div>
-        <h2 id="cel-title">Đăng ký thành công!</h2>
-        <p>Đã lưu suất ăn tăng ca cho <b>{sum.people} người</b> · 13 ngày tới</p>
+        <h2 id="cel-title">{text.title || 'Đăng ký thành công!'}</h2>
+        <p>{text.desc || <>Đã lưu suất ăn tăng ca cho <b>{sum.people} người</b> · 13 ngày tới</>}</p>
         <div className="cel-cnt">
-          <span className="dm"><b>{sum.main}</b>Món chính</span>
-          <span className="db"><b>{sum.banh}</b>Bánh ngọt</span>
+          <span className="dm"><b>{sum.main}</b>{text.main || 'Món chính'}</span>
+          <span className="db"><b>{sum.banh}</b>{text.banh || 'Bánh ngọt'}</span>
         </div>
-        {sum.miss > 0 && <p className="cel-warn"><Icon d={I.alert} size={15} w={2.6} />Còn {sum.miss} suất ngày làm chưa chọn món</p>}
+        {sum.miss > 0 && <p className="cel-warn"><Icon d={I.alert} size={15} w={2.6} />{text.warn || `Còn ${sum.miss} suất ngày làm chưa chọn món`}</p>}
         {onHome ? <>
           <div className="cel-act">
             <button className="btn cel-home" onClick={onHome} autoFocus><Icon d={I.home} size={20} w={2.6} />Về trang chủ</button>
@@ -64,7 +65,7 @@ export default function Celebrate({ sum, onHome, onStay, onMiss }) {
         </> : (
           <div className="cel-act">
             <button className="btn cel-home" onClick={onStay} autoFocus><Icon d={I.check} size={20} w={2.8} />Đóng</button>
-            {sum.miss > 0 && onMiss && <button className="btn cel-stay" onClick={onMiss}><Icon d={I.alert} size={18} w={2.6} />Xem {sum.miss} suất còn trống</button>}
+            {sum.miss > 0 && onMiss && <button className="btn cel-stay" onClick={onMiss}><Icon d={I.alert} size={18} w={2.6} />{text.miss || `Xem ${sum.miss} suất còn trống`}</button>}
           </div>
         )}
       </div>
