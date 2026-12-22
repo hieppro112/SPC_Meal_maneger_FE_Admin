@@ -98,16 +98,18 @@ export default function KitchenScreen({ toast }) {
   const sayFor = (r) => {
     const dish = r.choice === 'banh' ? 'bánh' : 'món chính';   // chỉ đọc loại suất, không đọc tên món
     const nm = (r.name || '').trim();                          // đọc đủ họ và tên
-    if (r.result === 'not_registered') return ['bad', 'Không có đăng ký'];
+    if (r.result === 'not_registered') return ['bad', r.canWalk ? 'Chưa đăng ký. Lấy bánh hay không nhận?' : 'Không có đăng ký'];
     if (r.result === 'early') return ['bad', 'Chưa tới giờ ăn'];
     if (r.result === 'over') return ['bad', 'Quá giờ ăn'];
     if (r.result === 'already') return ['warn', vc.say === 'name-dish' && nm ? `${nm}, đã nhận rồi` : 'Đã nhận rồi'];
     return ['ok', vc.say === 'name-dish' && nm ? `${nm}, ${dish}` : dish];
   };
 
-  const scan = async (code) => {
+  const [walkBusy, setWalkBusy] = useState(false);
+  /* walk = true: người chưa đăng ký, bếp đã bấm "Lấy bánh" → phát Bánh ngọt (tính là không đăng ký mà lấy) */
+  const scan = async (code, walk = false) => {
     try {
-      const r = await api.pickup(code);
+      const r = await api.pickup(code, walk);
       const [kind, text] = sayFor(r);
       if (r.result === 'ok') {
         showPop({ choice: r.choice, name: r.name, code });
@@ -124,15 +126,30 @@ export default function KitchenScreen({ toast }) {
       }
       const n = (flash?.n || 0) + 1;   // đổi key → khung kết quả chạy lại hiệu ứng mỗi lần quét
       const choice = r.choice === 'banh' ? 'banh' : 'main';
-      if (r.result === 'not_registered') setFlash({ n, tone: 'bad', code, who, text: 'Không đăng ký suất hôm nay' });
+      const walkNote = r.walk ? ' · không đăng ký mà lấy' : '';
+      if (r.result === 'not_registered') setFlash({ n, tone: 'bad', code, who, ask: !!r.canWalk,
+        big: r.canWalk ? 'CHƯA ĐĂNG KÝ' : undefined,
+        text: r.canWalk ? 'Không đăng ký suất hôm nay · chọn Lấy bánh (chỉ Bánh ngọt) hoặc Không nhận' : 'Không đăng ký suất hôm nay' });
       else if (r.result === 'early') setFlash({ n, tone: 'bad', code, who, big: 'CHƯA TỚI GIỜ ĂN', text: `Chưa tới giờ ăn — ${where}. Quay lại lúc ${r.mealTime}` });
       else if (r.result === 'over') setFlash({ n, tone: 'bad', code, who, big: 'QUÁ GIỜ ĂN', text: `Quá giờ ăn — ${where} (hết ${r.mealEnd}). Sai quy định, không phát` });
-      else if (r.result === 'already') setFlash({ n, tone: 'warn', code, who, choice, dish, text: `Đã lấy lúc ${r.pickedAt} · ${where}` });
+      else if (r.result === 'already') setFlash({ n, tone: 'warn', code, who, choice, dish, text: `Đã lấy lúc ${r.pickedAt}${where ? ' · ' + where : ''}${walkNote}` });
       // được nhận phần (kể cả đến sớm) → luôn màu xanh, chỉ ghi chú thêm
-      else if (early > EARLY_WARN) setFlash({ n, tone: 'ok', code, who, choice, dish, text: `${where} — đến sớm ${fmtDur(early)}`, picked: true });
-      else setFlash({ n, tone: 'ok', code, who, choice, dish, text: where, picked: true });
+      else if (early > EARLY_WARN) setFlash({ n, tone: 'ok', code, who, choice, dish, text: `${where} — đến sớm ${fmtDur(early)}${walkNote}`, picked: true });
+      else setFlash({ n, tone: 'ok', code, who, choice, dish, text: where + walkNote, picked: true });
       reload();
     } catch (e) { toast(e.message, 'bad'); }
+  };
+  /* 2 nút cho người chưa đăng ký */
+  const walkTake = async () => {
+    if (walkBusy || !flash?.ask) return;
+    setWalkBusy(true);
+    await scan(flash.code, true);
+    setWalkBusy(false);
+    scanRef.current?.focus({ preventScroll: true });
+  };
+  const walkSkip = () => {
+    setFlash((f) => ({ ...f, n: f.n + 1, ask: false, big: 'KHÔNG NHẬN', text: 'Không đăng ký · không phát suất' }));
+    scanRef.current?.focus({ preventScroll: true });
   };
   // khi ô quét không có con trỏ (vd. đang ở màn thống kê / chuẩn bị) vẫn nhận mã từ máy quét
   useScanner((c) => { if (view === 'plan') goView('scan'); scan(c); });
@@ -271,6 +288,12 @@ export default function KitchenScreen({ toast }) {
             <b className="kres-kind">{flash.choice ? (flash.choice === 'banh' ? 'BÁNH NGỌT' : 'MÓN CHÍNH') : flash.big || 'KHÔNG CÓ SUẤT'}</b>
             {flash.choice && <span className="kres-dish">{flash.choice === 'banh' ? m.banh.name : m.main.name}</span>}
             <div className="kres-who"><Icon d={I.user} size={18} /><b>{flash.who}</b><span>{flash.text}</span></div>
+            {/* chưa đăng ký: bếp xác nhận Lấy bánh (tính là không đăng ký mà lấy) hoặc Không nhận */}
+            {flash.ask && <div className="kres-ask">
+              <button className="btn kask-take" onClick={walkTake} disabled={walkBusy}>
+                <span className="kask-img"><FoodArt item={m.banh} /></span>{walkBusy ? 'Đang ghi…' : 'Lấy bánh'}</button>
+              <button className="btn kask-no" onClick={walkSkip} disabled={walkBusy}><Icon d={I.x} size={20} w={3} />Không nhận</button>
+            </div>}
           </div>
         </section>
       : <section className="kres idle">

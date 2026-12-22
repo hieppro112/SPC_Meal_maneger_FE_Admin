@@ -321,7 +321,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
             <th colSpan={s.offReg > 0 ? 3 : 2} className="grp gs">{oneDay ? 'Người đi làm' : 'Lượt đi làm'}</th><th colSpan={future ? 3 : 4} className="grp gs gl">{past ? 'Suất đăng ký' : 'Cần nấu (suất đăng ký)'}</th>
             {future ? <Sh k="reg" rowSpan="2" className="gs">Tỉ trọng</Sh> : <><th colSpan="2" className="grp gs">Đã ăn</th><th colSpan="2" className="grp gs c-skip">Không ăn</th>{s.wait > 0 && <Sh k="wait" rowSpan="2" title="Hôm nay chưa đến nhận suất">Chưa nhận</Sh>}<Sh k="walk" rowSpan="2" className="gs c-walk">Không ĐK mà ăn</Sh><Sh k="rate" rowSpan="2" className="gs" title={`Đã ăn / (đã ăn + không ăn)${s.wait > 0 ? ', không tính suất hôm nay chưa nhận' : ''}`}>Tỉ lệ ăn</Sh></>}</tr>
           <tr><Sh k="working" className="gs">Theo ca</Sh><Sh k="miss">Chưa ĐK</Sh>{s.offReg > 0 && <Sh k="offReg" title="Ngày nghỉ theo ca nhưng có lịch đi làm nên đăng ký suất ăn">Làm ngày nghỉ</Sh>}<Sh k="main" className="gs gl">Chính</Sh><Sh k="banh" className="gl">Bánh</Sh><Sh k="reg" className="gl">Tổng</Sh>
-            {!future && <Sh k="late" className="gl dkbt-h" title={`Đăng ký sau giờ chốt sổ ${CUTOFF}: vẫn được ăn nhưng chỉ Bánh ngọt · đã nằm trong cột Bánh và Tổng`}>ĐK bất thường</Sh>}
+            {!future && <Sh k="late" className="gl dkbt-h" title={`Đăng ký sau giờ chốt sổ (${CUTOFF} ngày hôm trước): vẫn được ăn nhưng chỉ Bánh ngọt · đã nằm trong cột Bánh và Tổng`}>ĐK bất thường</Sh>}
             {!future && <><Sh k="ateM" className="gs" title="Đã ăn · Món chính">Chính</Sh><Sh k="ateB" title="Đã ăn · Bánh">Bánh</Sh><Sh k="skipM" className="gs c-skip" title="Không ăn · Món chính">Chính</Sh><Sh k="skipB" className="c-skip" title="Không ăn · Bánh">Bánh</Sh></>}</tr>
         </thead>
   );
@@ -471,7 +471,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
       {/* mọi ô cùng 1 khuôn (Kpi): tên → số → 1 dòng chi tiết → chân; số đã ăn / không ăn / nấu dư cùng 1 mạch: đăng ký = ăn + không ăn, dư từ phần không ăn */}
       <div className={'rkpis ck-row n' + (future ? (tmr ? 4 : 3) : (tmr ? 5 : 4))}>
         <Kpi cls="ck-reg" ic={I.menu} t={`${cook}${oneDay ? '' : ` · ${rep.days.length} ngày`}`} n={<MainBanh main={tot.main} banh={tot.banh} late={future ? null : tot.late} />}
-          title={`${past ? 'Số suất nhân viên đã đăng ký' : 'Số suất bếp cần nấu = số suất đã đăng ký'}${!future ? ` · Đăng ký bất thường = đăng ký sau giờ chốt sổ ${CUTOFF}, vẫn được ăn nhưng chỉ Bánh ngọt, đã nằm trong số Bánh` : ''}`}
+          title={`${past ? 'Số suất nhân viên đã đăng ký' : 'Số suất bếp cần nấu = số suất đã đăng ký'}${!future ? ` · Đăng ký bất thường = đăng ký sau giờ chốt sổ (${CUTOFF} ngày hôm trước), vẫn được ăn nhưng chỉ Bánh ngọt, đã nằm trong số Bánh` : ''}`}
           foot={future ? 'Số đăng ký còn thay đổi' : <span className="ck-note">ĐK bất thường đã tính trong số Bánh</span>} />
         {future ? <>
           <Kpi ic={oneDay ? I.team : I.chart} t={oneDay ? 'Người đi làm' : 'Suất trung bình / ngày'} n={oneDay ? tot.working : Math.round(tot.reg / rep.days.length)} unit={oneDay ? 'người' : 'suất'}
@@ -527,7 +527,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
           <details className="ov-help r"><summary>Cách tính</summary>
             <div><p>Làm theo ca − chưa ĐK{sum.offReg > 0 && ' + làm ngày nghỉ'} = <b>số suất đăng ký{!past && ' = bếp cần nấu'}</b>{!future && <> = đã ăn + không ăn{sum.wait > 0 && ' + hôm nay chưa nhận'}</>}.</p>
               {sum.offReg > 0 && <p><b>Làm ngày nghỉ</b>: hôm đó là ngày nghỉ theo ca của nhân viên nhưng họ có lịch đi làm nên đăng ký suất ăn.</p>}
-              {!future && <p><b>ĐK bất thường</b>: đăng ký sau giờ chốt sổ {CUTOFF}, chỉ được Bánh ngọt. Đã nằm trong cột Bánh và Tổng, không cộng thêm.</p>}
+              {!future && <p><b>ĐK bất thường</b>: đăng ký sau giờ chốt sổ ({CUTOFF} ngày hôm trước), chỉ được Bánh ngọt. Đã nằm trong cột Bánh và Tổng, không cộng thêm.</p>}
               {!future && <p><b>Không ĐK mà ăn</b> là suất phát thêm (chỉ Bánh ngọt), không nằm trong tổng đăng ký.</p>}
               {sum.wait > 0 && <p><b>Hôm nay chưa nhận</b> chưa tính là không ăn: quá giờ ăn {rep.noShowAfter} phút vẫn chưa nhận thì mới chuyển sang "không ăn".</p>}
               <p>Bấm 1 dòng để mở / thu ({by === 'org' ? 'xưởng ▸ bộ phận ▸ tổ' : 'ngày ▸ ca ▸ giờ ăn'}). Bấm <b>tên</b> để lọc cả trang theo đúng dòng đó, bấm lại để bỏ.{by === 'org' && ' Tổ có nhiều suất bỏ / không ĐK mà ăn xếp trên.'}</p></div></details>

@@ -278,7 +278,7 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
   /* ô "đăng ký bất thường" (đăng ký sau giờ chốt sổ, chỉ Bánh ngọt): số xanh dương, rê chuột xem ngày + giờ đăng ký */
   const LateCell = ({ a }) => {
     const at = (a.list || []).filter((m) => m.choice && m.late).map((m) => `${dayShort(m.date)} lúc ${m.late}`);
-    return <td className={a.late ? 'dkbt-n' : 'z'} title={a.late ? `${a.late} suất đăng ký sau giờ chốt sổ ${CUTOFF} (chỉ Bánh ngọt)${at.length ? ': ' + at.join(', ') : ''}` : undefined}>{nz(a.late)}</td>;
+    return <td className={a.late ? 'dkbt-n' : 'z'} title={a.late ? `${a.late} suất đăng ký sau giờ chốt sổ (${CUTOFF} ngày hôm trước) (chỉ Bánh ngọt)${at.length ? ': ' + at.join(', ') : ''}` : undefined}>{nz(a.late)}</td>;
   };
   /* các ô số của 1 dòng bảng nhân viên (dùng cho cả dòng Tổng) */
   const Cells = ({ a, n13, hot }) => {
@@ -335,7 +335,7 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
       {/* 3. số chính · mỗi ô 4 tầng: tên → số → 1 dòng chi tiết → trạng thái + so với kỳ trước (câu giải thích dài nằm ở title) */}
       <div className={'rkpis tm-kps ' + (future ? 'n3' : 'tm-k5')}>
         <Kpi cls="ck-reg" ic={I.menu} t={`Đã đăng ký${oneDay ? '' : ` · ${rep.days.length} ngày`}`} n={<MainBanh main={tot.main} banh={tot.banh} late={future ? null : tot.late} />}
-          title={`Số suất nhân viên trong nhóm đã đăng ký${!future ? ` · đăng ký bất thường = đăng ký sau giờ chốt sổ ${CUTOFF}, chỉ Bánh ngọt` : ''}`}
+          title={`Số suất nhân viên trong nhóm đã đăng ký${!future ? ` · đăng ký bất thường = đăng ký sau giờ chốt sổ (${CUTOFF} ngày hôm trước), chỉ Bánh ngọt` : ''}`}
           foot={future ? 'Số đăng ký còn thay đổi' : <span className="ck-note">ĐK bất thường đã tính trong số Bánh</span>} />
         {future ? <>
           <button className={'rkpi tm-kp' + (tot.miss ? ' warn' : '')} onClick={() => openList('miss')} title="Đi làm theo ca mà chưa đăng ký suất ăn · bấm để xem tên">
@@ -388,7 +388,7 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
           </div>
           <div className="rtw"><table className="rtbl grid ov-tbl tm-tbl">
             <thead><tr><th className="l">Nhân viên</th>
-              {future ? <><th className="gs">Lượt làm</th><th>Đăng ký</th><th>Chưa ĐK</th></> : <><th className="gs">Đăng ký</th><th className="dkbt-h" title={`Đăng ký sau giờ chốt sổ ${CUTOFF}: vẫn được ăn nhưng chỉ Bánh ngọt`}>ĐK bất thường<small className="ov-sub">sau {CUTOFF}</small></th><th>Đã ăn</th><th className="tm-skc">Không ăn<small className="ov-sub">ĐK mà không ăn</small></th>{tot.wait > 0 && <th>Chưa nhận</th>}<th className="gs tm-wkh">Không ĐK mà ăn<small className="ov-sub">dễ thiếu suất</small></th></>}
+              {future ? <><th className="gs">Lượt làm</th><th>Đăng ký</th><th>Chưa ĐK</th></> : <><th className="gs">Đăng ký</th><th className="dkbt-h" title={`Đăng ký sau giờ chốt sổ (${CUTOFF} ngày hôm trước): vẫn được ăn nhưng chỉ Bánh ngọt`}>ĐK bất thường<small className="ov-sub">sau {CUTOFF}</small></th><th>Đã ăn</th><th className="tm-skc">Không ăn<small className="ov-sub">ĐK mà không ăn</small></th>{tot.wait > 0 && <th>Chưa nhận</th>}<th className="gs tm-wkh">Không ĐK mà ăn<small className="ov-sub">dễ thiếu suất</small></th></>}
               <th className="gs">{future ? 'Tỉ lệ chưa ĐK' : 'Tỉ lệ bỏ'}</th>
               {showNext && <th className="gs">13 ngày tới<small className="ov-sub">lượt chưa ĐK</small></th>}</tr></thead>
             <tbody>
@@ -416,7 +416,7 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
               <th colSpan="2" className="grp gs">Lượt đi làm</th><th colSpan={future ? 3 : 4} className="grp gs gl">Suất đăng ký</th>
               {!future && <th colSpan={shiftTot.wait > 0 ? 4 : 3} className="grp gs">Trong số đăng ký</th>}
               <th colSpan={future ? 1 : 2} className="grp gs">Tỉ lệ</th></tr>
-            <tr><th className="gs">Theo ca</th><th>Chưa ĐK</th><th className="gs gl">Chính</th><th className="gl">Bánh</th><th className="gl">Tổng</th>{!future && <th className="gl dkbt-h" title={`Đăng ký sau giờ chốt sổ ${CUTOFF}: vẫn được ăn nhưng chỉ Bánh ngọt`}>Bất thường<small className="ov-sub">ĐK sau {CUTOFF}</small></th>}
+            <tr><th className="gs">Theo ca</th><th>Chưa ĐK</th><th className="gs gl">Chính</th><th className="gl">Bánh</th><th className="gl">Tổng</th>{!future && <th className="gl dkbt-h" title={`Đăng ký sau giờ chốt sổ (${CUTOFF} ngày hôm trước): vẫn được ăn nhưng chỉ Bánh ngọt`}>Bất thường<small className="ov-sub">ĐK sau giờ chốt</small></th>}
               {!future && <><th className="gs">Đã ăn</th><th className="tm-skc">Không ăn</th>{shiftTot.wait > 0 && <th>Chưa nhận</th>}<th className="gs tm-wkh">Không ĐK mà ăn<small className="ov-sub">dễ thiếu suất</small></th></>}
               <th className="gs">Đăng ký</th>{!future && <th className="gs">Đã ăn</th>}</tr>
           </thead>

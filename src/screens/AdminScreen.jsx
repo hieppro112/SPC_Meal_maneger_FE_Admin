@@ -49,31 +49,29 @@ export default function AdminScreen({ toast, ask, onPending }) {
   const drag = useRef(null);                      // đang kéo chọn: { id, start, on, base, at }
   const byPointer = useRef(false);                // ô vừa xử lý ở pointerdown → bỏ qua click của checkbox
 
-  /* ô thực đơn vừa đổi mà CHƯA bấm Xong (giống màn đăng ký của leader): 'ngày|main|banh' → món ban đầu (dishId | null).
-     Đổi về đúng món cũ thì tự bỏ khỏi danh sách. Ô vẽ viền đứt + chấm cam; nút Xong hiện số ô; bấm Thoát khi còn ô thì hỏi lại (App). */
-  const [pend, setPend] = useState(() => new Map());
+  /* BẢN NHÁP: chọn / để trống món cho ngày chỉ đổi trên màn hình, bấm Xong mới gửi lên server.
+     draft: 'ngày|main|banh' → dishId | null (món muốn đặt). pend = các ô nháp khác món đang lưu trên server → viền đứt + chấm cam,
+     nút Xong hiện số ô; rời màn / Thoát khi còn ô thì hỏi lại (App). Đổi về đúng món cũ thì tự hết "chưa lưu". */
+  const [draft, setDraft] = useState(() => new Map());
+  const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(null);          // bấm Xong → { main, banh, days, miss } → popup xác nhận
-  const track = (dates, opt) => setPend((p) => {
-    const m = new Map(p);
-    dates.forEach((k) => { const key = k + '|' + opt; if (!m.has(key)) m.set(key, menu?.find((r) => r.date === k)?.[opt]?.dishId ?? null); });
-    return m;
-  });
+  const savedId = (k, o) => menu?.find((r) => r.date === k)?.[o]?.dishId ?? null;
+  const pend = new Map([...draft].filter(([key, id]) => { const [k, o] = key.split('|'); return savedId(k, o) !== id; }));
+  const put = (pairs) => setDraft((p) => { const m = new Map(p); pairs.forEach(([k, o, id]) => m.set(k + '|' + o, id)); return m; });
 
   const load = () => Promise.all([api.getMenu(), api.getDishes()])
     .then(([m, d]) => { setMenu(m); setDishes(d); }).catch((e) => toast(e.message, 'bad'));
   useEffect(() => { load(); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  /* tải lại thực đơn → bỏ các ô đã về đúng món ban đầu */
-  useEffect(() => {
-    if (!menu) return;
-    setPend((p) => {
-      if (!p.size) return p;
-      const m = new Map([...p].filter(([key, orig]) => { const [k, o] = key.split('|'); return (menu.find((r) => r.date === k)?.[o]?.dishId ?? null) !== orig; }));
-      return m.size === p.size ? p : m;
-    });
-  }, [menu]);
-  /* báo App số ô chưa xác nhận (để nút Thoát hỏi lại) · rời màn = 0 */
+  /* báo App số ô chưa lưu (để Thoát / chuyển màn hỏi lại) · rời màn = 0 */
   useEffect(() => { onPending?.(pend.size); }, [pend.size, onPending]);
   useEffect(() => () => onPending?.(0), [onPending]);
+  /* còn ô chưa lưu mà đóng / tải lại trang → trình duyệt hỏi lại */
+  useEffect(() => {
+    if (!pend.size) return undefined;
+    const h = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', h);
+    return () => window.removeEventListener('beforeunload', h);
+  }, [pend.size]);
   useEffect(() => {
     if (!pick) return;
     const k = (e) => e.key === 'Escape' && setPick(null);
@@ -83,7 +81,7 @@ export default function AdminScreen({ toast, ask, onPending }) {
 
   const reset = () => ask({ tone: 'danger', icon: I.reset, title: 'Đặt lại dữ liệu demo?',
     body: 'Kho món, thực đơn, đăng ký và trạng thái nhận suất sẽ về như ban đầu.', ok: 'Đặt lại', no: 'Thôi',
-    onOk: () => api.resetDemo().then(() => { setSel([]); load(); toast('Đã đặt lại dữ liệu demo'); }) });
+    onOk: () => api.resetDemo().then(() => { setSel([]); setDraft(new Map()); load(); toast('Đã đặt lại dữ liệu demo'); }) });
   const openLib = (v) => { setLibOpen(v); localStorage.setItem('menu-lib', v ? '1' : '0'); };
   const pickSpan = (n) => { const v = clampDays(n); setSpan(v); localStorage.setItem('menu-days', v); };
 
@@ -104,23 +102,21 @@ export default function AdminScreen({ toast, ask, onPending }) {
 
   /* ---- chọn món cho ngày ---- */
   const openPick = (dates, opt) => { setOrder([]); setPick({ dates, opt }); };
-  const choose = async (ids) => {
-    try {
-      track(pick.dates, pick.opt);
-      await api.setMenuDish(pick.dates, pick.opt, ids);
-      const names = ids.map((id) => dishes.find((x) => x.id === id)?.name);
-      const n = pick.dates.length;
-      toast(ids.length > 1 ? `Đã xếp ${ids.length} ${typeName(pick.opt)} xoay vòng cho ${n} ngày` : n > 1 ? `Đã chọn "${names[0]}" cho ${n} ngày` : `Đã chọn "${names[0]}"`);
-      setPick(null); setSel([]);
-      load();
-    } catch (e) { toast(e.message, 'bad'); }
+  /* chọn món: chỉ ghi vào bản nháp · nhiều món = xếp xoay vòng lần lượt theo ngày */
+  const choose = (ids) => {
+    const dates = [...pick.dates].sort();
+    put(dates.map((k, j) => [k, pick.opt, ids[j % ids.length]]));
+    const names = ids.map((id) => dishes.find((x) => x.id === id)?.name);
+    const n = dates.length;
+    toast(`${ids.length > 1 ? `Đã xếp ${ids.length} ${typeName(pick.opt)} xoay vòng cho ${n} ngày` : n > 1 ? `Đã chọn "${names[0]}" cho ${n} ngày` : `Đã chọn "${names[0]}"`} · bấm Xong để lưu`);
+    setPick(null); setSel([]);
   };
   /** Để trống món của các ngày đang mở trong bảng chọn (chỉ ngày đang có món) → chọn lại sau */
   const clear = (keys, opt) => {
-    const dates = keys.filter((k) => menu.find((r) => r.date === k)?.[opt]);
+    const dates = keys.filter((k) => view.find((r) => r.date === k)?.[opt]);
     if (!dates.length) return;
-    const today = menu[0]?.date;
-    const one = dates.length === 1 ? menu.find((r) => r.date === dates[0])?.[opt]?.name : null;
+    const today = view[0]?.date;
+    const one = dates.length === 1 ? view.find((r) => r.date === dates[0])?.[opt]?.name : null;
     setPick(null);   //đóng bảng chọn món trước: hộp xác nhận nằm dưới lớp của bảng chọn
     ask({ tone: 'danger', icon: I.x,
       title: one ? `Để trống ${typeName(opt)} ${dayLabel(dates[0])}?` : `Để trống ${typeName(opt)} ${dates.length} ngày?`,
@@ -128,18 +124,24 @@ export default function AdminScreen({ toast, ask, onPending }) {
         + ' · ngày sẽ hiện "chưa đủ món" cho tới khi bạn chọn lại.'
         + (dates.includes(today) ? ' Có cả HÔM NAY: bếp và nhân viên sẽ không thấy tên món.' : ''),
       ok: 'Để trống', no: 'Thôi',
-      onOk: () => (track(dates, opt), api.clearMenuDish(dates, opt))
-        .then((n) => { toast(`Đã để trống ${typeName(opt)} ${n} ngày`); setSel([]); load(); })
-        .catch((e) => toast(e.message, 'bad')) });
+      onOk: () => { put(dates.map((k) => [k, opt, null])); toast(`Đã để trống ${typeName(opt)} ${dates.length} ngày · bấm Xong để lưu`); setSel([]); } });
   };
 
   if (!menu || !dishes) return <Loading kind="table" text="Đang tải thực đơn…" />;
 
+  /* thực đơn đang hiện = đã lưu + bản nháp */
+  const itemOf = (id) => { const d = dishes.find((x) => x.id === id); return d ? { ...d, dishId: d.id } : null; };
+  const view = menu.map((r) => {
+    const o = { ...r };
+    ['main', 'banh'].forEach((t) => { const key = r.date + '|' + t; if (draft.has(key)) o[t] = draft.get(key) == null ? null : itemOf(draft.get(key)); });
+    return o;
+  });
+
   const use = {};
-  menu.forEach((r) => ['main', 'banh'].forEach((o) => { const id = r[o]?.dishId; if (id) use[id] = (use[id] || 0) + 1; }));
+  view.forEach((r) => ['main', 'banh'].forEach((o) => { const id = r[o]?.dishId; if (id) use[id] = (use[id] || 0) + 1; }));
   const list = dishes.filter((d) => d.type === tab);
   const dayLabel = (k) => { const d = fromKey(k); return `${WD[d.getDay()]} ${ddmm(d)}`; };
-  const days = menu.slice(0, span);
+  const days = view.slice(0, span);
   const lack = days.filter((r) => !r.main || !r.banh);
 
   /** Bấm ô đánh dấu: Shift + bấm = đánh dấu / bỏ cả dãy từ ô bấm trước */
@@ -153,12 +155,30 @@ export default function AdminScreen({ toast, ask, onPending }) {
     last.current = i;
   };
   const mark = (f) => setSel(days.filter(f).map((r) => r.date));
-  /* bấm Xong: tóm tắt các ô vừa đổi → popup xác nhận; ở lại màn Thực đơn */
-  const finish = () => {
+  /* bấm Xong: gửi mọi ô chưa lưu lên server (gom theo món: mỗi món 1 lần gọi, để trống 1 lần) → popup xác nhận; ở lại màn Thực đơn.
+     Lỗi giữa chừng: tải lại thực đơn, ô đã lưu tự hết "chưa lưu", ô còn lại giữ nguyên để bấm Xong lại */
+  const finish = async () => {
+    if (saving) return;
     const keys = [...pend.keys()];
-    setDone({ main: keys.filter((k) => k.endsWith('|main')).length, banh: keys.filter((k) => k.endsWith('|banh')).length,
-      days: new Set(keys.map((k) => k.split('|')[0])).size, miss: lack.length });
-    setPend(new Map()); setSel([]); setPick(null);
+    if (!keys.length) return;
+    setSel([]); setPick(null); setSaving(true);
+    const groups = new Map();   // 'opt|dishId' → { o, id, dates }
+    keys.forEach((key) => {
+      const [k, o] = key.split('|'), id = draft.get(key) ?? null, g = o + '|' + id;
+      if (!groups.has(g)) groups.set(g, { o, id, dates: [] });
+      groups.get(g).dates.push(k);
+    });
+    try {
+      for (const { o, id, dates } of groups.values()) {
+        if (id != null) await api.setMenuDish(dates, o, id);
+        else await api.clearMenuDish(dates, o);
+      }
+      setDraft(new Map());
+      setDone({ main: keys.filter((k) => k.endsWith('|main')).length, banh: keys.filter((k) => k.endsWith('|banh')).length,
+        days: new Set(keys.map((k) => k.split('|')[0])).size, miss: lack.length });
+    } catch (e) { toast(`Chưa lưu được hết: ${e.message}`, 'bad'); }
+    await load();
+    setSaving(false);
   };
   const wd = (r) => fromKey(r.date).getDay();
 
@@ -211,7 +231,7 @@ export default function AdminScreen({ toast, ask, onPending }) {
   const slot = (r, opt) => {
     const it = r[opt], p = pend.has(r.date + '|' + opt);
     return <button className={'mc-' + opt + (it ? '' : ' none') + (p ? ' pend' : '')} onClick={() => openPick([r.date], opt)}
-      title={`${it ? 'Đổi' : 'Chọn'} ${typeName(opt)} ${dayLabel(r.date)}${p ? ' · vừa đổi, chưa bấm Xong' : ''}`}>
+      title={`${it ? 'Đổi' : 'Chọn'} ${typeName(opt)} ${dayLabel(r.date)}${p ? ' · vừa đổi, CHƯA lưu · bấm Xong để lưu' : ''}`}>
       {p && <i className="tl-pdot" />}
       {opt === 'main' && <span className="mc-img">{it ? <FoodArt item={it} /> : <Icon d={I.plus} size={18} w={3} />}</span>}
       <span className="mc-name">{it ? it.name : `Chọn ${typeName(opt)}`}</span>
@@ -224,9 +244,9 @@ export default function AdminScreen({ toast, ask, onPending }) {
       <span className="note">Khai báo món ở kho → chọn món cho từng ngày, lên trước được tối đa {MENU_MAX} ngày</span>
       {/* Nhập nhanh từ Excel: ngày + tên món + ảnh → xem trước → lưu 1 lần */}
       <div className="mhead-acts">
-        {/* giống nút Xong ở màn đăng ký của leader: chỉ hiện khi có ô vừa đổi · bấm = popup xác nhận, KHÔNG thoát */}
-        {pend.size > 0 && <button className="btn xong has" onClick={finish} title={`${pend.size} ô vừa đổi chưa xác nhận · bấm Xong để xác nhận`}>
-          <Icon d={I.check} size={20} w={3} />Xong<i className="xg-n" aria-label={`${pend.size} ô chưa xác nhận`}>{pend.size}</i></button>}
+        {/* giống nút Xong ở màn đăng ký của leader: chỉ hiện khi có ô chưa lưu · bấm = LƯU lên server + popup xác nhận, KHÔNG thoát */}
+        {pend.size > 0 && <button className="btn xong has" onClick={finish} disabled={saving} title={`${pend.size} ô vừa đổi chưa lưu · bấm Xong để lưu`}>
+          <Icon d={I.check} size={20} w={3} />{saving ? 'Đang lưu…' : 'Xong'}<i className="xg-n" aria-label={`${pend.size} ô chưa lưu`}>{pend.size}</i></button>}
         <button className="btn sm" onClick={() => downloadTemplate().catch((e) => toast(e.message, 'bad'))} title="Tải file Excel mẫu (Ngày | Món chính | Bánh ngọt | Hình ảnh)">
           <Icon d={I.menu} size={15} />File mẫu</button>
         <label className="btn sm primary mi-pick" title="Chọn file Excel thực đơn (.xlsx) có ngày, tên món và ảnh">
@@ -322,7 +342,7 @@ export default function AdminScreen({ toast, ask, onPending }) {
       <button className="btn sm" onClick={() => openPick([...sel].sort(), 'banh')}>Chọn bánh</button>
       {/* Để trống ngay tại đây, không cần mở bảng chọn món · chỉ hiện khi trong các ngày đã đánh dấu còn ngày có món */}
       {['main', 'banh'].map((o) => {
-        const n = sel.filter((k) => menu.find((r) => r.date === k)?.[o]).length;
+        const n = sel.filter((k) => view.find((r) => r.date === k)?.[o]).length;
         return n > 0 && <button key={o} className="btn sm danger" onClick={() => clear([...sel].sort(), o)}
           title={`Bỏ ${typeName(o)} của ${n} ngày đã đánh dấu để chọn lại sau`}><Icon d={I.x} size={15} />Để trống {o === 'main' ? 'món chính' : 'bánh'}{sel.length > 1 ? ` (${n})` : ''}</button>;
       })}
@@ -342,7 +362,7 @@ export default function AdminScreen({ toast, ask, onPending }) {
         <div className="dgrid pick">
           {dishes.filter((d) => d.type === pick.opt).map((d) => {
             const multi = pick.dates.length > 1, n = order.indexOf(d.id) + 1;
-            const cur = !multi && menu.find((r) => r.date === pick.dates[0])?.[pick.opt]?.dishId === d.id;
+            const cur = !multi && view.find((r) => r.date === pick.dates[0])?.[pick.opt]?.dishId === d.id;
             return <button key={d.id} className={'dish tile' + (cur ? ' cur' : '') + (n ? ' ord' : '')} aria-pressed={multi ? !!n : undefined}
               onClick={() => (multi ? setOrder((o) => (n ? o.filter((x) => x !== d.id) : [...o, d.id])) : choose([d.id]))}>
               <span className="dish-img"><FoodArt item={d} />{cur && <i className="dish-check"><Icon d={I.check} size={16} w={3} /></i>}{!!n && <i className="dish-check num">{n}</i>}</span>
@@ -358,7 +378,7 @@ export default function AdminScreen({ toast, ask, onPending }) {
           <button className="btn sm primary" disabled={!order.length} onClick={() => choose(order)}><Icon d={I.check} size={16} w={3} />Áp dụng cho {pick.dates.length} ngày</button>
         </div>}
         {(() => {
-          const filled = pick.dates.filter((k) => menu.find((r) => r.date === k)?.[pick.opt]).length;
+          const filled = pick.dates.filter((k) => view.find((r) => r.date === k)?.[pick.opt]).length;
           return filled > 0 && <div className="dpick-clear">
             <span>{pick.dates.length > 1 ? `${filled}/${pick.dates.length} ngày đang có ${typeName(pick.opt)}` : `Muốn bỏ ${typeName(pick.opt)} này để chọn lại sau?`}</span>
             <button className="btn sm danger" onClick={() => clear(pick.dates, pick.opt)}><Icon d={I.x} size={15} />Để trống {pick.dates.length > 1 ? `${filled} ngày` : 'ngày này'}</button>

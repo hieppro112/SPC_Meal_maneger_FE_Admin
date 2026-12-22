@@ -935,6 +935,14 @@ body:has(.tlay.solo) #root>.topbar,main:has(.tlay.solo){width:100%;box-sizing:bo
 .kres-who{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:auto;padding-top:14px;border-top:1px solid color-mix(in srgb,var(--c) 25%,transparent);color:var(--muted);font-size:clamp(14px,1.4vw,17px);font-weight:600}
 .kres-who b{color:var(--ink);font-size:clamp(16px,1.6vw,20px);font-weight:800}
 .kres.bad .kres-who span,.kres.warn .kres-who span{color:var(--c);font-weight:700}
+/* người chưa đăng ký: 2 nút to cho bếp xác nhận · Lấy bánh (tính là không đăng ký mà lấy) / Không nhận */
+.kres-ask{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px}
+.kres-ask .btn{flex:1 1 180px;min-height:64px;justify-content:center;gap:10px;font-size:clamp(18px,1.9vw,22px);font-weight:900;border-radius:14px}
+.kres-ask .kask-take{background:var(--banh);color:var(--banh-on);border:2px solid var(--banh-ink)}
+.kres-ask .kask-take:hover:not(:disabled){filter:brightness(1.05)}
+.kres-ask .kask-no{background:#fff;color:var(--bad);border:2px solid var(--bad)}
+.kres-ask .kask-img{width:40px;height:40px;border-radius:50%;overflow:hidden;flex:none;background:#fff}
+.kres-ask .kask-img .foodimg,.kres-ask .kask-img img,.kres-ask .kask-img svg{width:100%;height:100%;object-fit:cover}
 /* chưa quét: 2 món hôm nay */
 .kres.idle{--c:var(--line);flex-direction:column;border-style:dashed;border-width:2.5px}
 .kres-two{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,2vw,24px)}
