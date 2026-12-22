@@ -2435,3 +2435,12 @@ body:has(.ov-one){font-family:"Inter","Segoe UI",system-ui,sans-serif;font-varia
 @media(max-width:700px){.lgm{display:none}}
 .lgf-hint{margin:2px 2px 0;font-size:13px;font-weight:600;color:#5b6785;display:flex;align-items:center;gap:6px}
 .lgf-hint b{color:#1e3a8a;font-weight:800}
+/* đăng ký cho nhóm: ô ĐÃ đăng ký tô đặc + dấu ✓ (khác hẳn ô trống viền đứt "Chưa ĐK") */
+.tbl.tl-text .sq.main:not(.tl-lock),.tfoot .sq.main.tl-k{background:var(--brand);border:1.5px solid var(--brand);color:#fff;box-shadow:0 2px 6px -2px color-mix(in srgb,var(--brand) 60%,transparent)}
+.tbl.tl-text .sq.banh:not(.tl-lock),.tfoot .sq.banh.tl-k{background:var(--gold);border:1.5px solid var(--gold);color:#3b2a00;box-shadow:0 2px 6px -2px color-mix(in srgb,var(--gold) 70%,transparent)}
+.tbl.tl-text .sq.main:not(.tl-lock):hover{filter:brightness(1.12)}
+.tbl.tl-text .sq.banh:not(.tl-lock):hover{filter:brightness(1.05)}
+.tbl.tl-text .sq.main .tl-lb svg,.tbl.tl-text .sq.banh .tl-lb svg{opacity:1}
+.tbl.tl-text .sq.hit.main,.tbl.tl-text .sq.hit.banh{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--gold)}
+.tl-empty{font-size:11.5px;font-weight:700;color:#c98a5e}
+.tfoot .sq.tl-k.tl-k-empty{background:#fff;border:1.5px dashed #f0b48a;color:#c98a5e}
