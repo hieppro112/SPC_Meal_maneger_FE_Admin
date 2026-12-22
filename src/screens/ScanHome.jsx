@@ -1,130 +1,81 @@
 import { useEffect, useRef, useState } from 'react';
 import * as api from '../api';
 import { Icon, I } from '../components/Icon';
-import useScanner from '../hooks/useScanner';
 import LOGO from '../assets/misumi-logo.png';
+import MenuGallery from '../components/MenuGallery';
 import { routeFor, SCREEN_NAME } from '../utils/route';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-/** Tài khoản mẫu: đủ 5 trường hợp vào màn (xem utils/route.js) + admin + 1 mã sai */
-const DEMO = [
-  ['23004', 'Nhân viên · Band 7'],
-  ['2111', 'Quản lý · Band 4'],
-  ['7241', 'Admin'],
-  ['23098', 'IT · Band 7'],
-  ['2205', 'IT quản lý · Band 4'],
-  ['0035', 'Bếp'],
-  ['99999', 'Mã sai'],
-];
-
-const PASS_IDLE = 60000;   // đứng ở bước mật khẩu quá 60 giây không làm gì → về màn quét (máy dùng chung)
+const IDLE = 60000;   // đã gõ mà để yên quá 60 giây → xóa trắng 2 ô (máy dùng chung)
 
 /**
- * Màn quét thẻ (chung cho mọi người): đọc MSNV → tìm (loading) → hiện tên + vị trí lên thẻ
- * → NHẬP MẬT KHẨU (bảng HSE_Patrol_Account) → hiệu ứng vào màn tương ứng.
- * phase: idle | typing | loading | pass (chờ mật khẩu) | checking | found | leaving | error
+ * Màn đăng nhập (chung cho mọi người): bên trái lưới ảnh thực đơn (MenuGallery), bên phải thẻ đăng nhập: nhập TÀI KHOẢN (= MSNV) + MẬT KHẨU (bảng HSE_Patrol_Account)
+ * → đúng: hiện tên + vị trí lên thẻ rồi vào màn tương ứng · sai: báo lỗi (BE báo số lần còn thử / bị khóa), giữ tài khoản, xóa mật khẩu.
+ * Máy quét thẻ vẫn dùng được: quét khi con trỏ ở ô tài khoản → điền MSNV + Enter → nhảy sang ô mật khẩu.
+ * phase: idle | checking | found | leaving | error
  */
 export default function ScanHome({ onLogin }) {
-  const [st, setSt] = useState({ phase: 'idle', code: '', emp: null, msg: '' });
+  const [st, setSt] = useState({ phase: 'idle', emp: null, msg: '' });
+  const [acc, setAcc] = useState('');
   const [pw, setPw] = useState('');
+  const accInp = useRef(null);
   const pwInp = useRef(null);
-  const idleTimer = useRef(null);
   const stRef = useRef(st);
   const set = (v) => { stRef.current = v; setSt(v); };
   const alive = useRef(true);
   const timers = useRef([]);
+  const idleTimer = useRef(null);
   const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
   useEffect(() => {
     alive.current = true;
-    return () => { alive.current = false; timers.current.forEach(clearTimeout); timers.current = []; };
+    accInp.current?.focus();
+    return () => { alive.current = false; timers.current.forEach(clearTimeout); timers.current = []; clearTimeout(idleTimer.current); };
   }, []);
 
-  const start = async (code) => {
-    const ph = stRef.current.phase;
-    if (ph !== 'idle' && ph !== 'error' && ph !== 'typing') return;
-    set({ phase: 'loading', code, emp: null });
-    let emp = null, msg = '';
-    try { [emp] = await Promise.all([api.login(code), wait(350)]); } catch (e) { await wait(200); msg = e.message; }
-    if (!alive.current) return;
-    if (!emp) {
-      set({ phase: 'error', code, emp: null, msg });
-      later(() => { if (stRef.current.phase === 'error') set({ phase: 'idle', code: '', emp: null }); }, 3000);
-      return;
-    }
-    setPw('');
-    set({ phase: 'pass', code, emp, msg: '' });
-    armIdle();
-  };
-  /* bước mật khẩu */
+  /* để yên lâu → xóa trắng (không để lại tài khoản / mật khẩu trên máy dùng chung) */
   const armIdle = () => {
     clearTimeout(idleTimer.current);
-    idleTimer.current = setTimeout(() => { if (stRef.current.phase === 'pass') cancel(); }, PASS_IDLE);
+    idleTimer.current = setTimeout(() => {
+      if (stRef.current.phase !== 'idle' && stRef.current.phase !== 'error') return;
+      setAcc(''); setPw(''); set({ phase: 'idle', emp: null, msg: '' });
+    }, IDLE);
   };
-  useEffect(() => () => clearTimeout(idleTimer.current), []);
-  const cancel = () => { clearTimeout(idleTimer.current); setPw(''); set({ phase: 'idle', code: '', emp: null, msg: '' }); };
-  const signIn = async (e) => {
+  const edit = (fn) => (e) => { fn(e.target.value); armIdle(); if (stRef.current.msg) set({ phase: 'idle', emp: null, msg: '' }); };
+
+  const submit = async (e) => {
     e?.preventDefault();
-    const s = stRef.current;
-    if (s.phase !== 'pass' || !pw) { pwInp.current?.focus(); return; }
+    const s = stRef.current, a = acc.trim();
+    if (s.phase === 'checking' || s.phase === 'found' || s.phase === 'leaving') return;
+    if (!a) { accInp.current?.focus(); return; }
+    if (!pw) { pwInp.current?.focus(); return; }   // quét thẻ / Enter ở ô tài khoản → sang ô mật khẩu
     clearTimeout(idleTimer.current);
-    set({ ...s, phase: 'checking', msg: '' });
+    set({ phase: 'checking', emp: null, msg: '' });
     let emp = null, msg = '';
-    try { [emp] = await Promise.all([api.signIn(s.code, pw), wait(300)]); } catch (err) { msg = err.message; }
+    try { [emp] = await Promise.all([api.signIn(a, pw), wait(300)]); } catch (err) { msg = err.message; }
     if (!alive.current) return;
     setPw('');
-    if (!emp) {   // sai mật khẩu / chưa có tài khoản / bị khóa → ở lại bước mật khẩu, báo lỗi
-      set({ ...s, phase: 'pass', msg });
+    if (!emp) {   // sai tài khoản / mật khẩu / bị khóa → báo lỗi, giữ tài khoản, gõ lại mật khẩu
+      set({ phase: 'error', emp: null, msg: msg || 'Sai tài khoản hoặc mật khẩu' });
+      later(() => { if (stRef.current.phase === 'error') set({ ...stRef.current, phase: 'idle' }); }, 600);
+      pwInp.current?.focus();
       armIdle();
       return;
     }
-    set({ phase: 'found', code: s.code, emp });
-    later(() => set({ phase: 'leaving', code: s.code, emp }), 900);
+    set({ phase: 'found', emp, msg: '' });
+    later(() => set({ phase: 'leaving', emp, msg: '' }), 900);
     later(() => onLogin(emp), 1150);
   };
-  useEffect(() => { if (st.phase === 'pass') pwInp.current?.focus(); }, [st.phase, st.msg]);
-  const type = (code) => {
-    const ph = stRef.current.phase;
-    if (ph === 'idle' || ph === 'typing' || ph === 'error') set(code ? { phase: 'typing', code, emp: null } : { phase: 'idle', code: '', emp: null });
-  };
-  const demo = (code) => {   // giả lập đầu quét gõ từng ký tự
-    [...code].forEach((_, i) => later(() => set({ phase: 'typing', code: code.slice(0, i + 1), emp: null }), i * 70));
-    later(() => start(code), code.length * 70 + 200);
-  };
-  useScanner(start, type);   // máy quét khi ô MSNV không được focus; khi focus thì phím đi thẳng vào ô
-  const inp = useRef(null);
-  const submit = (e) => {    // nhập tay: gõ MSNV rồi Enter / bấm "Vào"
-    e.preventDefault();
-    const c = stRef.current.code.trim();
-    if (c.length < 4) { inp.current?.focus(); return; }
-    start(c);
-  };
-  /* không tự focus khi mở trang (tablet sẽ bật bàn phím ảo); máy quét vẫn nhận qua phím nền.
-     Chỉ khi người dùng đang gõ tay mà nhập sai thì đưa con trỏ lại ô và bôi đen mã sai để gõ lại luôn */
-  const manual = useRef(false);
-  useEffect(() => {
-    if (st.phase === 'error' && manual.current) { inp.current?.focus(); inp.current?.select(); }
-    if (st.phase === 'found') manual.current = false;
-  }, [st.phase]);
 
-  const { phase, code, emp } = st;
-  const asking = phase === 'pass' || phase === 'checking';   // đã nhận ra người, đang chờ / kiểm tra mật khẩu
-  const known = (asking || phase === 'found' || phase === 'leaving') && emp;
-  const busy = phase === 'loading' || phase === 'found' || phase === 'leaving' || asking;
+  const { phase, emp, msg } = st;
+  const known = (phase === 'found' || phase === 'leaving') && emp;
+  const busy = phase === 'checking' || phase === 'found' || phase === 'leaving';
   const ln = (ph, v, cls = '') => <span className={'ln ' + cls + (known ? ' on' : '')} data-ph={ph}>{known ? v : ''}</span>;
 
   return (
-    <section className="home">
-      <div>
-        <div className="ready"><b />Máy quét sẵn sàng · có thể nhập tay</div>
-        <h1>Quét thẻ nhân viên để bắt đầu</h1>
-        <p>Đăng ký suất ăn tăng ca cho 2 tuần tới. Quản lý (Band 1–5) đăng ký được cho cả nhóm · Admin xem được thống kê toàn công ty.</p>
-        <div className="note" style={{ marginBottom: 10 }}>Giả lập quét (chỉ để xem thử):</div>
-        <div className="demo">
-          {DEMO.map(([c, l]) => <button key={c} className="btn" disabled={busy} onClick={() => demo(c)}><Icon d={I.scan} />{c} · {l}</button>)}
-        </div>
-      </div>
+    <section className="home lgo">
+      <MenuGallery />
       <div className="scanbox">
-        <form className={'idcard ' + phase} onSubmit={asking ? signIn : submit}>
+        <form className={'idcard lg ' + phase} onSubmit={submit} autoComplete="off">
           <div className="idhead">
             <img className="logo" src={LOGO} alt="MISUMI" />
             <div className="co"><b>SAIGON PRECISION CO., LTD</b><small>a MISUMI Group</small></div>
@@ -135,39 +86,27 @@ export default function ScanHome({ onLogin }) {
             {ln('Chức danh - Band - Code', emp && `${emp.title} - ${emp.band} - Code: ${emp.code}`)}
             {ln('Bộ phận', emp?.dept)}
             {ln('Ngày', emp?.date)}
-            <div className="barcode">{Array.from({ length: 34 }, (_, i) => <i key={i} />)}</div>
-            {asking ? <label className={'msnv pass' + (st.msg ? ' bad' : '')}><Icon d={I.lock} size={20} />
-              {/* bước 2: mật khẩu của MSNV vừa quét */}
-              <input id="mk" ref={pwInp} type="password" autoComplete="off" maxLength={100} disabled={phase === 'checking'}
-                placeholder="Nhập mật khẩu" aria-label={`Mật khẩu của MSNV ${code}`}
-                value={pw} onChange={(e) => { setPw(e.target.value); armIdle(); }} />
-              <button type="submit" className="msnv-go" disabled={phase === 'checking' || !pw} aria-label="Đăng nhập">Vào<Icon d={I.right} size={16} w={3} /></button>
-            </label>
-            : <label className="msnv"><Icon d={I.scan} size={22} />
-              {/* bước 1: quét thẻ hoặc gõ tay MSNV (chỉ số), Enter hoặc nút "Vào" */}
-              <input id="msnv" ref={inp} inputMode="numeric" autoComplete="off" maxLength={10} disabled={busy}
-                placeholder="Quét hoặc nhập MSNV" aria-label="Mã số nhân viên (quét thẻ hoặc gõ tay)"
-                value={code} onFocus={() => { manual.current = true; }}
-                onChange={(e) => { manual.current = true; type(e.target.value.replace(/\D/g, '')); }} />
-              <button type="submit" className="msnv-go" disabled={busy || code.length < 4} aria-label="Tiếp tục">Vào<Icon d={I.right} size={16} w={3} /></button>
-            </label>}
+            <div className="lgf">
+              <p className="lgf-hint">Đăng nhập bằng tài khoản <b>S-Patrol</b></p>
+              <label className="msnv"><Icon d={I.user} size={18} />
+                <input id="tk" ref={accInp} type="text" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={30} disabled={busy}
+                  placeholder="Tài khoản (MSNV)" aria-label="Tài khoản (mã số nhân viên)" value={acc} onChange={edit(setAcc)} /></label>
+              <label className={'msnv' + (msg ? ' bad' : '')}><Icon d={I.lock} size={18} />
+                <input id="mk" ref={pwInp} type="password" autoComplete="off" maxLength={100} disabled={busy}
+                  placeholder="Mật khẩu" aria-label="Mật khẩu" value={pw} onChange={edit(setPw)} />
+                <button type="submit" className="msnv-go" disabled={busy || !acc.trim() || !pw} aria-label="Đăng nhập">Vào<Icon d={I.right} size={16} w={3} /></button>
+              </label>
+            </div>
           </div>
           <img className="wmark" src={LOGO} alt="" />
           <div className="sheen" />
-          {(phase === 'idle' || phase === 'typing') && <div className="scanline" />}
-          {(phase === 'loading' || phase === 'checking') && <div className="spin"><i /></div>}
-          {known && !asking && <div className="okbadge"><Icon d={I.check} size={22} w={3} /></div>}
+          {phase === 'checking' && <div className="spin"><i /></div>}
+          {known && <div className="okbadge"><Icon d={I.check} size={22} w={3} /></div>}
         </form>
-        <div className={'hstatus ' + (asking && st.msg ? 'error' : phase)} role="status">
-          {phase === 'idle' && 'Quét mã vạch trên thẻ, hoặc gõ MSNV rồi bấm Vào'}
-          {phase === 'typing' && 'Đang đọc mã…'}
-          {phase === 'loading' && 'Đang tìm thông tin nhân viên…'}
-          {asking && <>
-            {phase === 'checking' ? 'Đang kiểm tra mật khẩu…' : st.msg || <>Xin chào {emp.name} · nhập mật khẩu rồi bấm Vào</>}
-            <button type="button" className="linkbtn" onClick={cancel} disabled={phase === 'checking'}>Không phải bạn? Quét thẻ khác</button>
-          </>}
-          {known && !asking && <>Xin chào {emp.name}! Đang vào màn hình {SCREEN_NAME[routeFor(emp)]}…<div className="prog"><i /></div></>}
-          {phase === 'error' && (st.msg || `Không tìm thấy MSNV ${code}`)}
+        <div className={'hstatus ' + (msg ? 'error' : phase)} role="status">
+          {phase === 'checking' && 'Đang kiểm tra tài khoản…'}
+          {msg && !busy && msg}
+          {known && <>Xin chào {emp.name}! Đang vào màn hình {SCREEN_NAME[routeFor(emp)]}…<div className="prog"><i /></div></>}
         </div>
       </div>
     </section>
