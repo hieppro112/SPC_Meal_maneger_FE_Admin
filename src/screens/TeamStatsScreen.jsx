@@ -81,7 +81,7 @@ export default function TeamStatsScreen({ user, slot, onBack, onScope, toast }) 
     return Promise.all([api.getTeam(user.code), api.getReport(user.code, from, to), period === 'n13' ? null : api.getReport(user.code, 1, 13)])
       .then(([team, r, next]) => {
         if (n !== last.current) return;
-        setRep({ ...r, period, label, codes: team.filter((m) => !m.isSelf).map((m) => m.code), next: (next || r).people });
+        setRep({ ...r, period, label, codes: team.map((m) => m.code) /* cả nhóm, gồm chính người đang đăng nhập */, next: (next || r).people });
         setHist(null);
       })
       .catch((e) => toast(e.message, 'bad')).finally(() => { if (n === last.current) setBusy(false); });

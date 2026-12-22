@@ -128,8 +128,10 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
 
   const all = sel === null;
   const closed = api.isClosed();   // đã qua giờ chốt sổ hôm nay
+  //  ngày còn sửa được: từ mai trở đi + hôm nay nếu chưa qua giờ chốt sổ (sau giờ chốt hôm nay đã khóa)
+  const open = (i) => i > 0 || !closed;
   const qf = fold(q);
-  const hasMiss = (m) => m.days.some((x, i) => i > 0 && !x.isOff && !x.choice);
+  const hasMiss = (m) => m.days.some((x, i) => open(i) && !x.isOff && !x.choice);
   const missOn = onlyMiss && team.some(hasMiss);   // đã đủ suất thì tự hiện lại tất cả
   const rows = team.filter((m) => (!qf || fold(m.name).includes(qf) || m.code.includes(qf)) && (!missOn || hasMiss(m)));   // danh sách đang hiện (đã lọc)
   /* bấm vào chỗ đã khóa (hôm nay): rung ổ khóa + thông báo */
@@ -146,7 +148,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
   const pickDay = (i) => setZoom(i);   // bấm tiêu đề ngày = xem ảnh món ngày đó phóng to
   const toggleBrush = (b) => setBrush((x) => (x === b ? null : b));
   /* các ngày bị tác động khi bấm nút Chính/Bánh của 1 người: không chọn ngày = mọi ngày làm, có chọn = chỉ ngày đó */
-  const targets = (m) => (all ? m.days.map((x, i) => i).filter((i) => i > 0 && !m.days[i].isOff) : sel === 0 && closed ? [] : [sel]);
+  const targets = (m) => (all ? m.days.map((x, i) => i).filter((i) => open(i) && !m.days[i].isOff) : sel === 0 && closed ? [] : [sel]);
   const rowState = (m) => {
     const ts = targets(m);
     if (!ts.length) return 'none';
@@ -297,12 +299,12 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
     team.forEach((m) => { const x = m.days[i]; if (!x.isOff) work++; if (x.choice === 'main') main++; if (x.choice === 'banh') banh++; });
     return { main, banh, work, miss: team.filter((m) => !m.days[i].isOff && !m.days[i].choice).length };
   };
-  const totalMiss = menuDays.reduce((s, _, i) => (i > 0 ? s + stat(i).miss : s), 0);
+  const totalMiss = menuDays.reduce((s, _, i) => (open(i) ? s + stat(i).miss : s), 0);
   const miss = all ? totalMiss : sel > 0 || !closed ? stat(sel).miss : 0;   // suất trống trong phạm vi → nút tiêu đề nhấp nháy
-  /* đếm số suất Chính / Bánh trong phạm vi (mọi ngày từ mai, hoặc ngày đang chọn) */
+  /* đếm số suất Chính / Bánh trong phạm vi (mọi ngày làm — gồm hôm nay khi chưa chốt sổ —, hoặc ngày đang chọn) */
   const countOf = (m) => {
     const n = { main: 0, banh: 0 };
-    m.days.forEach((x, i) => { if ((all ? i > 0 : i === sel) && x.choice) n[x.choice]++; });
+    m.days.forEach((x, i) => { if ((all ? open(i) : i === sel) && x.choice) n[x.choice]++; });
     return n;
   };
   const cnt = rows.reduce((s, m) => { const n = countOf(m); return { main: s.main + n.main, banh: s.banh + n.banh }; }, { main: 0, banh: 0 });
@@ -384,9 +386,9 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
                 const d = fromKey(x.date);
                 const s = stat(i);
                 return <button key={x.date} className={'dh2 rich' + (i === zoom ? ' cur' : '') + (i === 0 && closed ? ' t0' : '')} onClick={() => pickDay(i)}
-                  title={`${dayLabel(d)} · ${x.menu.main.name} · Chính ${s.main} · Bánh ${s.banh}${i > 0 && s.miss ? ` · ${s.miss} trống` : ''}`}>
+                  title={`${dayLabel(d)} · ${x.menu.main.name} · Chính ${s.main} · Bánh ${s.banh}${open(i) && s.miss ? ` · ${s.miss} trống` : ''}`}>
                   <b>{WD[d.getDay()]} {d.getDate()}</b>
-                  <span className="dimg"><FoodArt item={x.menu.main} />{i === 0 && closed && <i className="lk"><Icon d={I.lock} size={22} w={2.6} /></i>}{i > 0 && s.miss > 0 && <i className="miss">{s.miss}</i>}</span>
+                  <span className="dimg"><FoodArt item={x.menu.main} />{i === 0 && closed && <i className="lk"><Icon d={I.lock} size={22} w={2.6} /></i>}{open(i) && s.miss > 0 && <i className="miss">{s.miss}</i>}</span>
                   <span className="dname">{keep2(x.menu.main.name)}</span>
                   <span className="dcnt"><i className="dm">{s.main}</i><i className="db">{s.banh}</i></span>
                 </button>;
@@ -416,7 +418,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
                       <button key={d.date} data-cell={`${r}-${i}`}
                         onPointerDown={(e) => startDrag(e, r, i)}
                         onClick={(e) => { if (!brush || e.detail === 0) cellKey(r, i); }}   /* không cọ: nhảy món · có cọ: chỉ bàn phím, chuột/chạm đi qua kéo */
-                        className={'sq' + (d.isOff ? ' off' : '') + (d.choice ? ' ' + d.choice : '') + (i === sel ? ' cur' : '') + (hit === m.code + '|' + i ? ' hit' : '') + (i === 0 && closed ? ' t0' + (!d.choice ? ' dkbt-open' : d.late ? '' : ' tl-lock') : '') + (d.late ? ' dkbt' : '') + (missOn && i > 0 && !d.isOff && !d.choice ? ' tl-miss' : '') + (i === 0 && shake === m.code + '|0' ? ' shake' : '') + ((i > 0 || !closed) && inRect(drag, r, i) ? ' hov' : '')}
+                        className={'sq' + (d.isOff ? ' off' : '') + (d.choice ? ' ' + d.choice : '') + (i === sel ? ' cur' : '') + (hit === m.code + '|' + i ? ' hit' : '') + (i === 0 && closed ? ' t0' + (!d.choice ? ' dkbt-open' : d.late ? '' : ' tl-lock') : '') + (d.late ? ' dkbt' : '') + (missOn && open(i) && !d.isOff && !d.choice ? ' tl-miss' : '') + (i === 0 && shake === m.code + '|0' ? ' shake' : '') + (open(i) && inRect(drag, r, i) ? ' hov' : '')}
                         title={`${dayLabel(fromKey(d.date))}: ${d.choice ? OPT_NAME[d.choice] : d.isOff ? 'Chưa có lịch tăng ca (bấm vẫn đăng ký được)' : 'Chưa chọn'}${d.mealTime && (!d.isOff || d.choice) ? ` · ăn ${d.mealTime} (OT ${otText(d.otHours)}h)` : ''}${i === 0 ? (d.late ? ` · đăng ký bất thường lúc ${d.late}` : closed ? (d.choice ? ` · đã chốt sổ ${CUTOFF}` : ` · đã chốt sổ ${CUTOFF}: bấm để đăng ký bất thường (chỉ Bánh ngọt)`) : ` · chốt sổ lúc ${CUTOFF}`) : ''}`}
                         aria-label={`${m.name} ${dayLabel(fromKey(d.date))}`}>
                         {d.choice && <span className="tl-lb">{i === 0 && closed && !d.late && <Icon d={I.lock} size={12} w={3} />}{d.choice === 'main' ? 'Chính' : 'Bánh'}</span>}
@@ -452,8 +454,8 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
 
     {done && (() => {
       let main = 0, banh = 0;
-      team.forEach((m) => m.days.forEach((x, i) => { if (i > 0 && x.choice) (x.choice === 'main' ? main++ : banh++); }));
-      const people = team.filter((m) => m.days.some((x, i) => i > 0 && x.choice)).length;
+      team.forEach((m) => m.days.forEach((x, i) => { if (open(i) && x.choice) (x.choice === 'main' ? main++ : banh++); }));
+      const people = team.filter((m) => m.days.some((x, i) => open(i) && x.choice)).length;
       return <Celebrate sum={{ people, main, banh, miss: totalMiss }} onHome={onExit} onStay={() => setDone(false)} />;
     })()}
 
