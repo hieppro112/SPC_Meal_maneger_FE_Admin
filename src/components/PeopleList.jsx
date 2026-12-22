@@ -4,7 +4,7 @@ import { ST_NAME, byName, nz } from '../utils/mealStats';
 import { downloadCsv } from '../utils/csv';
 
 const PAGE = 50;   // số người mỗi trang
-const NO_FLT = { plant: '', dept: '', shift: '' };
+const NO_FLT = { plant: '', section: '', dept: '', shift: '' };
 /** đơn vị khi cộng lại của từng tab: suất ăn hay lượt đi làm */
 const UNIT = { skip: 'suất', walk: 'suất', late: 'suất', wait: 'suất', miss: 'lượt', offReg: 'lượt' };
 const CH_NAME = { main: 'Món chính', banh: 'Bánh ngọt' };
@@ -41,10 +41,11 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
   /* lựa chọn cho từng ô lọc (tổ: chỉ các tổ của xưởng đang chọn) · base = người sau khi lọc cột → tab đếm theo đó */
   const opts = useMemo(() => {
     const of = (get, keep = () => true) => [...new Set(persons.filter(keep).map(get))].sort(byName);
-    return { plant: of((p) => p.plant), dept: of((p) => p.dept, (p) => !flt.plant || p.plant === flt.plant), shift: of((p) => p.shiftName) };
-  }, [persons, flt.plant]);
-  const base = useMemo(() => persons.filter((p) => (!flt.plant || p.plant === flt.plant) && (!flt.dept || p.dept === flt.dept) && (!flt.shift || p.shiftName === flt.shift)), [persons, flt]);
-  const filtered = flt.plant || flt.dept || flt.shift;
+    const inPlant = (p) => !flt.plant || p.plant === flt.plant, inSec = (p) => inPlant(p) && (!flt.section || p.section === flt.section);
+    return { plant: of((p) => p.plant), section: of((p) => p.section || '', inPlant).filter(Boolean), dept: of((p) => p.dept, inSec), shift: of((p) => p.shiftName) };
+  }, [persons, flt.plant, flt.section]);
+  const base = useMemo(() => persons.filter((p) => (!flt.plant || p.plant === flt.plant) && (!flt.section || p.section === flt.section) && (!flt.dept || p.dept === flt.dept) && (!flt.shift || p.shiftName === flt.shift)), [persons, flt]);
+  const filtered = flt.plant || flt.section || flt.dept || flt.shift;
 
   const tabs = useMemo(() => [['all', 'Tất cả'], ...(future ? [] : [['skip', ST_NAME.skip], ['walk', ST_NAME.walk], ['late', ST_NAME.late], ['wait', ST_NAME.wait]]), ['miss', 'Chưa đăng ký'], ['offReg', 'Đi làm ngày nghỉ']]
     // c = số NGƯỜI có ít nhất 1 lần · m = số SUẤT / LƯỢT cộng lại (= số trên các ô số đầu trang)
@@ -56,7 +57,7 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
     return base.filter((p) => (now === 'all' || p.a[now] > 0) && (!s || fold(p.name).includes(s) || p.code.includes(s)))
       .sort((a, b) => (sortBy ? (a.a[sortBy.k] - b.a[sortBy.k]) * sortBy.dir : 0)
         || (oneDay ? 0 : now === 'all' ? (b.a.skip + b.a.walk) - (a.a.skip + a.a.walk) : b.a[now] - a.a[now])
-        || byName(a.plant, b.plant) || byName(a.dept, b.dept) || byName(a.name, b.name));
+        || byName(a.plant, b.plant) || byName(a.section || '', b.section || '') || byName(a.dept, b.dept) || byName(a.name, b.name));
   }, [base, now, q, oneDay, sortBy]);
   /* cột cần xem = cột của tab đang mở (vd. tab Chưa đăng ký → cột Chưa ĐK); tab Tất cả → cột đang sắp xếp · tô nổi cả cột */
   const focus = now !== 'all' ? now : sortBy?.k;
@@ -72,7 +73,7 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
   /* tiêu đề cột chữ có ô lọc: chọn 1 giá trị để chỉ xem dòng đó */
   const Fh = ({ k, name }) => <th className={'l pl-fh' + (flt[k] ? ' on' : '')}>
     <select value={flt[k]} aria-label={`Lọc theo ${name.toLowerCase()}`} title={`Lọc theo ${name.toLowerCase()}`}
-      onChange={(e) => { onManual?.(); setFlt((x) => ({ ...x, [k]: e.target.value, ...(k === 'plant' && { dept: '' }) })); }}>
+      onChange={(e) => { onManual?.(); setFlt((x) => ({ ...x, [k]: e.target.value, ...(k === 'plant' && { section: '', dept: '' }), ...(k === 'section' && { dept: '' }) })); }}>
       <option value="">{name}: tất cả</option>{opts[k].map((v) => <option key={v} value={v}>{v}</option>)}</select></th>;
   useEffect(() => { setPage(0); }, [list]);
   /* xuất Excel: đúng danh sách đang xem (tab + lọc cột + tìm + sắp xếp), mọi trang, đúng các cột đang hiện */
@@ -81,11 +82,11 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
     const nums = [['working', 'Làm theo ca'], ['main', 'Chính'], ['banh', 'Bánh'],
       ...(!future ? [['late', 'ĐK bất thường'], ['ate', 'Đã ăn'], ['skip', 'ĐK không ăn'], ...(tot.wait > 0 ? [['wait', 'Hôm nay chưa nhận']] : []), ['walk', 'Không ĐK mà ăn']] : []),
       ['miss', 'Chưa ĐK'], ...(tot.offReg > 0 ? [['offReg', 'Làm ngày nghỉ']] : [])];
-    const scope = [where, flt.plant, flt.dept, flt.shift].filter(Boolean).join(' · ');
+    const scope = [where, flt.plant, flt.section, flt.dept, flt.shift].filter(Boolean).join(' · ');
     downloadCsv(`Nhân viên ${tabName} ${when}`, [
       [`Nhân viên · ${tabName} · ${scope} · ${when}`], [],
-      ['MSNV', 'Họ tên', 'Xưởng', 'Tổ / bộ phận', 'Ca', ...(oneDay ? ['Giờ ăn', 'Món', 'Trạng thái'] : nums.map(([, n]) => n))],
-      ...list.map((p) => [p.code, p.name, p.plant, p.dept, p.shiftName,
+      ['MSNV', 'Họ tên', 'Xưởng', 'Section', 'Tổ (Group)', 'Ca', ...(oneDay ? ['Giờ ăn', 'Món', 'Trạng thái'] : nums.map(([, n]) => n))],
+      ...list.map((p) => [p.code, p.name, p.plant, p.section || '', p.dept, p.shiftName,
         ...(oneDay ? [slotOf[p.a.meal.slot]?.time || '', CH_NAME[p.a.meal.choice] || '', statusText(p.a.meal)] : nums.map(([k]) => p.a[k]))]),
     ]);
   };
@@ -113,12 +114,12 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
         {calKeys.length > 0 && <p className="tm-calkey">Ô lịch:{calKeys.map((k) => <span key={k}><i className={'tm-c-' + k} />{CAL[k]}</span>)}</p>}
       </div>
       <div className="rtw ov-list" key={at}><table className="rtbl grid">
-        <thead><tr><th className="l">Nhân viên</th><Fh k="plant" name="Xưởng" /><Fh k="dept" name="Tổ / bộ phận" /><Fh k="shift" name="Ca" />
+        <thead><tr><th className="l">Nhân viên</th><Fh k="plant" name="Xưởng" /><Fh k="section" name="Section" /><Fh k="dept" name="Tổ" /><Fh k="shift" name="Ca" />
           {oneDay ? <><th className="l">Giờ ăn</th><th className="l">Món</th><th className="l">Trạng thái</th></>
             : <><Sh k="working">Làm theo ca</Sh><Sh k="main">Chính</Sh><Sh k="banh">Bánh</Sh>{!future && <><Sh k="late" className="dkbt-h" title={LATE_TIP}>ĐK bất thường</Sh><Sh k="ate">Đã ăn</Sh><Sh k="skip">ĐK không ăn</Sh>{tot.wait > 0 && <Sh k="wait">Hôm nay chưa nhận</Sh>}<Sh k="walk">Không ĐK mà ăn</Sh></>}<Sh k="miss">Chưa ĐK</Sh>{tot.offReg > 0 && <Sh k="offReg">Làm ngày nghỉ</Sh>}{showDays && <th className="l">Những ngày đó</th>}{strip && <th className="l">Từng ngày</th>}</>}</tr></thead>
         <tbody>
           {list.slice(from, from + PAGE).map((p) => { const m = p.a.meal; return <tr key={p.code} className={onPick ? 'pick' : undefined} onClick={onPick ? () => onPick(p) : undefined} title={onPick ? 'Bấm để xem chi tiết' : undefined}>
-            <td className="l">{onPick ? <button className="ov-pick"><b>{p.name}</b></button> : <b>{p.name}</b>}<small>{p.code}</small></td><td className="l">{p.plant}</td><td className="l">{p.dept}</td><td className="l">{p.shiftName}</td>
+            <td className="l">{onPick ? <button className="ov-pick"><b>{p.name}</b></button> : <b>{p.name}</b>}<small>{p.code}</small></td><td className="l">{p.plant}</td><td className="l">{p.section}</td><td className="l">{p.dept}</td><td className="l">{p.shiftName}</td>
             {oneDay ? <><td className="l">{slotOf[m.slot].time}</td><td className="l">{CH_NAME[m.choice] || '–'}</td><td className="l">{statusOf(m)}</td></>
               : <><td className={fc('working')}>{nz(p.a.working)}</td><td className={fc('main')}>{nz(p.a.main)}</td><td className={fc('banh')}>{nz(p.a.banh)}</td>
                 {!future && <><td className={fc('late', p.a.late ? 'dkbt-n' : 'z')} title={p.a.late ? `${p.a.late} suất đăng ký sau giờ chốt sổ: ${p.a.list.filter((x) => x.choice && x.late).map((x) => `${day(x.date)} lúc ${x.late}`).join(', ')}` : undefined}>{nz(p.a.late)}</td><td className={fc('ate')}>{nz(p.a.ate)}</td><td className={fc('skip', p.a.skip ? 'w' : 'z')}>{nz(p.a.skip)}</td>{tot.wait > 0 && <td className={fc('wait', p.a.wait ? '' : 'z')}>{nz(p.a.wait)}</td>}<td className={fc('walk', p.a.walk ? 'b' : 'z')}>{nz(p.a.walk)}</td></>}<td className={fc('miss', p.a.miss ? '' : 'z')}>{nz(p.a.miss)}</td>{tot.offReg > 0 && <td className={fc('offReg', p.a.offReg ? '' : 'z')}>{nz(p.a.offReg)}</td>}

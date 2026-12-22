@@ -55,6 +55,7 @@ const CELL_TAB = ['miss', 'offReg', 'late', 'skip', 'wait', 'walk'];   // ô s�
 const CELL_SORT = ['working', 'main', 'banh', 'ate'];                    // ô số không có tab riêng → tab Tất cả, xếp theo cột này
 const DIMS = {
   plant: ['Xưởng', (p) => p.plant],
+  section: ['Section', (p) => p.section || 'Chưa rõ'],
   dept: ['Tổ (Group)', (p) => p.dept],
   shift: ['Ca', (p) => p.shift],
   slot: ['Giờ ăn', (p, m) => m.slot],
@@ -63,8 +64,8 @@ const DIMS = {
 const DIM_KEYS = Object.keys(DIMS);
 const TOP_ROWS = 7;   // bảng tổng hợp theo tổ / ngày: số dòng hiện trước
 /** Các tab "Tổng hợp theo": 2 bảng cây, bấm để mở / thu — Xưởng ▸ Tổ · Ngày ▸ Ca ▸ Giờ ăn */
-const BY_TABS = [['org', 'Xưởng · Tổ'], ['time', 'Ngày · Ca · Giờ ăn']];
-const NO_FILTER = { plant: '', dept: '', shift: '', slot: '', date: '' };
+const BY_TABS = [['org', 'Xưởng · Section · Tổ'], ['time', 'Ngày · Ca · Giờ ăn']];
+const NO_FILTER = { plant: '', section: '', dept: '', shift: '', slot: '', date: '' };
 const FAC_KEY = 'otmeal-report-fac';   // xưởng chọn lần trước (nhớ trên máy này)
 /** Suất có khớp bộ lọc f không (skip = bỏ qua 1 bộ lọc) */
 const match = (f, p, m, skip) => DIM_KEYS.every((k) => k === skip || !f[k] || DIMS[k][1](p, m) === f[k]);
@@ -97,7 +98,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   const [whenAt, setWhenAt] = useState(null);       // đang xem ngày / giờ / ca bỏ suất của nơi nào: { k, name } (k = '' = cả phạm vi đang lọc)
   const closeWhen = useCallback(() => setWhenAt(null), []);
   const closeDish = useCallback(() => setDishTab(''), []);
-  const [open, setOpen] = useState(() => new Set()); // bảng cây: các dòng đang mở ('org|xưởng', 'time|ngày|ca'…)
+  const [open, setOpen] = useState(() => new Set(fac ? ['org|' + fac] : [])); // xưởng đã nhớ → mở sẵn · bảng cây: các dòng đang mở ('org|xưởng', 'time|ngày|ca'…)
   const [sortBy, setSortBy] = useState(null);       // bảng tổng hợp: sắp xếp theo cột { k, dir: -1 lớn → nhỏ | 1 nhỏ → lớn } · null = mặc định
   const [allDays, setAllDays] = useState(false);     // tab Ngày · Ca · Giờ ăn: đang xem hết các ngày
   const [dish, setDish] = useState(false);           // biểu đồ: false = tình trạng ăn, true = số món chính / bánh
@@ -132,8 +133,8 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   }, [raw, fac]);
   const pickFac = (v) => {
     setFac(v); if (v) localStorage.setItem(FAC_KEY, v); else localStorage.removeItem(FAC_KEY);
-    setHit(null); setTrail([]); setF((x) => ({ ...x, plant: '', dept: '' }));
-    setOpen(new Set(v ? ['org|' + v] : []));   // chọn 1 xưởng → mở sẵn các tổ (Group) của xưởng đó
+    setHit(null); setTrail([]); setF((x) => ({ ...x, plant: '', section: '', dept: '' }));
+    setOpen(new Set(v ? ['org|' + v] : []));   // chọn 1 xưởng → mở sẵn các section của xưởng đó
   };
   /* 2 ô ngày luôn hiện đúng khoảng đang xem (kể cả khi bấm nút có sẵn) */
   useEffect(() => { if (rep) setDraft({ from: rep.days[0].date, to: rep.days[rep.days.length - 1].date }); }, [rep]);
@@ -193,7 +194,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
     return () => { on = false; };
   }, [needNext, user.code, toast]);
 
-  const pickPeriod = (k) => { setHit(null); setPeriod(k); setF((x) => ({ ...x, date: '' })); setOpen(new Set()); setAllDays(false); };
+  const pickPeriod = (k) => { setHit(null); setPeriod(k); setF((x) => ({ ...x, date: '' })); setOpen(new Set(fac ? ['org|' + fac] : [])); setAllDays(false); };
   /* gõ / chọn ngày: chờ 0,5 giây sau lần đổi cuối rồi mới áp dụng (gõ dở năm thì chưa tải) · không trộn ngày đã qua với ngày tới (fixRange) */
   const editDay = (moved, v) => {
     const d = { ...draft, [moved]: v }, lo = keyAt(MIN_DAY), hi = keyAt(MAX_DAY), ok = (k) => k && k >= lo && k <= hi;
@@ -202,7 +203,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
     if (!ok(d.from) || !ok(d.to)) return;
     timer.current = setTimeout(() => {
       const [a, b] = fixRange(offsetOf(d.from), offsetOf(d.to), moved);
-      setHit(null); setRange({ from: keyAt(a), to: keyAt(b) }); setPeriod('custom'); setF((x) => ({ ...x, date: '' })); setOpen(new Set()); setAllDays(false);
+      setHit(null); setRange({ from: keyAt(a), to: keyAt(b) }); setPeriod('custom'); setF((x) => ({ ...x, date: '' })); setOpen(new Set(fac ? ['org|' + fac] : [])); setAllDays(false);
     }, 500);
   };
   const toggle = (dim, v) => setF((x) => ({ ...x, [dim]: x[dim] === v ? '' : v }));
@@ -245,7 +246,8 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
     return order.filter((k) => g.has(k)).map((k) => ({ k, ...g.get(k) }));
   };
 
-  const dimNow = by === 'org' ? 'plant' : 'shift';                 // cấp để chia biểu đồ tròn
+  const orgTop = fac ? 'section' : 'plant';                         // đã chọn 1 xưởng → chia theo section thay cho xưởng
+  const dimNow = by === 'org' ? orgTop : 'shift';                 // cấp để chia biểu đồ tròn
   const rows = groupBy(dimNow);
   const sum = sumOf(rows);
   /* biểu đồ: nhiều ngày → theo ngày + theo giờ · 1 ngày → theo giờ + theo xưởng */
@@ -254,7 +256,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
     return { ...r, l1: d ? WD[d.getDay()] : s ? s.time : r.k, l2: d ? ddmm(d) : s ? s.shiftName.replace('Ca ', '') : `${r.codes.size} người`,
       title: d ? `${dayLabel(d)} · ${dayOf[r.k].dish}` : s ? `${s.time} · ${s.shiftName} · OT ${s.ot}h` : r.k };
   });
-  const charts = (multi ? ['date', 'slot'] : ['slot', 'plant']).map((k) => [k, series(k)]);
+  const charts = (multi ? ['date', 'slot'] : ['slot', orgTop]).map((k) => [k, series(k)]);
   const byDish = future || dish;                                    // ngày tới chưa có ai ăn → luôn xem theo món
   /* CỘT CHỒNG 1 cột / mốc, số ghi trong từng phần (giống màn nhóm):
    *  theo món / ngày tới: Chính · Bánh → số trên cột = suất bếp cần nấu (giữ nguyên, bếp cần số này)
@@ -272,7 +274,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   const cook = past ? 'Đã đăng ký' : 'Bếp cần nấu';                // ngày đã qua thì không còn "cần nấu"
   const { tmr, old } = extra, than = rep.days.length === 7 ? 'tuần trước' : `${rep.days.length} ngày trước`;
   /* biểu đồ tròn: suất bỏ (ngày tới: lượt chưa đăng ký) chia theo mục đang chọn ở bảng; "Ngày" thì chia theo xưởng vì so ngày đã có biểu đồ cột */
-  const pieDim = dimNow === 'date' ? 'plant' : dimNow, pieKind = future ? 'miss' : 'skip';
+  const pieDim = dimNow === 'date' ? orgTop : dimNow, pieKind = future ? 'miss' : 'skip';
   const pie = (pieDim === dimNow ? rows : groupBy(pieDim)).map((r) => ({ k: r.k, name: label(pieDim, r.k) + (pieDim === 'slot' ? ` · ${slotOf[r.k].shiftName}` : ''), n: r[pieKind], of: future ? r.working : r.ate + r.skip }));
   const pieParts = slices(pie);
   /* trung bình để so = CẢ CÔNG TY trong cùng ngày / giờ ăn, kể cả khi đang lọc 1 xưởng / tổ / ca */
@@ -324,7 +326,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
    * cộng theo mọi bộ lọc trừ các cấp của cây (để thấy đủ dòng, dòng đang lọc sáng lên)
    * bấm cả dòng = mở / thu · bấm tên = lọc cả trang theo đúng nhánh đó (vd. xưởng + tổ), bấm lại để bỏ */
   const treeTable = (kind) => {
-    const levels = kind === 'org' ? ['plant', 'dept'] : multi ? ['date', 'shift', 'slot'] : ['shift', 'slot'];
+    const levels = kind === 'org' ? ['plant', 'section', 'dept'] : multi ? ['date', 'shift', 'slot'] : ['shift', 'slot'];
     const base = { ...f, ...Object.fromEntries(levels.map((k) => [k, ''])) }, all = blank(), root = { kids: new Map() };
     rep.people.forEach((p) => p.meals.forEach((m) => {
       if (!match(base, p, m)) return;
@@ -347,7 +349,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
     };
     const sub = (dim, n) => (dim === 'date' ? dayOf[n.k].dish : dim === 'slot' ? `OT ${String(slotOf[n.k].ot).replace('.', ',')}h`
       : dim === 'shift' ? [...n.kids.keys()].map((k) => slotOf[k]?.time).filter(Boolean).sort().join(' · ')
-      : dim === 'plant' ? `${n.kids.size} tổ` : '');
+      : dim === 'plant' ? `${n.kids.size} section` : dim === 'section' ? `${n.kids.size} tổ` : '');
     const tops = order(levels[0], [...root.kids.values()]), longTop = levels[0] === 'date' && tops.length > TOP_ROWS;
     const shown = longTop && !allDays ? tops.slice(0, TOP_ROWS) : tops;
     const flip = (k) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -365,7 +367,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
       setHit(id);
       const kk = { ateM: 'ate', ateB: 'ate', skipM: 'skip', skipB: 'skip' }[k] || k;   // ô tách Chính / Bánh → cùng tab / cột với tổng
       const tab = CELL_TAB.includes(kk) ? kk : 'all', sort = CELL_SORT.includes(kk) ? kk : null;
-      if (kind === 'org') { if (levels.some((d) => f[d])) setF((x) => ({ ...x, ...clear })); setCmd({ tab, sort, flt: { plant: path.plant || '', dept: path.dept || '' } }); }
+      if (kind === 'org') { if (levels.some((d) => f[d])) setF((x) => ({ ...x, ...clear })); setCmd({ tab, sort, flt: { plant: path.plant || '', section: path.section || '', dept: path.dept || '' } }); }
       else { setF((x) => ({ ...x, ...clear, ...path })); setCmd({ tab, sort }); }
       setTimeout(() => document.getElementById('ov-list')?.scrollIntoView?.({ behavior: 'smooth' }), 60);
     };
@@ -528,7 +530,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
               {!future && <p><b>ĐK bất thường</b>: đăng ký sau giờ chốt sổ {CUTOFF}, chỉ được Bánh ngọt. Đã nằm trong cột Bánh và Tổng, không cộng thêm.</p>}
               {!future && <p><b>Không ĐK mà ăn</b> là suất phát thêm (chỉ Bánh ngọt), không nằm trong tổng đăng ký.</p>}
               {sum.wait > 0 && <p><b>Hôm nay chưa nhận</b> chưa tính là không ăn: quá giờ ăn {rep.noShowAfter} phút vẫn chưa nhận thì mới chuyển sang "không ăn".</p>}
-              <p>Bấm 1 dòng để mở / thu ({by === 'org' ? 'xưởng ▸ tổ' : 'ngày ▸ ca ▸ giờ ăn'}). Bấm <b>tên</b> để lọc cả trang theo đúng dòng đó, bấm lại để bỏ.{by === 'org' && ' Tổ có nhiều suất bỏ / không ĐK mà ăn xếp trên.'}</p></div></details>
+              <p>Bấm 1 dòng để mở / thu ({by === 'org' ? 'xưởng ▸ section ▸ tổ' : 'ngày ▸ ca ▸ giờ ăn'}). Bấm <b>tên</b> để lọc cả trang theo đúng dòng đó, bấm lại để bỏ.{by === 'org' && ' Tổ có nhiều suất bỏ / không ĐK mà ăn xếp trên.'}</p></div></details>
         </div>
         {tree.view}
         <div className={'ov-pies' + (future ? ' solo' : '')} style={{ '--h': `${Math.max(future ? 0 : 168, 66 + (pieParts.length + 1) * 21)}px` }}>
