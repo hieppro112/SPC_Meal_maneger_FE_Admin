@@ -6,11 +6,11 @@ import { ODD, ODD_KINDS, blank, addMeal, pctText } from '../utils/mealStats';
 import { WD, ddmm, fromKey, addDays, keyOf } from '../utils/date';
 
 /** Tên ngắn từng loại + việc nên làm (1 câu) */
-const NAME = { skip: 'Đăng ký mà không ăn', walk: 'Không đăng ký mà ăn', miss: 'Đi làm mà chưa đăng ký' };
+const NAME = { skip: 'Đăng ký mà không ăn', walk: 'Không đăng ký mà ăn', miss: 'Có OT mà chưa đăng ký ăn' };
 const SHORT = { skip: 'Không ăn', walk: 'Không ĐK mà ăn', miss: 'Chưa ĐK' };
 const DO = { skip: 'Nhắc hủy đăng ký từ hôm trước nếu không ăn — suất đã đăng ký bếp vẫn nấu.', walk: 'Nhắc đăng ký trước — không đăng ký thì chỉ nhận Bánh ngọt, và bếp nấu theo số đăng ký nên dễ thiếu bánh.', miss: 'Hỏi lý do (quên hay không ăn ở công ty), đăng ký giúp các ngày tới.' };
 /** Trạng thái 1 ngày: tên ngắn (ô lịch, chú thích); ngày tới đã đăng ký thì theo món */
-const CAL = { ate: 'Đã ăn', skip: 'Không ăn', wait: 'Chưa nhận', walk: 'Không ĐK mà ăn', late: 'ĐK bất thường', main: 'ĐK món chính', banh: 'ĐK bánh ngọt', none: 'Chưa ĐK', off: 'Nghỉ' };
+const CAL = { ate: 'Đã ăn', skip: 'Không ăn', wait: 'Chưa nhận', walk: 'Không ĐK mà ăn', late: 'ĐK bất thường', main: 'ĐK món chính', banh: 'ĐK bánh ngọt', none: 'Có OT chưa ĐK', off: 'Không có OT' };
 const BAD_DAY = new Set(['skip', 'walk', 'none', 'late']);
 const DISH = { main: 'Món chính', banh: 'Bánh ngọt' };
 const calOf = (m) => (m.st === 'reg' ? m.choice : m.late && m.st !== 'skip' ? 'late' : m.st);   // đăng ký bất thường (sau giờ chốt sổ) tô riêng
@@ -25,7 +25,7 @@ const mondayOf = (k) => { const d = fromKey(k); return addDays(d, -((d.getDay() 
 
 /**
  * CHI TIẾT 1 NHÂN VIÊN (bấm 1 dòng ở bảng nhân viên) — đọc từ trên xuống:
- *  1. TÓM TẮT 1 dòng bằng số đếm (đi làm · đăng ký · đã ăn · không ăn · không ĐK mà ăn · chưa ĐK)
+ *  1. TÓM TẮT 1 dòng bằng số đếm (đi làm · có OT · đăng ký · đã ăn · không ăn · không ĐK mà ăn · chưa ĐK)
  *  2. VIỆC CẦN LÀM: mỗi vấn đề 1 khối (số lần, hay vào lúc nào, 4 tuần qua, nên làm gì) + 13 ngày tới còn thiếu đăng ký không
  *  3. TỪNG NGÀY: lịch theo tuần, mỗi ô ghi tình trạng + giờ (ngày có vấn đề nền cam)
  * Props:
@@ -81,7 +81,7 @@ export default function PersonDetail({ p, when, future, judge, over, hist, keep,
   const detail = (m, c) => (c === 'ate' ? `nhận ${m.at}${m.choice === 'banh' ? ' · bánh' : ''}` : c === 'late' ? `ĐK lúc ${m.late}${m.at ? ` · nhận ${m.at}` : ''}`
     : c === 'walk' ? `nhận ${m.at}` : c === 'skip' ? `${DISH[m.choice]} · ${time(m.slot)}` : c === 'off' ? '' : time(m.slot) ? `giờ ăn ${time(m.slot)}` : '');
   /* dòng tóm tắt: [loại, tên, số, chữ phụ] */
-  const sumItems = [['working', 'Đi làm', a.working, a.offReg ? `+ ${a.offReg} ngày nghỉ có ĐK` : ''], ['reg', 'Đăng ký', a.reg, `Chính ${a.main} · Bánh ${a.banh}`],
+  const sumItems = [['duty', 'Đi làm', a.duty, `có OT ${a.working}${a.offReg ? ` · không OT mà ĐK ${a.offReg}` : ''}`], ['reg', 'Đăng ký', a.reg, `Chính ${a.main} · Bánh ${a.banh}`],
     ...(!future ? [['ate', 'Đã ăn', a.ate], ['skip', 'Không ăn', a.skip], ['walk', 'Không ĐK mà ăn', a.walk]] : []), ['none', 'Chưa ĐK', a.miss],
     ...(a.late ? [['late', 'Bất thường', a.late, 'ĐK sau giờ chốt']] : []), ...(a.wait ? [['wait', 'Chưa nhận', a.wait]] : [])];
 
@@ -116,9 +116,9 @@ export default function PersonDetail({ p, when, future, judge, over, hist, keep,
             <p className="pd-why"><span><small>Hay vào</small>{habitOf(x.kind)}</span><span><small>4 tuần qua</small>{trendOf(x.kind) || 'Đang tải…'}</span></p>
             <p className="pd-do"><Icon d={I.check} size={14} w={3} />{DO[x.kind]}</p>
           </article>; })}
-        {next && (nextMiss.length ? <div className="pd-next bad"><b>{nextMiss.length}<small>/{nextWork.length}</small></b><div><span>ngày đi làm chưa đăng ký trong 13 ngày tới</span>
+        {next && (nextMiss.length ? <div className="pd-next bad"><b>{nextMiss.length}<small>/{nextWork.length}</small></b><div><span>ngày có OT chưa đăng ký ăn trong 13 ngày tới</span>
           <p>{nextMiss.map((m) => <em key={m.date}>{day(m.date)}</em>)}</p></div></div>
-          : <div className="pd-next"><Icon d={I.check} size={16} w={3} /><span>13 ngày tới: đã đăng ký đủ {nextWork.length} ngày đi làm</span></div>)}
+          : <div className="pd-next"><Icon d={I.check} size={16} w={3} /><span>13 ngày tới: đã đăng ký đủ {nextWork.length} ngày có OT</span></div>)}
 
         {/* 3. từng ngày: lịch theo tuần, mỗi ô ghi chữ (tình trạng + giờ) — gộp lịch và bảng "ngày có vấn đề" làm một */}
         <h3 className="pd-h">Từng ngày{badDays.length > 0 && <small>{badDays.length} ngày có vấn đề</small>}</h3>

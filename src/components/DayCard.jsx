@@ -21,7 +21,7 @@ export default function DayCard({ day, lock, tomorrow, onChoose, onCancel }) {
       <header className="dh">
         <b>{WD[d.getDay()]}</b><span>{ddmm(d)}</span>
         {day.isToday ? <em className="tag-today">Hôm nay</em>
-          : day.isOff ? <em className="tag-off"><Icon d={I.moon} size={11} />Nghỉ</em> : null}
+          : day.isOff ? <em className="tag-off"><Icon d={I.moon} size={11} />Không OT</em> : null}
       </header>
       <div className="dimg">
         <FoodArt key={day.choice || 'main'} item={item} fit />
@@ -32,7 +32,7 @@ export default function DayCard({ day, lock, tomorrow, onChoose, onCancel }) {
           {lock ? (day.late ? <><Icon d={I.clock} size={13} />Đăng ký bất thường · {day.late}</>
             : day.choice ? <><Icon d={I.lock} size={13} />Đã chốt sổ {cut}</> : <><Icon d={I.clock} size={13} />Đã chốt sổ · chỉ còn Bánh ngọt</>)
             : day.choice ? <><Icon d={I.check} size={14} w={3} />Đã gửi{soon && ` · chốt sổ ${cut}`}</>
-              : day.isOff ? 'Nghỉ · vẫn đăng ký' : soon ? `Chưa đăng ký · chốt sổ ${cut}` : 'Chưa đăng ký'}
+              : day.isOff ? 'Không OT · vẫn đăng ký' : soon ? `Chưa đăng ký · chốt sổ ${cut}` : 'Chưa đăng ký'}
         </div>
         {day.choice ? <>
           <div className="chosenbox">

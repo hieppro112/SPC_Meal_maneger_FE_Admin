@@ -9,6 +9,7 @@ import Loading from '../components/Loading';
 import MenuImport from '../components/MenuImport';
 import Celebrate from '../components/Celebrate';
 import { downloadTemplate } from '../utils/menuExcel';
+import { toPhoto } from '../utils/photo';
 
 const TYPES = [['main', 'Món chính'], ['banh', 'Bánh']];
 const typeName = (t) => (t === 'banh' ? 'bánh' : 'món chính');
@@ -17,15 +18,13 @@ const SPANS = [[7, '1 tuần'], [14, '2 tuần'], [30, '1 tháng'], [60, '2 thá
 const HEAD = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const clampDays = (n) => Math.max(1, Math.min(MENU_MAX, Math.round(Number(n) || 0)));
 
-/** Đọc file ảnh → data URL */
-const readImg = (e) => new Promise((res) => {
+/** Đọc file ảnh → data URL (giữ độ nét, ảnh quá lớn thì thu về vừa đủ — xem utils/photo.js) */
+const readImg = async (e, toast) => {
   const f = e.target.files[0];
   e.target.value = '';
-  if (!f) return res(null);
-  const fr = new FileReader();
-  fr.onload = () => res(fr.result);
-  fr.readAsDataURL(f);
-});
+  if (!f) return null;
+  try { return await toPhoto(f); } catch { toast('Không đọc được ảnh này, thử ảnh JPG hoặc PNG', 'bad'); return null; }
+};
 
 /**
  * Màn IT · Thực đơn
@@ -274,7 +273,7 @@ export default function AdminScreen({ toast, ask, onPending }) {
           <div key={d.id} className="dish">
             <label className="dish-img" title="Bấm để đổi ảnh"><FoodArt item={d} />
               <span className="dish-cam"><Icon d={I.image} size={14} />Đổi ảnh</span>
-              <input type="file" accept="image/*" onChange={async (e) => { const img = await readImg(e); if (img) save({ id: d.id, img }, 'Đã cập nhật ảnh'); }} />
+              <input type="file" accept="image/*" onChange={async (e) => { const img = await readImg(e, toast); if (img) save({ id: d.id, img }, 'Đã cập nhật ảnh'); }} />
             </label>
             <input type="text" key={d.name} defaultValue={d.name} aria-label="Tên món"
               onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== d.name) save({ id: d.id, name: v }, 'Đã lưu tên món'); else e.target.value = d.name; }}
@@ -288,7 +287,7 @@ export default function AdminScreen({ toast, ask, onPending }) {
         <div className="dish add">
           <label className="dish-img" title="Chọn ảnh (không bắt buộc)">
             {adding.img ? <img className="foodimg real" src={adding.img} alt="" /> : <span className="dish-ph"><Icon d={I.image} size={24} />Ảnh (tùy chọn)</span>}
-            <input type="file" accept="image/*" onChange={async (e) => { const img = await readImg(e); if (img) setAdding((a) => ({ ...a, img })); }} />
+            <input type="file" accept="image/*" onChange={async (e) => { const img = await readImg(e, toast); if (img) setAdding((a) => ({ ...a, img })); }} />
           </label>
           <input type="text" value={adding.name} placeholder={tab === 'banh' ? 'Tên bánh mới…' : 'Tên món mới…'} aria-label="Tên món mới"
             onChange={(e) => setAdding((a) => ({ ...a, name: e.target.value }))} onKeyDown={(e) => e.key === 'Enter' && adding.name.trim() && add()} />
@@ -397,7 +396,7 @@ export default function AdminScreen({ toast, ask, onPending }) {
       onClose={() => setImportFile(null)}
       onDone={(r) => {
         setImportFile(null); setSel([]); load();
-        toast(`Đã nhập ${r.days} ngày${r.created ? ` · ${r.created} món mới vào kho` : ''}${r.imgFilled ? ` · bổ sung ảnh ${r.imgFilled} món` : ''}${r.kept ? ` · giữ ${r.kept} món cũ` : ''}`);
+        toast(`Đã nhập ${r.days} ngày${r.created ? ` · ${r.created} món mới vào kho` : ''}${r.imgFilled ? ` · bổ sung ảnh ${r.imgFilled} món` : ''}${r.imgUp ? ` · thay ảnh nét hơn ${r.imgUp} món` : ''}${r.kept ? ` · giữ ${r.kept} món cũ` : ''}`);
       }} />, document.body)}
   </>;
 }

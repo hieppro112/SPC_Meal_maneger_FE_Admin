@@ -8,9 +8,7 @@
  *   (rơi vào dòng trống thì gắn cho dòng có dữ liệu gần nhất phía trên). Ảnh nằm ở cột Bánh ngọt → ảnh bánh, còn lại → ảnh món chính.
  */
 import { keyOf } from './date';
-
-const IMG_MAX = 640;      // cạnh dài tối đa sau khi nén (px)
-const IMG_QUALITY = 0.8;
+import { toPhoto } from './photo';
 
 async function loadExcel() {
   const mod = await import('exceljs/dist/exceljs.min.js');
@@ -85,20 +83,11 @@ export function parseDate(cell, today = new Date()) {
   return null;
 }
 
-/** Ảnh trong file → data URL JPEG đã thu nhỏ (null nếu trình duyệt không đọc được, vd ảnh EMF) */
-async function compress(media) {
+/** Ảnh trong file → data URL giữ nguyên độ nét gốc (null nếu trình duyệt không đọc được, vd ảnh EMF) */
+async function readPhoto(media) {
   try {
     const ext = (media.extension || 'png').toLowerCase();
-    const blob = new Blob([media.buffer], { type: `image/${ext === 'jpg' ? 'jpeg' : ext}` });
-    const bmp = await createImageBitmap(blob);
-    const k = Math.min(1, IMG_MAX / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-    const g = c.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);   // ảnh PNG nền trong → nền trắng
-    g.drawImage(bmp, 0, 0, c.width, c.height);
-    bmp.close?.();
-    return c.toDataURL('image/jpeg', IMG_QUALITY);
+    return await toPhoto(new Blob([media.buffer], { type: `image/${ext === 'jpg' ? 'jpeg' : ext}` }));
   } catch { return null; }
 }
 
@@ -155,7 +144,7 @@ export async function readMenuExcel(file, onStep) {
     if (!target) continue;
     const slot = col.banh && c === col.banh && target.banh ? target.banh : target.main;
     if (slot.img) continue;   // 1 ô 1 ảnh (ảnh đầu tiên)
-    slot.img = await compress(media);
+    slot.img = await readPhoto(media);
     if (slot.img) imgCount++;
   }
   return { sheet: ws.name, rows, imgCount, hasHeader: !!head, hasBanh: !!col.banh };

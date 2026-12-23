@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { useMealImg } from '../api/mealImg';
 /* ảnh món (từ file "Menu OT Meal.xlsx", đã cắt / nén) */
 import phoBo from '../assets/menu/pho-bo.jpg';
 import bunBo from '../assets/menu/bun-bo.jpg';
@@ -20,6 +22,13 @@ const DISHES = [
   ['Bánh ướt', banhUot], ['Nui gà', nuiGa], ['Hủ tiếu Nam Vang', huTieuNamVang], ['Bún thịt nướng', bunThitNuong],
 ];
 
+/** Ảnh 1 món: thư mục meal_img có ảnh đúng tên món thì dùng (nét hơn), không có / lỗi → ảnh cắt từ file Excel */
+function Photo({ name, src, eager }) {
+  const shared = useMealImg(name);
+  const [bad, setBad] = useState(null);
+  return <img src={shared && shared !== bad ? shared : src} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => shared && setBad(shared)} />;
+}
+
 /**
  * Lưới ảnh thực đơn tăng ca ở màn đăng nhập (bên trái ô đăng nhập): 5 cột × 3 hàng, MỌI Ô VUÔNG BẰNG NHAU —
  * ô đầu = tên thực đơn, 13 ô món, ô cuối = giờ phục vụ. Chỉ để trang trí → aria-hidden.
@@ -36,7 +45,7 @@ export default function MenuGallery() {
         </div>
         {DISHES.map(([name, src], i) => (
           <figure key={name} className="lgm-t" style={{ '--i': i + 1 }}>
-            <img src={src} alt="" loading={i < 8 ? 'eager' : 'lazy'} decoding="async" />
+            <Photo name={name} src={src} eager={i < 8} />
             <figcaption>{name}</figcaption>
           </figure>
         ))}
@@ -44,7 +53,7 @@ export default function MenuGallery() {
           <small>Phục vụ</small>
           <b>16:50<em>–</em>19:00</b>
           <i />
-          <span>tại căng tin</span>
+          <span>tại căn tin</span>
         </div>
       </div>
     </aside>

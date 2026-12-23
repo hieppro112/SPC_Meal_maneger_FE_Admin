@@ -13,7 +13,7 @@ const inBaseOf = (kind) => (m) => (kind === 'skip' ? m.st === 'ate' || m.st === 
 
 /**
  * Cộng suất theo ngày (week = gộp theo thứ) / giờ ăn / ca — dùng cho hộp này và khung "Hay bỏ vào lúc nào" của màn nhóm.
- * Mỗi ô { n (số lần), of (suất đã qua giờ ăn / lượt làm) }
+ * Mỗi ô { n (số lần), of (suất đã qua giờ ăn / lượt có OT) }
  */
 export function countWhen(meals, kind, slots, week) {
   const hit = ODD_KINDS[kind][3], inBase = inBaseOf(kind), rowOf = (m) => (week ? weekday(m.date) : m.date);
@@ -87,7 +87,7 @@ export default function SkipWhen({ name, kind, meals, init = null, slots, day, s
         <div><h2>{name}</h2><span>{ODD_KINDS[kind][0]} · {scope}</span></div>
         <button className="ov-zoom" onClick={onClose} title="Đóng (Esc)"><Icon d={I.x} size={14} w={3} />Đóng</button>
       </header>
-      {!c.all.n ? <div className="empty">{kind === 'skip' ? 'Chưa có suất nào bị bỏ' : 'Mọi người đi làm đều đã đăng ký'}</div> : <>
+      {!c.all.n ? <div className="empty">{kind === 'skip' ? 'Chưa có suất nào bị bỏ' : 'Mọi người có OT đều đã đăng ký ăn'}</div> : <>
         <div className="sw-cards">
           <div className="sw-hero"><small>{kind === 'skip' ? 'Tổng suất bỏ' : 'Tổng chưa đăng ký'}</small><b>{c.all.n}</b><span>trong {c.all.of} {ODD_KINDS[kind][2]}</span></div>
           {cards.map((x) => <button key={x.dim} className={same({ [x.dim]: x.k }) ? 'sel' : ''} onClick={() => pick({ [x.dim]: x.k })} title="Bấm để xem những ai">

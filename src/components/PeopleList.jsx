@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon, I } from './Icon';
-import { ST_NAME, byName, nz } from '../utils/mealStats';
+import { ST_NAME, byName, nz, sumOf } from '../utils/mealStats';
 import SortIcon from './SortIcon';
 import { downloadCsv } from '../utils/csv';
 
 const PAGE = 50;   // số người mỗi trang
 const NO_FLT = { plant: '', section: '', dept: '', shift: '' };
-/** đơn vị khi cộng lại của từng tab: suất ăn hay lượt đi làm */
+/** đơn vị khi cộng lại của từng tab: suất ăn hay lượt có OT */
 const UNIT = { skip: 'suất', walk: 'suất', late: 'suất', wait: 'suất', miss: 'lượt', offReg: 'lượt' };
 const CH_NAME = { main: 'Món chính', banh: 'Bánh ngọt' };
 const fold = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
@@ -15,13 +15,13 @@ const status = (m) => ({
   wait: <span className="ts-t wait">Chưa nhận</span>, walk: <span className="ts-t walk">{ST_NAME.walk} · {m.at}</span>,
   reg: <span className="ts-t got">Đã đăng ký</span>, none: <span className="ts-t off">Chưa đăng ký</span> }[m.st] || null);
 /** như statusOf nhưng là chữ thường (để xuất Excel) */
-const statusText = (m) => ({ ate: `Đã ăn ${m.at}`, skip: ST_NAME.skip, wait: 'Chưa nhận', walk: `${ST_NAME.walk} · ${m.at}`, reg: 'Đã đăng ký', none: 'Chưa đăng ký', off: 'Nghỉ' }[m.st] || '')
+const statusText = (m) => ({ ate: `Đã ăn ${m.at}`, skip: ST_NAME.skip, wait: 'Chưa nhận', walk: `${ST_NAME.walk} · ${m.at}`, reg: 'Đã đăng ký', none: 'Chưa đăng ký', off: 'Không có OT' }[m.st] || '')
   + (m.choice && m.late ? ` · ĐK bất thường lúc ${m.late}` : '');
 /** Trạng thái 1 ngày + ghi chú đăng ký bất thường (đăng ký sau giờ chốt sổ, chỉ Bánh ngọt) */
 const statusOf = (m) => <>{status(m)}{m.choice && m.late && <span className="dkbt-at"> · ĐK bất thường lúc {m.late}</span>}</>;
 const LATE_TIP = 'Đăng ký bất thường: đăng ký sau giờ chốt sổ, vẫn được ăn nhưng chỉ Bánh ngọt';
 /** Ô lịch từng ngày (màn nhóm): lớp màu + tên. Ngày tới đã đăng ký thì tô theo món */
-const CAL = { ate: ST_NAME.ate, skip: ST_NAME.skip, wait: ST_NAME.wait, walk: ST_NAME.walk, late: 'Đăng ký bất thường (sau giờ chốt sổ)', main: 'Đã đăng ký · Món chính', banh: 'Đã đăng ký · Bánh ngọt', none: 'Đi làm · chưa đăng ký', off: 'Ngày nghỉ' };
+const CAL = { ate: ST_NAME.ate, skip: ST_NAME.skip, wait: ST_NAME.wait, walk: ST_NAME.walk, late: 'Đăng ký bất thường (sau giờ chốt sổ)', main: 'Đã đăng ký · Món chính', banh: 'Đã đăng ký · Bánh ngọt', none: 'Có OT · chưa đăng ký ăn', off: 'Không có OT' };
 const calOf = (m) => (m.st === 'reg' ? m.choice : m.late && m.st !== 'skip' ? 'late' : m.st);   // đăng ký bất thường (sau giờ chốt sổ) tô riêng
 
 /**
@@ -32,7 +32,7 @@ const calOf = (m) => (m.st === 'reg' ? m.choice : m.late && m.st !== 'skip' ? 'l
  *  cal = thêm cột lịch từng ngày (màn nhóm, khi xem nhiều ngày) · onPick(p) = bấm 1 dòng → popup chi tiết nhân viên (PersonDetail)
  */
 export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, where, when, cmd, cal = false, onPick, onManual }) {
-  const [tab, setTab] = useState('all');   // all | skip (đăng ký mà không ăn) | walk (không đăng ký mà ăn) | late (đăng ký bất thường) | wait | miss | offReg (ngày nghỉ theo ca nhưng có lịch đi làm nên đăng ký)
+  const [tab, setTab] = useState('all');   // all | skip (đăng ký mà không ăn) | walk (không đăng ký mà ăn) | late (đăng ký bất thường) | wait | miss | offReg (không có OT nhưng vẫn đăng ký ăn)
   const [q, setQ] = useState('');
   const [page, setPage] = useState(0);
   const [flt, setFlt] = useState(NO_FLT);   // lọc ngay trên tiêu đề bảng: xưởng / tổ / ca
@@ -48,7 +48,7 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
   const base = useMemo(() => persons.filter((p) => (!flt.plant || p.plant === flt.plant) && (!flt.section || p.section === flt.section) && (!flt.dept || p.dept === flt.dept) && (!flt.shift || p.shiftName === flt.shift)), [persons, flt]);
   const filtered = flt.plant || flt.section || flt.dept || flt.shift;
 
-  const tabs = useMemo(() => [['all', 'Tất cả'], ...(future ? [] : [['skip', ST_NAME.skip], ['walk', ST_NAME.walk], ['late', ST_NAME.late], ['wait', ST_NAME.wait]]), ['miss', 'Chưa đăng ký'], ['offReg', 'Đi làm ngày nghỉ']]
+  const tabs = useMemo(() => [['all', 'Tất cả'], ...(future ? [] : [['skip', ST_NAME.skip], ['walk', ST_NAME.walk], ['late', ST_NAME.late], ['wait', ST_NAME.wait]]), ['miss', 'Có OT chưa ĐK ăn'], ['offReg', 'Không OT mà ĐK']]
     // c = số NGƯỜI có ít nhất 1 lần · m = số SUẤT / LƯỢT cộng lại (= số trên các ô số đầu trang)
     .map(([k, n]) => [k, n, k === 'all' ? base.length : base.filter((p) => p.a[k] > 0).length, k === 'all' ? 0 : base.reduce((t, p) => t + p.a[k], 0)])
     .filter(([k, , n]) => !['wait', 'offReg', 'late'].includes(k) || n > 0), [base, future]);
@@ -60,6 +60,8 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
         || (oneDay ? 0 : now === 'all' ? (b.a.skip + b.a.walk) - (a.a.skip + a.a.walk) : b.a[now] - a.a[now])
         || byName(a.plant, b.plant) || byName(a.section || '', b.section || '') || byName(a.dept, b.dept) || byName(a.name, b.name));
   }, [base, now, q, oneDay, sortBy]);
+  /* dòng Tổng: cộng mọi người đang xem (đúng tab + lọc cột + ô tìm), kể cả các trang khác */
+  const sum = useMemo(() => sumOf(list.map((p) => p.a)), [list]);
   /* cột cần xem = cột của tab đang mở (vd. tab Chưa đăng ký → cột Chưa ĐK); tab Tất cả → cột đang sắp xếp · tô nổi cả cột */
   const focus = now !== 'all' ? now : sortBy?.k;
   const fc = (k, c = '') => (k === focus ? c + ' pl-on' : c);
@@ -80,15 +82,16 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
   /* xuất Excel: đúng danh sách đang xem (tab + lọc cột + tìm + sắp xếp), mọi trang, đúng các cột đang hiện */
   const exportCsv = () => {
     const tabName = tabs.find(([k]) => k === now)[1];
-    const nums = [['working', 'Làm theo ca'], ['main', 'Chính'], ['banh', 'Bánh'],
+    const nums = [['working', 'Có OT'], ['main', 'Chính'], ['banh', 'Bánh'],
       ...(!future ? [['late', 'ĐK bất thường'], ['ate', 'Đã ăn'], ['skip', 'ĐK không ăn'], ...(tot.wait > 0 ? [['wait', 'Hôm nay chưa nhận']] : []), ['walk', 'Không ĐK mà ăn']] : []),
-      ['miss', 'Chưa ĐK'], ...(tot.offReg > 0 ? [['offReg', 'Làm ngày nghỉ']] : [])];
+      ['miss', 'Có OT chưa ĐK ăn'], ...(tot.offReg > 0 ? [['offReg', 'Không OT mà ĐK']] : [])];
     const scope = [where, flt.plant, flt.section, flt.dept, flt.shift].filter(Boolean).join(' · ');
     downloadCsv(`Nhân viên ${tabName} ${when}`, [
       [`Nhân viên · ${tabName} · ${scope} · ${when}`], [],
       ['MSNV', 'Họ tên', 'Xưởng', 'Bộ phận', 'Tổ', 'Ca', ...(oneDay ? ['Giờ ăn', 'Món', 'Trạng thái'] : nums.map(([, n]) => n))],
       ...list.map((p) => [p.code, p.name, p.plant, p.section || '', p.dept, p.shiftName,
         ...(oneDay ? [slotOf[p.a.meal.slot]?.time || '', CH_NAME[p.a.meal.choice] || '', statusText(p.a.meal)] : nums.map(([k]) => p.a[k]))]),
+      ...(!oneDay && list.length > 1 ? [['', `Tổng ${list.length} người`, '', '', '', '', ...nums.map(([k]) => sum[k])]] : []),
     ]);
   };
 
@@ -100,7 +103,7 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
       <div className="ov-head">
         <h3>Nhân viên<small>{where} · {when}{onPick && ' · bấm 1 dòng để xem chi tiết'}</small></h3>
         <div className="seg" role="group" aria-label="Lọc danh sách">
-          {tabs.map(([k, n, c, m]) => <button key={k} aria-pressed={now === k} title={`${c} người${k !== 'all' ? ` · cộng ${m} ${UNIT[k]}` : ''}${k === 'offReg' ? ' · ngày nghỉ theo ca nhưng có lịch đi làm nên đăng ký suất ăn' : k === 'late' ? ' · ' + LATE_TIP : ''}`} onClick={() => { setTab(k); onManual?.(); }}>{n}<i className="n">{c} người</i></button>)}
+          {tabs.map(([k, n, c, m]) => <button key={k} aria-pressed={now === k} title={`${c} người${k !== 'all' ? ` · cộng ${m} ${UNIT[k]}` : ''}${k === 'offReg' ? ' · hôm đó chưa có lịch OT nhưng vẫn đăng ký suất ăn' : k === 'late' ? ' · ' + LATE_TIP : ''}`} onClick={() => { setTab(k); onManual?.(); }}>{n}<i className="n">{c} người</i></button>)}
         </div>
         <label className={'tsearch r' + (q ? ' on' : '')}><Icon d={I.search} size={15} w={2.6} />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tên / MSNV" aria-label="Tìm nhân viên" autoComplete="off" /></label>
@@ -117,18 +120,24 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
       <div className="rtw ov-list" key={at}><table className="rtbl grid">
         <thead><tr><th className="l">Nhân viên</th><Fh k="plant" name="Xưởng" /><Fh k="section" name="Bộ phận" /><Fh k="dept" name="Tổ" /><Fh k="shift" name="Ca" />
           {oneDay ? <><th className="l">Giờ ăn</th><th className="l">Món</th><th className="l">Trạng thái</th></>
-            : <><Sh k="working">Làm theo ca</Sh><Sh k="main">Chính</Sh><Sh k="banh">Bánh</Sh>{!future && <><Sh k="late" className="dkbt-h" title={LATE_TIP}>ĐK bất thường</Sh><Sh k="ate">Đã ăn</Sh><Sh k="skip">ĐK không ăn</Sh>{tot.wait > 0 && <Sh k="wait">Hôm nay chưa nhận</Sh>}<Sh k="walk">Không ĐK mà ăn</Sh></>}<Sh k="miss">Chưa ĐK</Sh>{tot.offReg > 0 && <Sh k="offReg">Làm ngày nghỉ</Sh>}{showDays && <th className="l">Những ngày đó</th>}{strip && <th className="l">Từng ngày</th>}</>}</tr></thead>
+            : <><Sh k="working">Có OT</Sh><Sh k="main">Chính</Sh><Sh k="banh">Bánh</Sh>{!future && <><Sh k="late" className="dkbt-h" title={LATE_TIP}>ĐK bất thường</Sh><Sh k="ate">Đã ăn</Sh><Sh k="skip">ĐK không ăn</Sh>{tot.wait > 0 && <Sh k="wait">Hôm nay chưa nhận</Sh>}<Sh k="walk">Không ĐK mà ăn</Sh></>}<Sh k="miss">Có OT chưa ĐK ăn</Sh>{tot.offReg > 0 && <Sh k="offReg">Không OT mà ĐK</Sh>}{showDays && <th className="l">Những ngày đó</th>}{strip && <th className="l">Từng ngày</th>}</>}</tr></thead>
         <tbody>
           {list.slice(from, from + PAGE).map((p) => { const m = p.a.meal; return <tr key={p.code} className={onPick ? 'pick' : undefined} onClick={onPick ? () => onPick(p) : undefined} title={onPick ? 'Bấm để xem chi tiết' : undefined}>
             <td className="l">{onPick ? <button className="ov-pick"><b>{p.name}</b></button> : <b>{p.name}</b>}<small>{p.code}</small></td><td className="l">{p.plant}</td><td className="l">{p.section}</td><td className="l">{p.dept}</td><td className="l">{p.shiftName}</td>
             {oneDay ? <><td className="l" title={slotOf[m.slot] ? undefined : 'Số giờ OT của người này chưa có trong bảng giờ ăn'}>{slotOf[m.slot]?.time || '–'}</td><td className="l">{CH_NAME[m.choice] || '–'}</td><td className="l">{statusOf(m)}</td></>
               : <><td className={fc('working')}>{nz(p.a.working)}</td><td className={fc('main')}>{nz(p.a.main)}</td><td className={fc('banh')}>{nz(p.a.banh)}</td>
-                {!future && <><td className={fc('late', p.a.late ? 'dkbt-n' : 'z')} title={p.a.late ? `${p.a.late} suất đăng ký sau giờ chốt sổ: ${p.a.list.filter((x) => x.choice && x.late).map((x) => `${day(x.date)} lúc ${x.late}`).join(', ')}` : undefined}>{nz(p.a.late)}</td><td className={fc('ate')}>{nz(p.a.ate)}</td><td className={fc('skip', p.a.skip ? 'w' : 'z')}>{nz(p.a.skip)}</td>{tot.wait > 0 && <td className={fc('wait', p.a.wait ? '' : 'z')}>{nz(p.a.wait)}</td>}<td className={fc('walk', p.a.walk ? 'b' : 'z')}>{nz(p.a.walk)}</td></>}<td className={fc('miss', p.a.miss ? '' : 'z')}>{nz(p.a.miss)}</td>{tot.offReg > 0 && <td className={fc('offReg', p.a.offReg ? '' : 'z')}>{nz(p.a.offReg)}</td>}
+                {!future && <><td className={fc('late', p.a.late ? 'dkbt-n' : 'z')} title={p.a.late ? `${p.a.late} suất đăng ký sau giờ chốt sổ: ${p.a.list.filter((x) => x.choice && x.late).map((x) => `${day(x.date)} lúc ${x.late}`).join(', ')}` : undefined}>{nz(p.a.late)}</td><td className={fc('ate')}>{nz(p.a.ate)}</td><td className={fc('skip', p.a.skip ? 'c-skip' : 'z')}>{nz(p.a.skip)}</td>{tot.wait > 0 && <td className={fc('wait', p.a.wait ? '' : 'z')}>{nz(p.a.wait)}</td>}<td className={fc('walk', p.a.walk ? 'c-walk' : 'z')}>{nz(p.a.walk)}</td></>}<td className={fc('miss', p.a.miss ? '' : 'z')}>{nz(p.a.miss)}</td>{tot.offReg > 0 && <td className={fc('offReg', p.a.offReg ? '' : 'z')}>{nz(p.a.offReg)}</td>}
                 {showDays && <td className="l days">{p.a.list.filter((x) => (now === 'offReg' ? !x.works && x.choice : now === 'late' ? x.choice && x.late : x.st === now)).map((x) => day(x.date)).join(', ')}</td>}
                 {strip && <td className="l"><span className={'tm-cal' + (p.a.list.length > 14 ? ' sm' : '')}>{p.a.list.map((x) => <i key={x.date} className={'tm-c-' + calOf(x)} title={`${day(x.date)}: ${CAL[calOf(x)]}${x.at ? ' · ' + x.at : ''}`} />)}</span></td>}</>}
           </tr>; })}
           {!list.length && <tr><td colSpan="14" className="l"><div className="empty">Không có nhân viên nào{filtered ? ' khớp bộ lọc của bảng' : ''}.</div></td></tr>}
         </tbody>
+        {list.length > 1 && <tfoot><tr><td className="l" colSpan="5">Tổng<small>{pages > 1 ? `cả ${list.length} người, mọi trang` : `${list.length} người`}</small></td>
+          {oneDay ? <><td /><td className="l">{sum.main} chính · {sum.banh} bánh</td><td /></>
+            : <><td className={fc('working')}>{nz(sum.working)}</td><td className={fc('main')}>{nz(sum.main)}</td><td className={fc('banh')}>{nz(sum.banh)}</td>
+              {!future && <><td className={fc('late', sum.late ? 'dkbt-n' : 'z')}>{nz(sum.late)}</td><td className={fc('ate')}>{nz(sum.ate)}</td><td className={fc('skip', sum.skip ? 'c-skip' : 'z')}>{nz(sum.skip)}</td>{tot.wait > 0 && <td className={fc('wait', sum.wait ? '' : 'z')}>{nz(sum.wait)}</td>}<td className={fc('walk', sum.walk ? 'c-walk' : 'z')}>{nz(sum.walk)}</td></>}
+              <td className={fc('miss', sum.miss ? '' : 'z')}>{nz(sum.miss)}</td>{tot.offReg > 0 && <td className={fc('offReg', sum.offReg ? '' : 'z')}>{nz(sum.offReg)}</td>}{(showDays || strip) && <td />}</>}
+        </tr></tfoot>}
       </table></div>
     </div>
   );

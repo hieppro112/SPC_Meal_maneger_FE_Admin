@@ -13,6 +13,7 @@
  */
 import { CUTOFF, MENU_MAX } from '../data/mockData';
 import { hhmm } from '../utils/date';
+import { mergeReport } from '../utils/mealSlots';
 
 export const BASE_URL = (import.meta.env.VITE_API_URL || 'http://192.168.122.15:5045').replace(/\/+$/, '');
 
@@ -263,8 +264,8 @@ export const clearMenuDish = async (dates, opt) =>
  * → { generatedAt, noShowAfter, days[], slots[], people[{ code, name, dept, plant, shift, shiftName, meals[] }] }
  * meals[i].st: ate | skip | wait | walk | reg | none | off
  */
-export const getReport = (manager, from = 0, to = 0) =>
-  get(`/api/Reports/Company?viewer=${enc(manager)}&from=${from}&to=${to}`);
+export const getReport = async (manager, from = 0, to = 0) =>
+  mergeReport(await get(`/api/Reports/Company?viewer=${enc(manager)}&from=${from}&to=${to}`));
 
 /* ---------------- Quản lý: tình hình nhóm ---------------- */
 

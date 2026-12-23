@@ -6,7 +6,7 @@ import { ddmm, fromKey } from '../utils/date';
 
 /**
  * Hộp "Đăng ký bất thường" ở màn quản lý: ngày đã chốt sổ (hôm nay; ngày mai sau 14:00 hôm nay), chọn những người CHƯA có suất
- * ngày đó để đăng ký thêm — chỉ Bánh ngọt, tính là đăng ký bất thường. Người đi làm xếp trước, người nghỉ theo ca xếp sau.
+ * ngày đó để đăng ký thêm — chỉ Bánh ngọt, tính là đăng ký bất thường. Người có OT xếp trước, người không có OT xếp sau.
  *  di = ngày đang xem (chỉ số trong days của người) · days = [{ i, name, date }] các ngày đã chốt (≥ 2 ngày → hiện nút chuyển ngày)
  *  people = [{ code, name, shift: { name }, days }] (đã lọc: chưa có suất ngày di) · cut = giờ chốt sổ của ngày đó (chữ)
  *  onDay(i) · onOk(codes) · onClose
@@ -27,7 +27,7 @@ export default function LateReg({ di, days, people, cut, onDay, onOk, onClose })
       <input type="checkbox" checked={pick.has(m.code)} onChange={() => flip(m.code)} />
       <span className="av" aria-hidden="true">{m.name.split(' ').slice(-1)[0][0]}</span>
       <span className="who"><b>{m.name}</b><small>{m.code} · {m.shift.name}{d.mealTime && ` · ăn ${d.mealTime}`}</small></span>
-      {d.isOff && <em>nghỉ theo ca</em>}
+      {d.isOff && <em>chưa có OT</em>}
     </label>;
   };
 
@@ -43,12 +43,12 @@ export default function LateReg({ di, days, people, cut, onDay, onOk, onClose })
       </header>
       {!people.length ? <div className="empty">Mọi người trong danh sách đã có suất {name}.</div> : <>
         {work.length > 0 && <div className="dkbt-grp">
-          <div className="dkbt-gh"><b>Đi làm · chưa đăng ký</b><span>{work.length} người</span>
+          <div className="dkbt-gh"><b>Có OT · chưa đăng ký ăn</b><span>{work.length} người</span>
             <button className="lnk" onClick={toggleWork}>{allWork ? 'Bỏ chọn' : 'Chọn tất cả'}</button></div>
           <div className="dkbt-list">{work.map(Row)}</div>
         </div>}
         {off.length > 0 && <div className="dkbt-grp">
-          <div className="dkbt-gh"><b>Nghỉ theo ca · có thể đi tăng ca</b><span>{off.length} người</span></div>
+          <div className="dkbt-gh"><b>Chưa có lịch OT · có thể tăng ca đột xuất</b><span>{off.length} người</span></div>
           <div className="dkbt-list">{off.map(Row)}</div>
         </div>}
       </>}

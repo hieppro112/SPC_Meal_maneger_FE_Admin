@@ -16,7 +16,7 @@ export default function WhenPeak({ meals, kind, slots, day, onOpen }) {
   const note = c.all.n < ODD.min ? 'số còn ít, chưa đủ để kết luận' : even ? 'khá đều, không lúc nào cao hơn hẳn' : '';
   return <figure className="tm-when">
     <figcaption><b>{kind === 'skip' ? 'Hay bỏ suất vào lúc nào?' : 'Hay chưa đăng ký vào lúc nào?'}</b>{c.all.n > 0 && note && <small>{note}</small>}</figcaption>
-    {!c.all.n ? <p className="tm-wp-none">{kind === 'skip' ? 'Chưa có suất nào bị bỏ' : 'Mọi người đi làm đều đã đăng ký'}</p>
+    {!c.all.n ? <p className="tm-wp-none">{kind === 'skip' ? 'Chưa có suất nào bị bỏ' : 'Mọi người có OT đều đã đăng ký ăn'}</p>
       : <div className="tm-wp">
         {/* bấm ô tổng = mở bảng đầy đủ; bấm 1 ô = mở với ô đó chọn sẵn */}
         <button className="tm-wp-all" onClick={() => onOpen(null)} title="Bấm để xem đủ theo ngày, giờ ăn, ca">
