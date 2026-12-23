@@ -3,6 +3,7 @@ import { useMealImg } from '../api/mealImg';
 
 /** Ảnh đã vẽ sẵn theo tên món → data URL. Vẽ SVG 1 lần rồi dùng <img>: giảm ~3.000 nút DOM, bấm/kéo mượt hơn trên tablet. */
 const CACHE = new Map();
+const BIG_ZOOM = 1.5;
 
 function hashRand(str) {
   let s = 0;
@@ -15,9 +16,11 @@ function hashRand(str) {
  * Ảnh món ăn: ưu tiên ảnh thật (item.img, hoặc ảnh trong thư mục meal_img trên server);
  * chưa có ảnh / ảnh lỗi → vẽ minh họa SVG theo loại món như cũ.
  * fit=true: hiện toàn bộ ảnh (không cắt), dùng trong thẻ ngày.
+ * big=true: khung lớn (màn bếp, xem phóng to) → hiện trọn ảnh, chỉ phóng tối đa BIG_ZOOM lần kích thước thật cho khỏi mờ,
+ *   phần khung còn dư lấp bằng chính ảnh đó làm nhòe. Khung chứa phải có position:relative và tự có chiều cao.
  * Lần đầu vẽ SVG, chụp lại thành data URL (CACHE), các lần sau chỉ là 1 thẻ <img>.
  */
-function FoodArt({ item, fit }) {
+function FoodArt({ item, fit, big }) {
   const uid = useId().replace(/:/g, '');
   const key = item.name + (fit ? '|fit' : '');
   const [url, setUrl] = useState(() => CACHE.get(key));
@@ -26,6 +29,7 @@ function FoodArt({ item, fit }) {
   const [bad, setBad] = useState(null);             // URL ảnh thật bị lỗi → dùng minh họa
   const real = item.img || shared;
   const useReal = real && bad !== real;
+  const [nat, setNat] = useState(null);             // { src, w, h } kích thước thật (chỉ dùng khi big)
   useLayoutEffect(() => {
     if (useReal) return;
     const hit = CACHE.get(key);
@@ -35,6 +39,12 @@ function FoodArt({ item, fit }) {
     CACHE.set(key, u);
     setUrl(u);
   }, [key, useReal, url]);
+  if (useReal && big) return <span className="fa-big">
+    <img className="fa-bk" src={real} alt="" aria-hidden="true" draggable={false} />
+    <img className="fa-fg" src={real} alt={item.name} draggable={false} onError={() => setBad(real)}
+      onLoad={(e) => setNat({ src: real, w: e.target.naturalWidth, h: e.target.naturalHeight })}
+      style={nat?.src === real ? { maxWidth: nat.w * BIG_ZOOM, maxHeight: nat.h * BIG_ZOOM } : null} />
+  </span>;
   if (useReal) return <img className="foodimg real" src={real} alt={item.name} draggable={false} decoding="async" onError={() => setBad(real)}
     style={fit ? { objectFit: 'contain', background: item.bg } : { objectFit: 'cover' }} />;
   if (url && url === CACHE.get(key)) return <img className="foodimg" src={url} alt={item.name} draggable={false} decoding="async" style={fit ? { background: item.bg } : null} />;

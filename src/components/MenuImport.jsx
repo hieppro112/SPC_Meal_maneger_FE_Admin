@@ -3,6 +3,7 @@ import * as api from '../api';
 import { Icon, I } from './Icon';
 import { MENU_MAX } from '../data/mockData';
 import { readMenuExcel, nameKey } from '../utils/menuExcel';
+import { pixelsOf } from '../utils/photo';
 import { fromKey, keyOf, addDays, dayLabel } from '../utils/date';
 
 /**
@@ -17,6 +18,8 @@ export default function MenuImport({ file, menu, dishes, onClose, onDone, toast 
   const [err, setErr] = useState('');
   const [overwrite, setOverwrite] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [better, setBetter] = useState([]);       // món trong kho đã có ảnh, ảnh trong file nét bằng / hơn: [{ id, img }]
+  const [upImg, setUpImg] = useState(true);
 
   useEffect(() => {
     let live = true;
@@ -70,6 +73,21 @@ export default function MenuImport({ file, menu, dishes, onClose, onDone, toast 
   }, [data, menu, dishes]);
 
   const ok = rows.filter((r) => !r.skip);
+
+  /* món đã có ảnh trong kho (vd ảnh nhập trước đây bị nén mạnh): file có ảnh khác, số điểm ảnh không ít hơn → đề nghị thay */
+  useEffect(() => {
+    let live = true;
+    const cand = new Map();
+    rows.forEach((r) => !r.skip && [['main', r.m], ['banh', r.b]].forEach(([opt, p]) => {
+      if (!p?.img) return;
+      const d = dishes.find((v) => v.type === opt && nameKey(v.name) === nameKey(p.name));
+      if (d?.img && d.img !== p.img && !cand.has(d.id)) cand.set(d.id, { id: d.id, img: p.img, old: d.img });
+    }));
+    Promise.all([...cand.values()].map(async (c) => ((await pixelsOf(c.img)) >= (await pixelsOf(c.old)) ? { id: c.id, img: c.img } : null)))
+      .then((l) => live && setBetter(l.filter(Boolean)));
+    return () => { live = false; };
+  }, [rows, dishes]);
+  const nUp = upImg ? better.length : 0;
   const parts = ok.flatMap((r) => [r.m, r.b].filter(Boolean));
   const nNew = parts.filter((p) => p.kind === 'new').length;
   const nClash = parts.filter((p) => p.clash).length;
@@ -83,7 +101,12 @@ export default function MenuImport({ file, menu, dishes, onClose, onDone, toast 
         main: r.m ? { name: r.m.name, img: r.m.img } : null,
         banh: r.b ? { name: r.b.name, img: r.b.img } : null }));
       const res = await api.importMenu(items, overwrite);
-      onDone(res);
+      let imgUp = 0;
+      if (upImg) for (const b of better) {   // thực đơn đã lưu xong; 1 ảnh lỗi thì các ảnh khác vẫn thay tiếp
+        try { await api.saveDish(b); imgUp++; } catch { /* báo gộp bên dưới */ }
+      }
+      if (imgUp < nUp) toast(`Còn ${nUp - imgUp} món chưa thay được ảnh, nhập lại file để thử lại`, 'bad');
+      onDone({ ...res, imgUp });
     } catch (e) { toast(e.message, 'bad'); setSaving(false); }
   };
 
@@ -118,6 +141,8 @@ export default function MenuImport({ file, menu, dishes, onClose, onDone, toast 
           {nSkip > 0 && <span className="skip"><b>{nSkip}</b> dòng bỏ qua</span>}
           {nClash > 0 && <label className="mi-ow"><input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} />
             Thay món đang có bằng món trong file</label>}
+          {better.length > 0 && <label className="mi-ow"><input type="checkbox" checked={upImg} onChange={(e) => setUpImg(e.target.checked)} />
+            Cập nhật ảnh {better.length} món trong kho bằng ảnh từ file</label>}
         </div>
         <div className="mi-list">
           <table>
@@ -138,9 +163,9 @@ export default function MenuImport({ file, menu, dishes, onClose, onDone, toast 
       </>}
 
       <footer className="mi-foot">
-        <span className="note">Ảnh được thu nhỏ trước khi lưu · món trùng tên (không phân biệt hoa thường) dùng lại món trong kho</span>
+        <span className="note">Ảnh giữ nguyên độ nét trong file · món trùng tên (không phân biệt hoa thường) dùng lại món trong kho</span>
         <button className="btn" onClick={onClose} disabled={saving}>Thôi</button>
-        <button className="btn primary" onClick={save} disabled={!data || saving || !nWrite}>
+        <button className="btn primary" onClick={save} disabled={!data || saving || !(nWrite || nUp)}>
           {saving ? <><span className="dotspin" />Đang lưu…</> : <><Icon d={I.check} size={16} w={3} />Nhập {ok.length} ngày</>}</button>
       </footer>
     </section>
