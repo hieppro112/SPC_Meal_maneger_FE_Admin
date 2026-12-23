@@ -7,7 +7,7 @@
 import { ODD, ODD_KINDS, blank, addMeal, pct1, oddRows } from './mealStats';
 
 const KINDS = Object.keys(ODD_KINDS);
-/** Mục tiêu của nhóm (%): đăng ký / lượt làm theo ca · đã ăn / suất đã qua giờ ăn */
+/** Mục tiêu của nhóm (%): đăng ký / lượt có OT · đã ăn / suất đã qua giờ ăn */
 export const TARGET = { reg: 90, ate: 95 };
 /** Mức TỐI ĐA cho phép (%) của từng loại, suy từ mục tiêu: bỏ suất ≤ 5% (ăn ≥ 95%), chưa đăng ký ≤ 10% (đăng ký ≥ 90%), không ĐK mà ăn ≤ 5% */
 export const LIMIT = { skip: 100 - TARGET.ate, miss: 100 - TARGET.reg, walk: 5 };
@@ -40,7 +40,7 @@ export function sumPeople(team, f) {
   return { rows, tot };
 }
 
-/** Mẫu số của từng loại: suất bỏ / suất đã qua giờ ăn · không ĐK mà ăn, chưa ĐK / lượt làm theo ca */
+/** Mẫu số của từng loại: suất bỏ / suất đã qua giờ ăn · không ĐK mà ăn, chưa ĐK / lượt có OT */
 export const ofKind = (kind, a) => ODD_KINDS[kind][1](a);
 /** Tỉ lệ 1 số lẻ của 1 loại */
 export const rateOfKind = (kind, a) => pct1(a[kind], ofKind(kind, a));

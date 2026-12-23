@@ -6,7 +6,7 @@ import { WD, fromKey, ddmm } from '../utils/date';
  * Mỗi ô 4 tầng: ngày → 1 số chính → vạch mức → chỉ ghi khi có chuyện (không có thì để trống cho đỡ rối)
  *  - ngày đã qua: % đã ăn · vạch xanh (đạt mục tiêu) / cam (chưa đạt) · "bỏ N", "+N không ĐK"
  *  - hôm nay:     số suất đã đăng ký · "đã ăn x/y"
- *  - ngày tới:    số suất đã đăng ký · vạch = đã ĐK / lượt đi làm · "N chưa ĐK"
+ *  - ngày tới:    số suất đã đăng ký · vạch = đã ĐK / lượt có OT · "N chưa ĐK"
  * days = [{ date, isPast, isToday }] · stat = { [date]: số đã cộng (addMeal) } · goal = mục tiêu tỉ lệ ăn (%)
  * inView = ngày thuộc khoảng đang xem · sel = ngày đang lọc · onPick(day) = xem riêng ngày đó
  */
@@ -22,7 +22,7 @@ export default function DayStrip({ days, stat, goal, inView, sel, onPick }) {
           if (!a) return <span key={d.date} />;
           const off = !a.working && !a.reg, done = a.ate + a.skip, rate = done ? pct1(a.ate, done) : null;
           let num, unit = '', bar = null, tone = '', note = null, tip;
-          if (off) { num = '–'; tip = 'không ai đi làm theo ca, không có suất'; note = <span className="ds-q">nghỉ</span>; }
+          if (off) { num = '–'; tip = 'không ai có OT, không có suất'; note = <span className="ds-q">không OT</span>; }
           else if (d.isPast) {
             num = rate == null ? '–' : rate >= 100 ? '100' : Math.floor(rate); unit = rate == null ? '' : '%';
             bar = rate; tone = rate != null && rate < goal ? ' lo' : '';
@@ -32,7 +32,7 @@ export default function DayStrip({ days, stat, goal, inView, sel, onPick }) {
             num = a.reg; unit = ' suất';
             bar = a.working ? Math.min(100, pct1(a.working - a.miss, a.working)) : 100; tone = a.miss ? ' lo' : ' fut';
             note = a.miss ? <span className="ds-m">{a.miss} chưa ĐK</span> : d.isToday ? <span className="ds-q">đã ăn {a.ate}/{a.reg}</span> : null;
-            tip = `${a.reg} suất đã đăng ký · ${a.working} lượt đi làm theo ca · ${a.miss} chưa đăng ký${d.isToday ? ` · đã ăn ${a.ate}` : ''}`;
+            tip = `${a.reg} suất đã đăng ký · ${a.working} lượt có OT · ${a.miss} chưa đăng ký${d.isToday ? ` · đã ăn ${a.ate}` : ''}`;
           }
           const on = sel === d.date;
           return <button key={d.date} className={'ds-d ' + (d.isPast ? 'ds-past' : d.isToday ? 'ds-today' : 'ds-fut') + (off ? ' ds-off' : '') + (inView.has(d.date) ? ' ds-in' : '')}

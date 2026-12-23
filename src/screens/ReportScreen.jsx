@@ -4,6 +4,7 @@ import * as api from '../api';
 import { Icon, I } from '../components/Icon';
 import { Kpi, MainBanh } from '../components/Kpi';
 import ScopeSwitch from '../components/ScopeSwitch';
+import { otsText } from '../utils/mealSlots';
 import OddDetail from '../components/OddDetail';
 import Attention from '../components/Attention';
 import Donut, { slices } from '../components/Donut';
@@ -114,8 +115,8 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
       .catch((e) => toast(e.message, 'bad')).finally(() => { if (n === last.current) setBusy(false); });
   }, [user.code, period, range, toast]);
   useEffect(() => { load(); }, [load]);
-  /* chỉ tính người có lịch OT / đăng ký / lượt nhận trong khoảng (bỏ người cả khoảng đều nghỉ) + theo xưởng đang chọn */
-  const keepP = useCallback((p) => (!fac || p.plant === fac) && p.meals.some((m) => m.st !== 'off'), [fac]);
+  /* chỉ tính người có đi làm theo ca / lịch OT / đăng ký / lượt nhận trong khoảng + theo xưởng đang chọn */
+  const keepP = useCallback((p) => (!fac || p.plant === fac) && p.meals.some((m) => m.st !== 'off' || m.onShift), [fac]);
   const rep = useMemo(() => raw && { ...raw, people: raw.people.filter(keepP), before: raw.before?.filter(keepP), tmr: raw.tmr?.filter(keepP) }, [raw, keepP]);
   /* danh sách xưởng để chọn: lấy từ số liệu cả công ty (giữ cả xưởng đã lưu dù kỳ này không có ai) */
   const facs = useMemo(() => {
@@ -152,7 +153,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
       if (a.working || a.reg) persons.push({ ...p, a });
     });
     /* bất thường: so với mức chung của toàn công ty trong cùng ngày / giờ ăn đang lọc */
-    const odd = findOdd(rep.people, (p, m) => match(f, p, m), (p, m) => (!f.date || m.date === f.date) && (!f.slot || m.slot === f.slot));
+    const odd = findOdd(rep.people.filter((p) => p.meals.some((m) => m.st !== 'off')), (p, m) => match(f, p, m), (p, m) => (!f.date || m.date === f.date) && (!f.slot || m.slot === f.slot));
     const meals = persons.flatMap((p) => p.a.list);
     // ateBy / skipBy: suất đã ăn / đăng ký mà không ăn chia theo món · left: nấu dư / thiếu so với số đăng ký
     const by = (st) => meals.reduce((a, m) => { if (m.st === st && m.choice) a[m.choice]++; return a; }, { main: 0, banh: 0 });
@@ -256,7 +257,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   const series = (dim) => groupBy(dim).map((r) => {
     const d = dim === 'date' && fromKey(r.k), s = dim === 'slot' && slotOf[r.k], dd = d && dayOf[r.k];
     return { ...r, l1: d ? WD[d.getDay()] : s ? s.time : r.k, l2: d ? ddmm(d) : s ? s.shiftName.replace('Ca ', '') : `${r.codes.size} người`,
-      title: d ? `${dayLabel(d)} · ${dd.dish}` : s ? `${s.time} · ${s.shiftName} · OT ${s.ot}h` : r.k,
+      title: d ? `${dayLabel(d)} · ${dd.dish}` : s ? `${s.time} · ${s.shiftName} · ${otsText(s.ots)}` : r.k,
       today: !!dd?.isToday, ...(mixed && dd && isFut(dd) && { stack: ['main', 'banh'] }) };   // ngày tới trong khung 14 ngày: chồng Chính · Bánh
   });
   const charts = (multi ? ['date', 'slot'] : ['slot', orgTop]).map((k) => [k, series(k)]);
@@ -283,7 +284,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   /* trung bình để so = CẢ CÔNG TY trong cùng ngày / giờ ăn, kể cả khi đang lọc 1 xưởng / tổ / ca */
   const company = (skip) => { const a = blank(); rep.people.forEach((p) => p.meals.forEach((m) => { if (match({ ...NO_FILTER, date: f.date, slot: f.slot }, p, m, skip)) addMeal(a, p, m); })); return a; };
   const co = company(pieDim);
-  const pieAvg = future ? { n: co.miss, of: co.working, heads: ['chưa đăng ký', 'lượt làm', 'tỉ lệ'], per: 'lượt' } : { n: co.skip, of: co.ate + co.skip, heads: ['suất bỏ', 'đăng ký', 'tỉ lệ bỏ'], per: 'suất' };
+  const pieAvg = future ? { n: co.miss, of: co.working, heads: ['chưa đăng ký', 'lượt có OT', 'tỉ lệ'], per: 'lượt' } : { n: co.skip, of: co.ate + co.skip, heads: ['suất bỏ', 'đăng ký', 'tỉ lệ bỏ'], per: 'suất' };
   /* món nào bị bỏ nhiều hơn (ngày tới chưa có ai ăn → không có) */
   const coAll = company(), allAvg = future ? { n: coAll.miss, of: coAll.working } : { n: coAll.skip, of: coAll.ate + coAll.skip };
   const dishes = ['main', 'banh'].map((k) => { const l = persons.flatMap((p) => p.a.list.filter((m) => m.choice === k)), n = l.filter((m) => m.st === 'skip').length; return { k, name: ST_NAME[k], n, of: n + l.filter((m) => m.st === 'ate').length }; });
@@ -293,11 +294,12 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
 
   /* các ô số chung của 1 dòng bảng tổng hợp */
   /* go(k) = bấm 1 ô số → bảng nhân viên bên dưới chỉ hiện những người của ô đó (vd. "Chưa ĐK" của Tổ 06) */
-  const Cells = ({ a, s = sum, go, hk }) => {
+  const Cells = ({ a, s = sum, go, hk, noDuty = !!f.slot }) => {
     const C = (k, cls) => { const on = go && a[k] > 0, lit = on && hit === hk + '#' + k;
       return <td className={cls + (a[k] ? '' : ' z') + (on ? ' tt-go' : '') + (lit ? ' tt-hit' : '')} {...(on && { role: 'button', tabIndex: 0, 'aria-pressed': lit, title: lit ? 'Đang lọc bảng nhân viên theo ô này · bấm lại để bỏ' : 'Bấm để xem những nhân viên này ở bảng bên dưới',
         onClick: (e) => { e.stopPropagation(); go(k); }, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go(k); } } })}>{num(a[k])}</td>; };
     return <>
+    <td className={'gs' + (noDuty || !a.duty ? ' z' : '')} title={noDuty ? 'Chỉ người có OT mới có giờ ăn nên không đếm người đi làm theo giờ ăn' : 'Số lượt đi làm theo lịch ca (tính cả người không có OT)'}>{noDuty ? '–' : num(a.duty)}</td>
     {C('working', 'gs')}{C('miss', a.miss ? 'w' : 'z')}{s.offReg > 0 && C('offReg', a.offReg ? '' : 'z')}
     {C('main', 'gs gl')}{C('banh', 'gl')}{C('reg', 'b gl')}
     {!future && C('late', 'gl ' + (a.late ? 'dkbt-n' : 'z'))}
@@ -305,8 +307,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
       : <>{C('ateM', 'gs')}{C('ateB', '')}{C('skipM', 'gs ' + (a.skipM ? 'c-skip' : 'z'))}{C('skipB', a.skipB ? 'c-skip' : 'z')}{s.wait > 0 && C('wait', a.wait ? '' : 'z')}
         {C('walk', 'gs ' + (a.walk ? 'c-walk' : 'z'))}<td className={'gs ' + (a.ate + a.skip ? 'b' : 'z')} title={a.ate + a.skip ? `Đã ăn ${a.ate}/${a.ate + a.skip} suất đã qua giờ` : undefined}>{a.ate + a.skip ? `${ateRate(a)}%` : '–'}</td></>}
   </>; };
-  /* dòng tiêu đề bảng tổng hợp; s = tổng của bảng (quyết định có cột "làm ngày nghỉ" / "chưa nhận" không) */
-  /* dòng tiêu đề bảng tổng hợp; s = tổng của bảng (quyết định có cột "làm ngày nghỉ" / "chưa nhận" không)
+  /* dòng tiêu đề bảng tổng hợp; s = tổng của bảng (quyết định có cột "không OT mà ĐK" / "chưa nhận" không)
    * bấm tiêu đề cột số = sắp xếp: lần 1 lớn → nhỏ, lần 2 nhỏ → lớn, lần 3 về thứ tự mặc định (xếp trong từng cấp của cây) */
   const Sh = ({ k, children, className = '', title, ...rest }) => {
     const on = sortBy?.k === k;
@@ -318,9 +319,9 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
   const Head = ({ first, s, heads }) => (
         <thead>
           <tr><th rowSpan="2" className="l">{first}</th>{heads && <Sh k="ppl" rowSpan="2" className="gs">Nhân viên</Sh>}
-            <th colSpan={s.offReg > 0 ? 3 : 2} className="grp gs">{oneDay ? 'Người đi làm' : 'Lượt đi làm'}</th><th colSpan={future ? 3 : 4} className="grp gs gl">{past ? 'Suất đăng ký' : 'Cần nấu (suất đăng ký)'}</th>
+            <Sh k="duty" rowSpan="2" className="gs" title="Số lượt đi làm theo lịch ca (tính cả người không có OT)">{oneDay ? 'Đi làm' : 'Lượt đi làm'}</Sh><th colSpan={s.offReg > 0 ? 3 : 2} className="grp gs" title="Có đăng ký tăng ca (OT) trong ngày: chỉ người có OT mới có suất ăn">Tăng ca (OT)</th><th colSpan={future ? 3 : 4} className="grp gs gl">{past ? 'Đăng ký suất ăn' : 'Cần nấu (suất đăng ký)'}</th>
             {future ? <Sh k="reg" rowSpan="2" className="gs">Tỉ trọng</Sh> : <><th colSpan="2" className="grp gs">Đã ăn</th><th colSpan="2" className="grp gs c-skip">Không ăn</th>{s.wait > 0 && <Sh k="wait" rowSpan="2" title="Hôm nay chưa đến nhận suất">Chưa nhận</Sh>}<Sh k="walk" rowSpan="2" className="gs c-walk">Không ĐK mà ăn</Sh><Sh k="rate" rowSpan="2" className="gs" title={`Đã ăn / (đã ăn + không ăn)${s.wait > 0 ? ', không tính suất hôm nay chưa nhận' : ''}`}>Tỉ lệ ăn</Sh></>}</tr>
-          <tr><Sh k="working" className="gs">Theo ca</Sh><Sh k="miss">Chưa ĐK</Sh>{s.offReg > 0 && <Sh k="offReg" title="Ngày nghỉ theo ca nhưng có lịch đi làm nên đăng ký suất ăn">Làm ngày nghỉ</Sh>}<Sh k="main" className="gs gl">Chính</Sh><Sh k="banh" className="gl">Bánh</Sh><Sh k="reg" className="gl">Tổng</Sh>
+          <tr><Sh k="working" className="gs" title="Có đăng ký tăng ca (OT) trong ngày: chỉ người có OT mới có suất ăn">Có OT</Sh><Sh k="miss" title="Có OT mà chưa đăng ký suất ăn">Chưa ĐK ăn</Sh>{s.offReg > 0 && <Sh k="offReg" title="Hôm đó chưa có lịch tăng ca (OT) nhưng vẫn đăng ký suất ăn">Không OT mà ĐK</Sh>}<Sh k="main" className="gs gl">Chính</Sh><Sh k="banh" className="gl">Bánh</Sh><Sh k="reg" className="gl">Tổng</Sh>
             {!future && <Sh k="late" className="gl dkbt-h" title={`Đăng ký sau giờ chốt sổ (${CUTOFF} ngày hôm trước): vẫn được ăn nhưng chỉ Bánh ngọt · đã nằm trong cột Bánh và Tổng`}>ĐK bất thường</Sh>}
             {!future && <><Sh k="ateM" className="gs" title="Đã ăn · Món chính">Chính</Sh><Sh k="ateB" title="Đã ăn · Bánh">Bánh</Sh><Sh k="skipM" className="gs c-skip" title="Không ăn · Món chính">Chính</Sh><Sh k="skipB" className="c-skip" title="Không ăn · Bánh">Bánh</Sh></>}</tr>
         </thead>
@@ -350,7 +351,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
       if (dim === 'dept') return [...list].sort((x, y) => bad(y) - bad(x) || byName(x.k, y.k));
       return [...list].sort((x, y) => byName(label(dim, x.k), label(dim, y.k)));
     };
-    const sub = (dim, n) => (dim === 'date' ? dayOf[n.k].dish : dim === 'slot' ? `OT ${String(slotOf[n.k].ot).replace('.', ',')}h`
+    const sub = (dim, n) => (dim === 'date' ? dayOf[n.k].dish : dim === 'slot' ? otsText(slotOf[n.k].ots)
       : dim === 'shift' ? [...n.kids.keys()].map((k) => slotOf[k]?.time).filter(Boolean).sort().join(' · ')
       : dim === 'plant' ? `${n.kids.size} bộ phận` : dim === 'section' ? `${n.kids.size} tổ` : '');
     const tops = order(levels[0], [...root.kids.values()]), longTop = levels[0] === 'date' && tops.length > TOP_ROWS;
@@ -385,23 +386,23 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
         <td className="l"><span className="tt-tg" aria-hidden="true" data-on={opened || undefined}>{leaf ? '' : '›'}</span>
           <button className="ov-pick" aria-pressed={on} onClick={(e) => pick(path, e)} title={`Lọc cả trang theo ${what} này`}><b>{label(dim, n.k)}</b></button><small>{sub(dim, n)}</small></td>
         {kind === 'org' && <td className="gs">{num(n.a.codes.size)}</td>}
-        <Cells a={n.a} s={all} go={cell(path)} hk={k} /></tr>);
+        <Cells a={n.a} s={all} go={cell(path)} hk={k} noDuty={!!f.slot || dim === 'slot'} /></tr>);
       if (!leaf && opened) walk([...n.kids.values()], lv + 1, path);
     });
     walk(shown, 0, {});
     const allOpen = allKeys.length > 0 && allKeys.every((k) => open.has(k));
-    /* số cột số trong Cells: theo ca, chưa ĐK, (làm ngày nghỉ), chính, bánh, tổng, (ĐK bất thường) · đã qua: đã ăn, không ăn, (chưa nhận), không ĐK mà ăn */
-    const nNum = 2 + (all.offReg > 0 ? 1 : 0) + 3 + (future ? 0 : 1) + (future ? 0 : 5 + (all.wait > 0 ? 1 : 0));
+    /* số cột số trong Cells: đi làm, có OT, chưa ĐK, (không OT mà ĐK), chính, bánh, tổng, (ĐK bất thường) · đã qua: đã ăn, không ăn, (chưa nhận), không ĐK mà ăn */
+    const nNum = 3 + (all.offReg > 0 ? 1 : 0) + 3 + (future ? 0 : 1) + (future ? 0 : 5 + (all.wait > 0 ? 1 : 0));
     const title = levels.map((k) => DIMS[k][0]).join(' › ');
     /* xuất Excel: mọi cấp của cây (kể cả nhánh đang thu), đúng thứ tự đang xem, dòng Tổng ở cuối */
     const exportCsv = () => {
-      const nums = [['working', 'Lượt đi làm theo ca'], ['miss', 'Chưa ĐK'], ...(all.offReg > 0 ? [['offReg', 'Làm ngày nghỉ']] : []), ['main', 'ĐK Chính'], ['banh', 'ĐK Bánh'], ['reg', 'ĐK Tổng'],
+      const nums = [['duty', 'Lượt đi làm (theo ca)'], ['working', 'Lượt có OT'], ['miss', 'Có OT chưa ĐK ăn'], ...(all.offReg > 0 ? [['offReg', 'Không OT mà ĐK']] : []), ['main', 'ĐK Chính'], ['banh', 'ĐK Bánh'], ['reg', 'ĐK Tổng'],
         ...(!future ? [['late', 'ĐK bất thường'], ['ateM', 'Đã ăn Chính'], ['ateB', 'Đã ăn Bánh'], ['skipM', 'Không ăn Chính'], ['skipB', 'Không ăn Bánh'], ...(all.wait > 0 ? [['wait', 'Chưa nhận']] : []), ['walk', 'Không ĐK mà ăn']] : [])];
-      const line = (names, a) => [...names, ...(kind === 'org' ? [a.codes.size] : []), ...nums.map(([k]) => a[k]), ...(!future ? [a.ate + a.skip ? ateRate(a) : ''] : [])];
+      const line = (names, a, noDuty) => [...names, ...(kind === 'org' ? [a.codes.size] : []), ...nums.map(([k]) => (k === 'duty' && (noDuty || f.slot) ? '' : a[k])), ...(!future ? [a.ate + a.skip ? ateRate(a) : ''] : [])];
       const rows = [];
       const each = (list, lv, names) => order(levels[lv], list).forEach((n) => {
         const nm = [...names, label(levels[lv], n.k)];
-        rows.push(line([...nm, ...levels.slice(lv + 1).map(() => '')], n.a));
+        rows.push(line([...nm, ...levels.slice(lv + 1).map(() => '')], n.a, levels[lv] === 'slot'));
         if (lv < levels.length - 1) each([...n.kids.values()], lv + 1, nm);
       });
       each(tops, 0, []);
@@ -420,7 +421,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
           {allKeys.length > 0 && <button className="tt-all" onClick={() => setOpen(allOpen ? new Set([...open].filter((k) => !allKeys.includes(k))) : new Set([...open, ...allKeys]))}>{allOpen ? 'Thu hết' : 'Mở hết'}</button>}</span>} s={all} heads={kind === 'org'} />
         <tbody>
           {out}
-          {!out.length && <tr><td colSpan="14" className="l"><div className="empty">Không có nhân viên nào khớp bộ lọc.</div></td></tr>}
+          {!out.length && <tr><td colSpan="16" className="l"><div className="empty">Không có nhân viên nào khớp bộ lọc.</div></td></tr>}
         </tbody>
         {out.length > 1 && <tfoot><tr><td className="l">Tổng<small>{kind === 'org' ? `${tops.length} xưởng` : multi ? `cả ${tops.length} ngày` : `${tops.length} ca`}</small></td>
           {kind === 'org' && <td className="gs">{num(all.codes.size)}</td>}<Cells a={all} s={all} go={cell({})} hk={keyOf({})} /></tr></tfoot>}
@@ -463,7 +464,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
           Đang lọc: <b>{filters.map((k) => label(k, f[k])).join(' · ')}</b><Icon d={I.x} size={14} w={3} /></button>}
         <button className="btn sm ckc-btn" onClick={() => setChartOn(true)} title={`Biểu đồ theo ${charts.map(([k]) => DIMS[k][0].toLowerCase()).join(' và theo ')} · bấm cột để lọc`}><Icon d={I.chart} size={16} />Biểu đồ</button>
         <p className="ov-note r"><b>{when}</b>{day && <> · {day.dish}</>} · cập nhật {rep.generatedAt.split(' · ')[0]}
-          {!future && <em title="Bản demo: các ngày đã qua và số không đăng ký mà ăn là dữ liệu mẫu">dữ liệu mẫu</em>}{future && ' · còn thay đổi'}</p>
+          {future && ' · còn thay đổi'}</p>
       </div>
 
       {/* 2. cần chú ý + số chính */}
@@ -474,10 +475,10 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
           title={`${past ? 'Số suất nhân viên đã đăng ký' : 'Số suất bếp cần nấu = số suất đã đăng ký'}${!future ? ` · Đăng ký bất thường = đăng ký sau giờ chốt sổ (${CUTOFF} ngày hôm trước), vẫn được ăn nhưng chỉ Bánh ngọt, đã nằm trong số Bánh` : ''}`}
           foot={future ? 'Số đăng ký còn thay đổi' : <span className="ck-note">ĐK bất thường đã tính trong số Bánh</span>} />
         {future ? <>
-          <Kpi ic={oneDay ? I.team : I.chart} t={oneDay ? 'Người đi làm' : 'Suất trung bình / ngày'} n={oneDay ? tot.working : Math.round(tot.reg / rep.days.length)} unit={oneDay ? 'người' : 'suất'}
+          <Kpi ic={oneDay ? I.team : I.chart} t={oneDay ? 'Người có OT' : 'Suất trung bình / ngày'} n={oneDay ? tot.working : Math.round(tot.reg / rep.days.length)} unit={oneDay ? 'người' : 'suất'}
             c={oneDay ? `trong ${tot.codes.size} nhân viên` : `cộng ${rep.days.length} ngày`} />
-          <Kpi as="button" cls={tot.miss ? 'warn' : ''} ic={I.alert} onClick={() => openList('miss')} title="Bấm để xem tên" t="Đi làm · chưa đăng ký" n={tot.miss} unit={oneDay ? 'người' : 'lượt'}
-            c={`trong ${tot.working} ${oneDay ? 'người' : 'lượt'} đi làm`} foot={tot.miss > 0 && <span className="ck-go">Xem tên ›</span>} />
+          <Kpi as="button" cls={tot.miss ? 'warn' : ''} ic={I.alert} onClick={() => openList('miss')} title="Bấm để xem tên" t="Có OT · chưa đăng ký ăn" n={tot.miss} unit={oneDay ? 'người' : 'lượt'}
+            c={`trong ${tot.working} ${oneDay ? 'người' : 'lượt'} có OT`} foot={tot.miss > 0 && <span className="ck-go">Xem tên ›</span>} />
         </> : <>
           <Kpi cls="s-ate" ic={I.check} t="Đã ăn" n={<MainBanh main={ateBy.main} banh={ateBy.banh} />} title="Suất đã đăng ký và đã đến nhận, chia theo món"
             c={tot.ate ? '' : tot.wait ? 'Chưa có ai nhận suất' : 'Không có suất nào'}
@@ -494,7 +495,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
               {old && <Delta n={tot.walk - old.walk} up="bad" than={than} />}{tot.walk > 0 && <span className="ck-go">Xem tên ›</span>}</>} />
         </>}
         {tmr && <Kpi as="button" cls="tmr" ic={I.pot} onClick={() => { pickPeriod('tmr'); goList.current = tmr.miss > 0 ? 'miss' : 'all'; }} title="Bấm để xem cả trang của ngày mai và danh sách người chưa đăng ký" t="Ngày mai cần nấu" n={<MainBanh main={tmr.main} banh={tmr.banh} />}
-          foot={<>{tmr.miss > 0 && <span>{tmr.miss} người đi làm chưa ĐK</span>}<span className="ck-go">{tmr.miss > 0 ? 'Xem tên ›' : 'Xem ›'}</span></>} />}
+          foot={<>{tmr.miss > 0 && <span>{tmr.miss} người có OT chưa ĐK ăn</span>}<span className="ck-go">{tmr.miss > 0 ? 'Xem tên ›' : 'Xem ›'}</span></>} />}
       </div>
 
       {/* biểu đồ: tạm để trong nút "Xem biểu đồ" (thanh lọc) cho màn chính gọn, bấm cột vẫn lọc như cũ */}
@@ -525,8 +526,9 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
           <small className="ov-when">{oneDay ? when : <>Cộng {rep.days.length} ngày · {when}</>}</small>
           {tree.csv && <button className="btn sm pl-xls r" onClick={tree.csv} title="Tải bảng tổng hợp (mọi cấp, kể cả dòng đang thu) ra file Excel"><Icon d={I.dl} size={15} w={2.6} />Xuất Excel</button>}
           <details className="ov-help r"><summary>Cách tính</summary>
-            <div><p>Làm theo ca − chưa ĐK{sum.offReg > 0 && ' + làm ngày nghỉ'} = <b>số suất đăng ký{!past && ' = bếp cần nấu'}</b>{!future && <> = đã ăn + không ăn{sum.wait > 0 && ' + hôm nay chưa nhận'}</>}.</p>
-              {sum.offReg > 0 && <p><b>Làm ngày nghỉ</b>: hôm đó là ngày nghỉ theo ca của nhân viên nhưng họ có lịch đi làm nên đăng ký suất ăn.</p>}
+            <div><p><b>Đi làm</b>: số người đi làm theo lịch ca. <b>Có OT</b>: người có đăng ký tăng ca, chỉ nhóm này mới có suất ăn.</p>
+              <p>Có OT − chưa ĐK ăn{sum.offReg > 0 && ' + không OT mà ĐK'} = <b>số suất đăng ký{!past && ' = bếp cần nấu'}</b>{!future && <> = đã ăn + không ăn{sum.wait > 0 && ' + hôm nay chưa nhận'}</>}.</p>
+              {sum.offReg > 0 && <p><b>Không OT mà ĐK</b>: hôm đó nhân viên chưa có lịch OT nhưng vẫn đăng ký suất ăn.</p>}
               {!future && <p><b>ĐK bất thường</b>: đăng ký sau giờ chốt sổ ({CUTOFF} ngày hôm trước), chỉ được Bánh ngọt. Đã nằm trong cột Bánh và Tổng, không cộng thêm.</p>}
               {!future && <p><b>Không ĐK mà ăn</b> là suất phát thêm (chỉ Bánh ngọt), không nằm trong tổng đăng ký.</p>}
               {sum.wait > 0 && <p><b>Hôm nay chưa nhận</b> chưa tính là không ăn: quá giờ ăn {rep.noShowAfter} phút vẫn chưa nhận thì mới chuyển sang "không ăn".</p>}
@@ -534,8 +536,8 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
         </div>
         {tree.view}
         <div className={'ov-pies' + (future ? ' solo' : '')} style={{ '--h': `${Math.max(future ? 0 : 168, 66 + (pieParts.length + 1) * 21)}px` }}>
-          <Donut title={`${future ? 'Đi làm mà chưa đăng ký' : 'Suất đăng ký mà không ăn'}, chia theo ${DIMS[pieDim][0].toLowerCase()}`} unit={future ? 'chưa đăng ký' : 'suất bỏ'} parts={pieParts}
-            avg={pieAvg} sel={f[pieDim]} onPick={(k, name) => setWhenAt({ k, name })} onAll={() => setWhenAt({ k: '', name: filters.length ? where : 'Toàn công ty' })} none={future ? 'Mọi người đi làm đều đã đăng ký' : 'Chưa có suất nào bị bỏ'} />
+          <Donut title={`${future ? 'Có OT mà chưa đăng ký ăn' : 'Suất đăng ký mà không ăn'}, chia theo ${DIMS[pieDim][0].toLowerCase()}`} unit={future ? 'chưa đăng ký' : 'suất bỏ'} parts={pieParts}
+            avg={pieAvg} sel={f[pieDim]} onPick={(k, name) => setWhenAt({ k, name })} onAll={() => setWhenAt({ k: '', name: filters.length ? where : 'Toàn công ty' })} none={future ? 'Mọi người có OT đều đã đăng ký ăn' : 'Chưa có suất nào bị bỏ'} />
           {!future && <DishSkip rows={dishes} avg={allAvg} onOpen={setDishTab} />}
         </div>
       </div>

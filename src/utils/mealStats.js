@@ -3,7 +3,7 @@
  * Dữ liệu vào: people[] của api.getReport — mỗi người có meals[] = { date, works, choice, slot, st, at }.
  */
 /** Tên trạng thái suất ăn (dùng chung cho biểu đồ, ô số, danh sách) */
-export const ST_NAME = { ate: 'Đã ăn', skip: 'Đăng ký mà không ăn', wait: 'Hôm nay chưa nhận', walk: 'Không đăng ký mà ăn', main: 'Món chính', banh: 'Bánh ngọt', miss: 'Đi làm mà chưa đăng ký',
+export const ST_NAME = { ate: 'Đã ăn', skip: 'Đăng ký mà không ăn', wait: 'Hôm nay chưa nhận', walk: 'Không đăng ký mà ăn', main: 'Món chính', banh: 'Bánh ngọt', miss: 'Có OT mà chưa đăng ký ăn',
   late: 'Đăng ký bất thường', ateOn: 'Đã ăn', lateAte: 'Đăng ký bất thường' };
 /** So tên theo tiếng Việt, "Tổ 2" trước "Tổ 10" */
 export const byName = new Intl.Collator('vi', { numeric: true }).compare;
@@ -14,14 +14,16 @@ export const pctText = (v) => `${v.toFixed(1).replace('.', ',')}%`;
 /** Ô số trong bảng báo cáo: 0 → "–" cho dễ nhìn chỗ nào có số */
 export const nz = (n) => n || '–';
 
-const NUM = ['working', 'miss', 'offReg', 'main', 'banh', 'reg', 'ate', 'skip', 'wait', 'walk', 'late', 'lateAte', 'ateOn', 'ateM', 'ateB', 'skipM', 'skipB'];
+const NUM = ['duty', 'working', 'miss', 'offReg', 'main', 'banh', 'reg', 'ate', 'skip', 'wait', 'walk', 'late', 'lateAte', 'ateOn', 'ateM', 'ateB', 'skipM', 'skipB'];
 export const blank = () => ({ codes: new Set(), ...Object.fromEntries(NUM.map((k) => [k, 0])) });
-/** reg = số suất đăng ký = ate + skip + wait (ngày tới: chỉ có main / banh) · miss = đi làm mà không đăng ký (gồm cả walk)
-    working = lượt làm THEO CA · offReg = đi làm ngày nghỉ (ngày nghỉ theo ca nhưng có lịch đi làm nên đăng ký) → luôn đúng: working - miss + offReg = reg
+/** reg = số suất đăng ký = ate + skip + wait (ngày tới: chỉ có main / banh) · miss = CÓ OT mà không đăng ký ăn (gồm cả walk)
+    duty = lượt ĐI LÀM theo ca (V_Emp_Shift, có OT hay không đều tính) · working = lượt CÓ OT (V_Emp_OT, OT > 0): chỉ người có OT mới có suất ăn
+    offReg = không có OT mà vẫn đăng ký ăn → luôn đúng: working - miss + offReg = reg
     late = đăng ký bất thường (sau giờ chốt sổ, nằm trong reg / banh) · cột chồng tách "đã ăn" = ateOn (đăng ký đúng hạn) + lateAte (đăng ký bất thường)
     ateM / ateB, skipM / skipB = đã ăn / không ăn tách theo loại suất Món chính / Bánh (flow bước 15: báo cáo theo loại suất) */
 export const addMeal = (a, p, m) => {
   a.codes.add(p.code);
+  if (m.onShift) a.duty++;
   if (m.works) a.working++;
   if (m.choice) { a[m.choice]++; a.reg++; if (!m.works) a.offReg++; if (m.late) a.late++; } else if (m.works) a.miss++;
   if (m.st in a) a[m.st] += m.st === 'reg' ? 0 : 1;
@@ -63,12 +65,12 @@ export const ODD = {
   chance: 0.5,       // số dòng báo nhầm chấp nhận được mỗi lượt xét, nếu mọi người đều như nhau → ngưỡng tự chặt hơn khi đông người
   top: 8,            // bảng hiện trước bấy nhiêu dòng
 };
-/** Đi làm ngày nghỉ (offReg) là chuyện bình thường nên KHÔNG nằm trong các loại bất thường.
+/** Không có OT mà đăng ký (offReg) là chuyện bình thường nên KHÔNG nằm trong các loại bất thường.
     Loại → [tên, mẫu số, đơn vị của mẫu số, suất này có thuộc loại không] */
 export const ODD_KINDS = {
   skip: ['Đăng ký mà không ăn', (a) => a.ate + a.skip, 'suất', (m) => m.st === 'skip'],
-  walk: ['Không đăng ký mà ăn', (a) => a.working, 'lượt làm', (m) => m.st === 'walk'],
-  miss: ['Đi làm mà không đăng ký', (a) => a.working, 'lượt làm', (m) => m.works && !m.choice],
+  walk: ['Không đăng ký mà ăn', (a) => a.working, 'lượt OT', (m) => m.st === 'walk'],
+  miss: ['Có OT mà không đăng ký ăn', (a) => a.working, 'lượt OT', (m) => m.works && !m.choice],
 };
 const KINDS = Object.keys(ODD_KINDS);
 
@@ -107,7 +109,7 @@ export function versus(n, usual, unit) {
  * Viết 1 kết quả facts / findOdd thành lời: [CÓ BAO NHIÊU, TỈ LỆ Ở ĐÂY VÀ TRUNG BÌNH CÔNG TY, HƠN KÉM BAO NHIÊU].
  * day(k) = ngày dạng ngắn · ref = tên mốc so sánh (x.avg): mặc định trung bình công ty, màn nhóm dùng "mục tiêu tối đa"
  */
-export const SAY = { skip: 'suất đăng ký rồi không ăn', walk: 'suất ăn mà không đăng ký', miss: 'lượt đi làm không đăng ký ăn' };
+export const SAY = { skip: 'suất đăng ký rồi không ăn', walk: 'suất ăn mà không đăng ký', miss: 'lượt có OT không đăng ký ăn' };
 export const unitOf = (kind) => SAY[kind].split(' ')[0];   // 'suất' | 'lượt'
 /** ref = null: không ghi mốc so sánh ở dòng 2 (màn nhóm) */
 export function sayOdd(x, day, ref = 'trung bình công ty') {

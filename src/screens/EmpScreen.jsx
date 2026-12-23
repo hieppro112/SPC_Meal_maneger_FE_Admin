@@ -89,8 +89,8 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
     }
     const run = () => save([x.date], opt, `${x.choice ? 'Đã đổi' : 'Đã đăng ký'} ${label(x)}: ${x.menu[opt].name} · ăn ${x.mealTime}`);
     if (x.isOff && !x.choice) {
-      ask({ tone: 'warn', icon: I.moon, title: 'Ngày này bạn được nghỉ',
-        body: `${label(x)} là ngày nghỉ theo ${sh.name}. Bạn vẫn muốn đăng ký suất ăn tăng ca (${x.menu[opt].name})?`,
+      ask({ tone: 'warn', icon: I.moon, title: 'Ngày này bạn chưa có lịch tăng ca',
+        body: `Bạn chưa có lịch OT ngày ${label(x)}. Bạn vẫn muốn đăng ký suất ăn tăng ca (${x.menu[opt].name})?`,
         ok: 'Vẫn đăng ký', onOk: run });
     } else run();
   };
@@ -99,8 +99,8 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
     onOk: () => save([x.date], null, `Đã hủy ${label(x)}`) });
   const bulk = (opt) => {
     const ts = openWork.filter((x) => x.choice !== opt);   // bỏ qua ngày đã chốt sổ
-    if (!ts.length) return toast('Các ngày làm đã chọn món này rồi');
-    save(ts.map((x) => x.date), opt, `Đã chọn ${opt === 'main' ? 'món chính' : 'Bánh ngọt'} cho ${ts.length} ngày làm`);
+    if (!ts.length) return toast('Các ngày có OT đã chọn món này rồi');
+    save(ts.map((x) => x.date), opt, `Đã chọn ${opt === 'main' ? 'món chính' : 'Bánh ngọt'} cho ${ts.length} ngày có OT`);
   };
   const clearAll = () => {
     const ts = future.filter((x) => x.choice && !lkX(x));
@@ -120,7 +120,7 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
           <div><small><Icon d={I.lock} size={11} />Hôm nay · {t.late ? `đăng ký bất thường ${t.late}` : 'đã chốt sổ'} · ăn {t.mealTime}</small>
             <b>{tItem ? (t.choice === 'banh' ? 'Bánh ngọt' : tItem.name) : 'Không đăng ký suất'}</b></div>
         </div>
-        <div className="eh-ring"><Ring pct={pct} /><div><b>{doneWork}/{work.length} ngày làm</b>
+        <div className="eh-ring"><Ring pct={pct} /><div><b>{doneWork}/{work.length} ngày có OT</b>
           <span className={full ? 'ok' : 'warn'}><Icon d={full ? I.check : I.alert} size={13} w={3} />
             {full ? 'Đã gửi đủ' : `Còn ${work.length - doneWork} ngày`}{last && <i>· lưu {last.split(' · ')[0]}</i>}</span></div></div>
       </div>
@@ -137,7 +137,7 @@ export default function EmpScreen({ user, slot, onExit, onSwitch, ask, toast }) 
       <div className="legend">
         <span><i style={{ background: 'var(--ok)' }} />Đã gửi</span>
         <span><i style={{ background: 'var(--warn)' }} />Chưa đăng ký</span>
-        <span><i style={{ background: '#b4bcc8' }} />Nghỉ ({sh.name}: {sh.desc})</span>
+        <span><i style={{ background: '#b4bcc8' }} />Không có lịch tăng ca (OT)</span>
         <span><i style={{ background: 'var(--brand)' }} />Đăng ký trước {CUTOFF} ngày hôm trước (sau đó chỉ Bánh ngọt)</span>
         {/* giờ ăn đổi theo số giờ OT từng ngày (ghi trên mỗi thẻ) → nói rõ quy tắc của ca mình */}
         <MealTimes shift={sh.code} name={sh.name} />

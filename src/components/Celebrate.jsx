@@ -55,7 +55,7 @@ export default function Celebrate({ sum, onHome, onStay, onMiss, text = {} }) {
           <span className="dm"><b>{sum.main}</b>{text.main || 'Món chính'}</span>
           <span className="db"><b>{sum.banh}</b>{text.banh || 'Bánh ngọt'}</span>
         </div>
-        {sum.miss > 0 && <p className="cel-warn"><Icon d={I.alert} size={15} w={2.6} />{text.warn || `Còn ${sum.miss} suất ngày làm chưa chọn món`}</p>}
+        {sum.miss > 0 && <p className="cel-warn"><Icon d={I.alert} size={15} w={2.6} />{text.warn || `Còn ${sum.miss} suất ngày có OT chưa chọn món`}</p>}
         {onHome ? <>
           <div className="cel-act">
             <button className="btn cel-home" onClick={onHome} autoFocus><Icon d={I.home} size={20} w={2.6} />Về trang chủ</button>
