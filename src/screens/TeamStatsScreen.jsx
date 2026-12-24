@@ -13,7 +13,7 @@ import PersonDetail from '../components/PersonDetail';
 import PeopleList from '../components/PeopleList';
 
 const CELL_TAB = ['miss', 'offReg', 'late', 'skip', 'wait', 'walk'];   // ô số có tab riêng ở bảng nhân viên
-const CELL_SORT = ['working', 'main', 'banh', 'ate'];                    // ô số không có tab riêng → tab Tất cả, xếp theo cột này
+const CELL_SORT = ['working', 'main', 'banh', 'reg', 'ate'];                 // ô số không có tab riêng → tab Tất cả, xếp theo cột này
 import { ST_NAME, byName, nz, blank, addMeal, sumOf, pct1, pctText } from '../utils/mealStats';
 import { NO_FILTER, TARGET, match, teamOf, sumPeople, ofKind, rateOfKind, over, vsLimit, remindOf, weeksOf, MIN_DAY, MAX_DAY, WIN, fixRange } from '../utils/teamStats';
 import { WD, ddmm, dayLabel, fromKey, today, keyOf, addDays } from '../utils/date';

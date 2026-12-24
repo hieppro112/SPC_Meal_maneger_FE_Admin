@@ -64,17 +64,33 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
   const sum = useMemo(() => sumOf(list.map((p) => p.a)), [list]);
   /* cột cần xem = cột của tab đang mở (vd. tab Chưa đăng ký → cột Chưa ĐK); tab Tất cả → cột đang sắp xếp · tô nổi cả cột */
   const focus = now !== 'all' ? now : sortBy?.k;
+  /* CÁC CỘT SỐ, gom nhóm giống bảng tổng hợp: Tăng ca → Suất đăng ký → Nhận suất → Không ĐK mà ăn. Tiêu đề, dòng, dòng Tổng, Excel đều lấy từ đây
+   * k = số trong p.a · xls = tên đầy đủ khi xuất Excel · th = màu tiêu đề · n = màu số khi > 0 · nhóm không có name = 1 cột đứng riêng */
+  const groups = [
+    { name: 'Tăng ca (OT)', cls: '', tip: 'Chỉ người có OT mới có suất ăn', cols: [{ k: 'working', name: 'Có OT' },
+      { k: 'miss', name: 'Chưa ĐK ăn', xls: 'Có OT chưa ĐK ăn', n: 'w', tip: 'Có OT mà chưa đăng ký suất ăn' },
+      ...(tot.offReg > 0 ? [{ k: 'offReg', name: 'Không OT mà ĐK', tip: 'Hôm đó chưa có lịch OT nhưng vẫn đăng ký suất ăn' }] : [])] },
+    { name: 'Suất đăng ký', cls: 'gl', cols: [{ k: 'main', name: 'Chính', xls: 'ĐK Chính' }, { k: 'banh', name: 'Bánh', xls: 'ĐK Bánh' }, { k: 'reg', name: 'Tổng', xls: 'ĐK Tổng', n: 'b', tip: 'Chính + Bánh' },
+      ...(!future ? [{ k: 'late', name: 'ĐK bất thường', th: 'dkbt-h', n: 'dkbt-n', tip: LATE_TIP + ' · đã nằm trong cột Bánh và Tổng' }] : [])] },
+    ...(!future ? [
+      { name: 'Nhận suất đã đăng ký', cls: '', cols: [{ k: 'ate', name: 'Đã ăn' }, { k: 'skip', name: 'Không ăn', xls: 'ĐK không ăn', th: 'c-skip', n: 'c-skip', tip: 'Đã đăng ký mà không đến ăn' },
+        ...(tot.wait > 0 ? [{ k: 'wait', name: 'Chưa nhận', xls: 'Hôm nay chưa nhận', tip: 'Hôm nay chưa đến nhận suất' }] : [])] },
+      { cls: '', cols: [{ k: 'walk', name: 'Không ĐK mà ăn', th: 'c-walk', n: 'c-walk' }] }] : []),
+  ];
+  const cols = groups.flatMap((g) => g.cols);
+  const hd = (c, cls) => ({ k: c.k, title: c.tip, className: [cls, c.th].filter(Boolean).join(' '), children: c.name });
+  const numCells = (a, lateTip) => groups.flatMap((g) => g.cols.map((c, i) => <td key={c.k} className={fc(c.k, [!i && 'gs', g.cls, a[c.k] ? c.n : 'z'].filter(Boolean).join(' '))} title={c.k === 'late' ? lateTip : undefined}>{nz(a[c.k])}</td>));
   const fc = (k, c = '') => (k === focus ? c + ' pl-on' : c);
   /* tiêu đề cột số bấm được để sắp xếp: lần 1 lớn → nhỏ, lần 2 nhỏ → lớn, lần 3 về mặc định */
-  const Sh = ({ k, children, className = '', title }) => {
+  const Sh = ({ k, children, className = '', title, rowSpan }) => {
     const on = sortBy?.k === k;
-    return <th className={fc(k, className + ' pl-sh' + (on ? ' on' : ''))} aria-sort={on ? (sortBy.dir < 0 ? 'descending' : 'ascending') : undefined}>
+    return <th rowSpan={rowSpan} className={fc(k, className + ' pl-sh' + (on ? ' on' : ''))} aria-sort={on ? (sortBy.dir < 0 ? 'descending' : 'ascending') : undefined}>
       <button className="tt-sort" onClick={() => setSortBy(!on ? { k, dir: -1 } : sortBy.dir < 0 ? { k, dir: 1 } : null)}
         title={`${title ? title + ' · ' : ''}Bấm để xếp ${!on ? 'lớn → nhỏ' : sortBy.dir < 0 ? 'nhỏ → lớn' : 'về thứ tự mặc định'}`}>
         <span>{children}</span><SortIcon dir={on ? sortBy.dir : 0} /></button></th>;
   };
   /* tiêu đề cột chữ có ô lọc: chọn 1 giá trị để chỉ xem dòng đó */
-  const Fh = ({ k, name }) => <th className={'l pl-fh' + (flt[k] ? ' on' : '')}>
+  const Fh = ({ k, name, cls = '' }) => <th className={'l pl-fh' + cls + (flt[k] ? ' on' : '')}>
     <select value={flt[k]} aria-label={`Lọc theo ${name.toLowerCase()}`} title={`Lọc theo ${name.toLowerCase()}`}
       onChange={(e) => { onManual?.(); setFlt((x) => ({ ...x, [k]: e.target.value, ...(k === 'plant' && { section: '', dept: '' }), ...(k === 'section' && { dept: '' }) })); }}>
       <option value="">{name}: tất cả</option>{opts[k].map((v) => <option key={v} value={v}>{v}</option>)}</select></th>;
@@ -82,9 +98,7 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
   /* xuất Excel: đúng danh sách đang xem (tab + lọc cột + tìm + sắp xếp), mọi trang, đúng các cột đang hiện */
   const exportCsv = () => {
     const tabName = tabs.find(([k]) => k === now)[1];
-    const nums = [['working', 'Có OT'], ['main', 'Chính'], ['banh', 'Bánh'],
-      ...(!future ? [['late', 'ĐK bất thường'], ['ate', 'Đã ăn'], ['skip', 'ĐK không ăn'], ...(tot.wait > 0 ? [['wait', 'Hôm nay chưa nhận']] : []), ['walk', 'Không ĐK mà ăn']] : []),
-      ['miss', 'Có OT chưa ĐK ăn'], ...(tot.offReg > 0 ? [['offReg', 'Không OT mà ĐK']] : [])];
+    const nums = cols.map((c) => [c.k, c.xls || c.name]);
     const scope = [where, flt.plant, flt.section, flt.dept, flt.shift].filter(Boolean).join(' · ');
     downloadCsv(`Nhân viên ${tabName} ${when}`, [
       [`Nhân viên · ${tabName} · ${scope} · ${when}`], [],
@@ -117,26 +131,30 @@ export default function PeopleList({ persons, tot, future, oneDay, slotOf, day, 
         {filtered && <button className="btn sm" onClick={() => { setFlt(NO_FLT); onManual?.(); }}><Icon d={I.x} size={14} w={3} />Bỏ lọc bảng</button>}
         {calKeys.length > 0 && <p className="tm-calkey">Ô lịch:{calKeys.map((k) => <span key={k}><i className={'tm-c-' + k} />{CAL[k]}</span>)}</p>}
       </div>
-      <div className="rtw ov-list" key={at}><table className="rtbl grid">
-        <thead><tr><th className="l">Nhân viên</th><Fh k="plant" name="Xưởng" /><Fh k="section" name="Bộ phận" /><Fh k="dept" name="Tổ" /><Fh k="shift" name="Ca" />
-          {oneDay ? <><th className="l">Giờ ăn</th><th className="l">Món</th><th className="l">Trạng thái</th></>
-            : <><Sh k="working">Có OT</Sh><Sh k="main">Chính</Sh><Sh k="banh">Bánh</Sh>{!future && <><Sh k="late" className="dkbt-h" title={LATE_TIP}>ĐK bất thường</Sh><Sh k="ate">Đã ăn</Sh><Sh k="skip">ĐK không ăn</Sh>{tot.wait > 0 && <Sh k="wait">Hôm nay chưa nhận</Sh>}<Sh k="walk">Không ĐK mà ăn</Sh></>}<Sh k="miss">Có OT chưa ĐK ăn</Sh>{tot.offReg > 0 && <Sh k="offReg">Không OT mà ĐK</Sh>}{showDays && <th className="l">Những ngày đó</th>}{strip && <th className="l">Từng ngày</th>}</>}</tr></thead>
+      <div className="rtw ov-list" key={at}><table className="rtbl grid tt-tbl pl-tbl">
+        {/* 2 hàng tiêu đề, cùng nhóm + cùng màu với bảng tổng hợp phía trên */}
+        <thead>
+          <tr><th rowSpan="2" className="l">Nhân viên</th><th colSpan="4" className="grp gs">Nơi làm việc · chọn để lọc</th>
+            {oneDay ? <th colSpan="3" className="grp gs gl">Suất ăn</th>
+              : groups.map((g) => (g.name ? <th key={g.name} colSpan={g.cols.length} className={'grp gs ' + g.cls} title={g.tip}>{g.name}</th> : <Sh key={g.cols[0].k} {...hd(g.cols[0], 'gs')} rowSpan="2" />))}
+            {!oneDay && showDays && <th rowSpan="2" className="l gs">Những ngày đó</th>}{!oneDay && strip && <th rowSpan="2" className="l gs">Từng ngày</th>}</tr>
+          <tr><Fh k="plant" name="Xưởng" cls=" gs" /><Fh k="section" name="Bộ phận" /><Fh k="dept" name="Tổ" /><Fh k="shift" name="Ca" />
+            {oneDay ? <><th className="l gs gl">Giờ ăn</th><th className="l gl">Món</th><th className="l gl">Trạng thái</th></>
+              : groups.filter((g) => g.name).flatMap((g) => g.cols.map((c, i) => <Sh key={c.k} {...hd(c, (i ? '' : 'gs ') + g.cls)} />))}</tr>
+        </thead>
         <tbody>
           {list.slice(from, from + PAGE).map((p) => { const m = p.a.meal; return <tr key={p.code} className={onPick ? 'pick' : undefined} onClick={onPick ? () => onPick(p) : undefined} title={onPick ? 'Bấm để xem chi tiết' : undefined}>
-            <td className="l">{onPick ? <button className="ov-pick"><b>{p.name}</b></button> : <b>{p.name}</b>}<small>{p.code}</small></td><td className="l">{p.plant}</td><td className="l">{p.section}</td><td className="l">{p.dept}</td><td className="l">{p.shiftName}</td>
-            {oneDay ? <><td className="l" title={slotOf[m.slot] ? undefined : 'Số giờ OT của người này chưa có trong bảng giờ ăn'}>{slotOf[m.slot]?.time || '–'}</td><td className="l">{CH_NAME[m.choice] || '–'}</td><td className="l">{statusOf(m)}</td></>
-              : <><td className={fc('working')}>{nz(p.a.working)}</td><td className={fc('main')}>{nz(p.a.main)}</td><td className={fc('banh')}>{nz(p.a.banh)}</td>
-                {!future && <><td className={fc('late', p.a.late ? 'dkbt-n' : 'z')} title={p.a.late ? `${p.a.late} suất đăng ký sau giờ chốt sổ: ${p.a.list.filter((x) => x.choice && x.late).map((x) => `${day(x.date)} lúc ${x.late}`).join(', ')}` : undefined}>{nz(p.a.late)}</td><td className={fc('ate')}>{nz(p.a.ate)}</td><td className={fc('skip', p.a.skip ? 'c-skip' : 'z')}>{nz(p.a.skip)}</td>{tot.wait > 0 && <td className={fc('wait', p.a.wait ? '' : 'z')}>{nz(p.a.wait)}</td>}<td className={fc('walk', p.a.walk ? 'c-walk' : 'z')}>{nz(p.a.walk)}</td></>}<td className={fc('miss', p.a.miss ? '' : 'z')}>{nz(p.a.miss)}</td>{tot.offReg > 0 && <td className={fc('offReg', p.a.offReg ? '' : 'z')}>{nz(p.a.offReg)}</td>}
-                {showDays && <td className="l days">{p.a.list.filter((x) => (now === 'offReg' ? !x.works && x.choice : now === 'late' ? x.choice && x.late : x.st === now)).map((x) => day(x.date)).join(', ')}</td>}
-                {strip && <td className="l"><span className={'tm-cal' + (p.a.list.length > 14 ? ' sm' : '')}>{p.a.list.map((x) => <i key={x.date} className={'tm-c-' + calOf(x)} title={`${day(x.date)}: ${CAL[calOf(x)]}${x.at ? ' · ' + x.at : ''}`} />)}</span></td>}</>}
+            <td className="l">{onPick ? <button className="ov-pick"><b>{p.name}</b></button> : <b>{p.name}</b>}<small>{p.code}</small></td><td className="l gs">{p.plant}</td><td className="l">{p.section}</td><td className="l">{p.dept}</td><td className="l">{p.shiftName}</td>
+            {oneDay ? <><td className="l gs" title={slotOf[m.slot] ? undefined : 'Số giờ OT của người này chưa có trong bảng giờ ăn'}>{slotOf[m.slot]?.time || '–'}</td><td className="l">{CH_NAME[m.choice] || '–'}</td><td className="l">{statusOf(m)}</td></>
+              : <>{numCells(p.a, p.a.late ? `${p.a.late} suất đăng ký sau giờ chốt sổ: ${p.a.list.filter((x) => x.choice && x.late).map((x) => `${day(x.date)} lúc ${x.late}`).join(', ')}` : undefined)}
+                {showDays && <td className="l days gs">{p.a.list.filter((x) => (now === 'offReg' ? !x.works && x.choice : now === 'late' ? x.choice && x.late : x.st === now)).map((x) => day(x.date)).join(', ')}</td>}
+                {strip && <td className="l gs"><span className={'tm-cal' + (p.a.list.length > 14 ? ' sm' : '')}>{p.a.list.map((x) => <i key={x.date} className={'tm-c-' + calOf(x)} title={`${day(x.date)}: ${CAL[calOf(x)]}${x.at ? ' · ' + x.at : ''}`} />)}</span></td>}</>}
           </tr>; })}
-          {!list.length && <tr><td colSpan="14" className="l"><div className="empty">Không có nhân viên nào{filtered ? ' khớp bộ lọc của bảng' : ''}.</div></td></tr>}
+          {!list.length && <tr><td colSpan="20" className="l"><div className="empty">Không có nhân viên nào{filtered ? ' khớp bộ lọc của bảng' : ''}.</div></td></tr>}
         </tbody>
         {list.length > 1 && <tfoot><tr><td className="l" colSpan="5">Tổng<small>{pages > 1 ? `cả ${list.length} người, mọi trang` : `${list.length} người`}</small></td>
           {oneDay ? <><td /><td className="l">{sum.main} chính · {sum.banh} bánh</td><td /></>
-            : <><td className={fc('working')}>{nz(sum.working)}</td><td className={fc('main')}>{nz(sum.main)}</td><td className={fc('banh')}>{nz(sum.banh)}</td>
-              {!future && <><td className={fc('late', sum.late ? 'dkbt-n' : 'z')}>{nz(sum.late)}</td><td className={fc('ate')}>{nz(sum.ate)}</td><td className={fc('skip', sum.skip ? 'c-skip' : 'z')}>{nz(sum.skip)}</td>{tot.wait > 0 && <td className={fc('wait', sum.wait ? '' : 'z')}>{nz(sum.wait)}</td>}<td className={fc('walk', sum.walk ? 'c-walk' : 'z')}>{nz(sum.walk)}</td></>}
-              <td className={fc('miss', sum.miss ? '' : 'z')}>{nz(sum.miss)}</td>{tot.offReg > 0 && <td className={fc('offReg', sum.offReg ? '' : 'z')}>{nz(sum.offReg)}</td>}{(showDays || strip) && <td />}</>}
+            : <>{numCells(sum)}{(showDays || strip) && <td />}</>}
         </tr></tfoot>}
       </table></div>
     </div>
