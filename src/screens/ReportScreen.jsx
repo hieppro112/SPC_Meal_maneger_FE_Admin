@@ -54,7 +54,7 @@ const prevOf = (period, from, to) => PREV[period] || (period === 'custom' && to 
 const PREV = { p30: [-60, -31], p7: [-14, -8] };
 /** Cách gom / bộ lọc: khóa → [nhãn, lấy giá trị từ (người, suất)] */
 const CELL_TAB = ['miss', 'offReg', 'late', 'skip', 'wait', 'walk'];   // ô số của bảng tổng hợp có tab riêng ở bảng nhân viên
-const CELL_SORT = ['working', 'main', 'banh', 'ate'];                    // ô số không có tab riêng → tab Tất cả, xếp theo cột này
+const CELL_SORT = ['working', 'main', 'banh', 'reg', 'ate'];                 // ô số không có tab riêng → tab Tất cả, xếp theo cột này
 const DIMS = {
   plant: ['Xưởng', (p) => p.plant],
   section: ['Bộ phận', (p) => p.section || 'Chưa rõ'],
@@ -535,7 +535,7 @@ export default function ReportScreen({ user, slot, onBack, onScope, toast }) {
               <p>Bấm 1 dòng để mở / thu ({by === 'org' ? 'xưởng ▸ bộ phận ▸ tổ' : 'ngày ▸ ca ▸ giờ ăn'}). Bấm <b>tên</b> để lọc cả trang theo đúng dòng đó, bấm lại để bỏ.{by === 'org' && ' Tổ có nhiều suất bỏ / không ĐK mà ăn xếp trên.'}</p></div></details>
         </div>
         {tree.view}
-        <div className={'ov-pies' + (future ? ' solo' : '')} style={{ '--h': `${Math.max(future ? 0 : 168, 66 + (pieParts.length + 1) * 21)}px` }}>
+        <div className={'ov-pies' + (future ? ' solo' : '')} style={{ '--h': `${Math.max(future ? 0 : 168, 76 + (pieParts.length + 1) * 24)}px` }}>
           <Donut title={`${future ? 'Có OT mà chưa đăng ký ăn' : 'Suất đăng ký mà không ăn'}, chia theo ${DIMS[pieDim][0].toLowerCase()}`} unit={future ? 'chưa đăng ký' : 'suất bỏ'} parts={pieParts}
             avg={pieAvg} sel={f[pieDim]} onPick={(k, name) => setWhenAt({ k, name })} onAll={() => setWhenAt({ k: '', name: filters.length ? where : 'Toàn công ty' })} none={future ? 'Mọi người có OT đều đã đăng ký ăn' : 'Chưa có suất nào bị bỏ'} />
           {!future && <DishSkip rows={dishes} avg={allAvg} onOpen={setDishTab} />}

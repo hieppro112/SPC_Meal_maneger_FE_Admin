@@ -13,8 +13,12 @@ export function slices(rows) {
     .map((r, i) => ({ ...r, color: r.color || (r.k === null ? REST : RAMP[i] || REST) }));
 }
 
+/** Thanh ngang tỉ lệ n / of (số % đã ghi ở cột bên cạnh) */
+const Rate = ({ n, of, color }) => <td className="pie-bar" aria-hidden="true"><i><b style={{ width: `${Math.min(100, pct1(n, of) || 0)}%`, background: color }} /></i></td>;
+
 /**
  * Biểu đồ tròn "trong tổng này ai chiếm phần lớn" + danh sách bên cạnh. Chỉ dùng khi có vài phần.
+ * Mỗi dòng có thanh ngang = tỉ lệ (0 → 100%), trải hết chỗ trống bên phải để so các dòng bằng mắt.
  * Phần trăm ghi trên miếng, số lượng ghi ở danh sách, số ở giữa LUÔN là tổng.
  *  title · unit = chữ dưới số ở giữa · parts = [{ k, name, n, of, color }] (slices() cho sẵn)
  *  avg = { n, of, heads: [tên cột số lượng, tên cột tổng, tên cột tỉ lệ] } = số của CẢ CÔNG TY → thêm cột tỉ lệ và dòng "Cả công ty" ở cuối
@@ -43,11 +47,11 @@ export default function Donut({ title, unit, parts, avg, sel, onPick, onAll, non
         <text x="60" y="62" textAnchor="middle" className="pie-n">{sum}</text>
         <text x="60" y="76" textAnchor="middle" className="pie-u">{unit}</text>
       </svg>
-      <table className="cmp"><thead><tr><th />{avg.heads.map((h) => <th key={h}>{h}</th>)}<th /></tr></thead>
+      <table className="cmp"><thead><tr><th />{avg.heads.map((h) => <th key={h}>{h}</th>)}<th /><th /></tr></thead>
         <tbody>{parts.map((p) => <tr key={p.name} className={cls(p)} {...act(p)}>
           <td title={p.name}><i className="k" style={{ background: p.color }} />{live(p) ? <button className="pie-go">{p.name}</button> : p.name}</td><td><b>{p.n}</b></td>
-          <td>{nz(p.of)}</td><td><b>{pctText(pct1(p.n, p.of))}</b></td><td className="pie-chev" aria-hidden="true">{live(p) && '›'}</td></tr>)}</tbody>
-        <tfoot><tr><td>{ref}</td><td>{!avg.rateOnly && avg.n}</td><td>{!avg.rateOnly && avg.of}</td><td>{pctText(pct1(avg.n, avg.of))}</td><td /></tr></tfoot></table>
+          <td>{nz(p.of)}</td><td><b>{pctText(pct1(p.n, p.of))}</b></td><Rate n={p.n} of={p.of} color={p.color} /><td className="pie-chev" aria-hidden="true">{live(p) && '›'}</td></tr>)}</tbody>
+        <tfoot><tr><td>{ref}</td><td>{!avg.rateOnly && avg.n}</td><td>{!avg.rateOnly && avg.of}</td><td>{pctText(pct1(avg.n, avg.of))}</td><Rate n={avg.n} of={avg.of} color="var(--brand)" /><td /></tr></tfoot></table>
     </>}
   </figure>;
 }
