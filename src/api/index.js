@@ -203,6 +203,14 @@ export const saveMembers = (manager, codes) => put(`/api/Managers/${enc(manager)
 /** Lưu nhiều lựa chọn một lần — changes: [{ code, date, choice }] → { savedAt, count }. 1 ô lỗi thì không lưu gì (LOCKED) */
 export const saveRegistrations = (manager, changes) => put(`/api/Managers/${enc(manager)}/Registrations`, changes);
 
+/**
+ * Bấm Xong ở màn nhóm: lưu tất cả trong 1 lần, 1 ô lỗi thì không lưu gì → { savedAt, count }
+ *  - changes:  [{ code, date, choice, auto, onlyIfEmpty }] · auto = suất máy tô theo thói quen
+ *  - defaults: [{ code, choice: 'main' | 'banh' }] thói quen mới của từng người
+ *  - filled:   [{ code, until }] đã tô sẵn tới ngày nào (lần sau không tô lại)
+ */
+export const confirmTeam = (manager, body) => put(`/api/Managers/${enc(manager)}/Confirm`, body);
+
 /* ---------------- Bếp ---------------- */
 
 /** Danh sách suất hôm nay + trạng thái đã lấy → { date, menu, slots, items } */

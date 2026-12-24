@@ -21,6 +21,7 @@ export const I = {
   clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2',
   down: 'M6 9l6 6 6-6',
   up: 'M6 15l6-6 6 6',
+  auto: 'M13 2L4 14h7l-1 8 9-12h-7z',
   undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   chart: 'M3 20h18M6 16v-5M11 16V6M16 16v-8M21 16v-3',
   print: 'M7 9V3h10v6M7 17H4v-8h16v8h-3M7 14h10v7H7z',

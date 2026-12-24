@@ -699,6 +699,10 @@ main:has(.tlay.solo){padding-block:6px 8px}
 .dh2.rich .dname{-webkit-line-clamp:unset;display:block;overflow:visible}
 .dh2.rich b{overflow:visible;text-overflow:clip}
 
+.dline.sug{--dl:#1d3a8f;--dl-bg:#eaf0fd;--dl-line:#7f9be0;font-size:15px}
+.tlay.solo .seg.mini .c-auto{justify-content:center;gap:4px;background:#fff;color:var(--brand);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--brand) 40%,#fff)}
+.tlay.solo .seg.mini .c-auto:hover{background:color-mix(in srgb,var(--brand) 10%,#fff)}
+@container tbl (max-width:780px){.c-auto svg{display:none}}
 /* nút X bỏ chọn cả nhóm: cùng kiểu, cùng cột với nút X từng dòng */
 .thead .clr-all{width:24px;height:24px;border-radius:50%;align-self:center;justify-self:center}
 .thead .clr-all:hover{color:var(--bad);border-color:var(--bad)}
