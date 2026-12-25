@@ -32,7 +32,7 @@ export default function TeamHelp({ onClose }) {
       <ul className="th-how">
         <li><b>Đổi món 1 ô:</b> bấm vào ô, lần lượt trống → Chính → Bánh → trống. Đổi hoặc hủy suất đã đăng ký sẽ hỏi lại.</li>
         <li><b>Chọn nhiều ô:</b> bấm Chính, Bánh hoặc Xóa ở mục "Chọn nhiều", rồi kéo qua các ô.</li>
-        <li><b>Máy tô sẵn:</b> ngày có OT mới được tô sẵn theo thói quen từng người (lần đầu là món chính). Kiểm tra lại rồi bấm Xong, chưa bấm Xong là CHƯA đăng ký.</li>
+        <li><b>Máy tô sẵn:</b> mỗi lần mở màn, ngày có OT chưa đăng ký được tô sẵn theo thói quen từng người (lần đầu là món chính), ngày đã đăng ký thì giữ nguyên. Kiểm tra lại rồi bấm Xong, chưa bấm Xong là CHƯA đăng ký.</li>
         <li><b>Thói quen:</b> chọn kín cả dòng Bánh hoặc Chính rồi bấm Xong, lần sau máy tô sẵn món đó.</li>
         <li><b>Nút Tự động:</b> tô lại mọi ngày có OT theo thói quen của từng người.</li>
         <li><b>Cả hàng, cả nhóm:</b> dùng nút Chính / Bánh ở cuối hàng của từng người, hoặc ở mục "Chọn tất cả".</li>
