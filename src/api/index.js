@@ -207,7 +207,7 @@ export const saveRegistrations = (manager, changes) => put(`/api/Managers/${enc(
  * Bấm Xong ở màn nhóm: lưu tất cả trong 1 lần, 1 ô lỗi thì không lưu gì → { savedAt, count }
  *  - changes:  [{ code, date, choice, auto, onlyIfEmpty }] · auto = suất máy tô theo thói quen
  *  - defaults: [{ code, choice: 'main' | 'banh' }] thói quen mới của từng người
- *  - filled:   [{ code, until }] đã tô sẵn tới ngày nào (lần sau không tô lại)
+ *  - filled:   [{ code, until }] quản lý đã xác nhận tới ngày nào (màn của nhân viên không tự đăng ký thêm các ngày này)
  */
 export const confirmTeam = (manager, body) => put(`/api/Managers/${enc(manager)}/Confirm`, body);
 

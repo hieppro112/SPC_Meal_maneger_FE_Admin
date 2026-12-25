@@ -66,12 +66,13 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
   const pendRef = useRef(pend);
   pendRef.current = pend;
   const edits = pend.size;
-  /* người được máy tô sẵn khi mở màn mà chưa bấm Xong: mã → ngày xa nhất đã tô (gửi kèm để lần sau không tô lại ngày quản lý đã bỏ) */
+  /* người được máy tô sẵn khi mở màn mà chưa bấm Xong: mã → ngày xa nhất đã tô (gửi kèm để màn của nhân viên không tự đăng ký ngày quản lý đã bỏ) */
   const [seen, setSeen] = useState(() => new Map());
-  const load = useCallback((t) => {
+  /* paint = tô sẵn ngày chưa có suất (lúc mở màn). Vừa bấm Xong thì không tô: ô còn trống là quản lý cố ý bỏ */
+  const load = useCallback((t, paint = true) => {
     const np = new Map(), sn = new Map(), closedNow = api.isClosed();
     setTeam(sortTeam(t.map((m) => ({ ...m, days: m.days.map((x, i) => {
-      if (!x.suggest || x.choice || api.isLockedDay(i, closedNow)) return x;
+      if (!paint || !x.suggest || x.choice || api.isLockedDay(i, closedNow)) return x;
       np.set(m.code + '|' + i, { choice: null, auto: false });
       sn.set(m.code, x.date);
       return { ...x, choice: m.mealDefault === 'banh' ? 'banh' : 'main', auto: true };
@@ -110,7 +111,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
 
   useEffect(() => {
     api.getMenuDays().then(setMenuDays);
-    api.getTeam(user.code).then(load).catch((e) => toast(e.message, 'bad'));
+    api.getTeam(user.code).then((t) => load(t)).catch((e) => toast(e.message, 'bad'));
   }, [user.code, toast, load]);
   /* số suất đã đăng ký nhưng không nhận trong 7 ngày qua → hiện trên nút "Thống kê nhóm" để quản lý biết sớm.
      company (admin / IT quản lý): nút mở thống kê toàn công ty nên không gắn số của riêng nhóm */
@@ -258,7 +259,7 @@ export default function TeamScreen({ user, slot, onExit, ask, toast, company, on
         setPend(new Map()); setSeen(new Map()); setHist([]); orderRef.current = null; setDone(true);
         if (gone) toast(`${gone} suất máy tô chưa kịp lưu vì đã qua ${CUTOFF}: ngày mai chỉ còn đăng ký bất thường (Bánh ngọt)`, 'bad');
         else if (learned.length) toast(`Đã nhớ thói quen của ${learned.length === 1 ? learned[0].name : learned.length + ' người'}: lần sau máy tô sẵn món này`);
-        api.getTeam(user.code).then((t) => { if (!pendRef.current.size) load(t); }).catch(() => {});   // lấy lại dữ liệu server ghi; đang sửa tiếp thì thôi
+        api.getTeam(user.code).then((t) => { if (!pendRef.current.size) load(t, false); }).catch(() => {});   // lấy lại dữ liệu server ghi; đang sửa tiếp thì thôi
       })
       .catch((e) => toast(`Chưa lưu được: ${e.message}`, 'bad'))
       .finally(() => setSaving(false));
